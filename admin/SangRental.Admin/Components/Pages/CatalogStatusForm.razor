@@ -1,0 +1,46 @@
+@using Microsoft.EntityFrameworkCore
+@using SangRental.Application.CatalogFleet
+@using SangRental.Infrastructure.Persistence
+@inject CatalogFleetCommandService Commands
+@inject NavigationManager Navigation
+
+<EditForm Model="Input" FormName="@($"status-{Kind}-{Id}")" method="post" OnValidSubmit="SaveAsync" Enhance="false" class="catalog-status-form" data-catalog-status="true">
+    <input type="hidden" name="Submitted.Version" value="@Input.Version" />
+    <label class="visually-hidden" for="@($"status-{Kind}-{Id}")">Trạng thái @Name</label>
+    <select id="@($"status-{Kind}-{Id}")" name="Submitted.Status" class="@StatusClass">
+        <option value="Active" selected="@(Input.Status == "Active")">Đang hoạt động</option>
+        <option value="Paused" selected="@(Input.Status == "Paused")">Tạm dừng</option>
+        <option value="Discontinued" selected="@(Input.Status == "Discontinued")">Ngưng hoạt động</option>
+    </select>
+    <span data-status-failure hidden role="alert">Không thể cập nhật trạng thái. Vui lòng tải lại trang và thử lại.</span>
+    <noscript><button type="submit">Cập nhật</button></noscript>
+</EditForm>
+@if (Failed) { <span data-catalog-status-error hidden></span><AccountNotice Error="catalog-error" @rendermode="InteractiveServer" /> }
+
+@code {
+    [Parameter, EditorRequired] public string Kind { get; set; } = "";
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter, EditorRequired] public string Status { get; set; } = "";
+    [Parameter, EditorRequired] public byte[] Version { get; set; } = [];
+    [SupplyParameterFromForm] private StatusInput? Submitted { get; set; }
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+    private StatusInput Input = new();
+    private string StatusClass => $"catalog-status-select {Input.Status switch { "Active" => "status-active", "Paused" => "status-paused", _ => "status-discontinued" }}";
+    private bool Failed;
+    protected override void OnInitialized() => Input = Submitted ?? new() { Status = Status, Version = HttpContext?.Request.Method == "POST" ? "" : Convert.ToBase64String(Version) };
+    private async Task SaveAsync()
+    {
+        if (HttpContext?.Request.IsHttps != true) { Failed = true; return; }
+        try
+        {
+            var version = Convert.FromBase64String(Input.Version);
+            if (Kind == "category") await Commands.ChangeCategoryStatusAsync(Id, Input.Status, version, HttpContext.RequestAborted);
+            else if (Kind == "model") await Commands.ChangeModelStatusAsync(Id, Input.Status, version, HttpContext.RequestAborted);
+            else throw new InvalidOperationException();
+            Navigation.NavigateTo(Navigation.Uri, forceLoad: true);
+        }
+        catch (Exception error) when (error is FormatException or CatalogFleetRuleException or DbUpdateConcurrencyException or InvalidOperationException or Microsoft.Data.SqlClient.SqlException) { Failed = true; }
+    }
+    public sealed class StatusInput { public string Status { get; set; } = ""; public string Version { get; set; } = ""; }
+}

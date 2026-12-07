@@ -1,0 +1,58 @@
+# Chạy và cấu hình nền tảng
+
+Media Development dùng Local; ngoài Development yêu cầu R2 private và key ring được mã hóa. Xem [cấu hình và giới hạn](MEDIA_STORAGE_R2.md). Production chưa được xác minh trên hạ tầng thật. Linux cần xác minh native assets SkiaSharp. Nội dung và kết quả lịch sử: [bản gốc](../archive/DEPLOYMENT.md).
+
+Local đang có nền tảng Identity và một phần Catalog/Fleet API, chưa deploy/hosting. Lệnh từ repository root; SDK trong global.json, Node trong frontend/.nvmrc. Xem README để restore/build/run. CI dùng `dotnet restore --locked-mode` và `npm ci`; cập nhật lockfile có chủ đích khi đổi packages. Hướng dẫn HTTPS/Swagger/test DB: [TESTING_IDENTITY_CATALOG](../testing/TESTING_IDENTITY_CATALOG.md).
+
+## SQL Server và secrets
+
+SQL Server local từng được cấu hình qua Docker `localhost:1436` → `1433`. Trạng thái áp dụng schema theo bằng chứng ghi nhận tại [DATABASE_SCHEMA](DATABASE_SCHEMA.md); cần xác minh runtime trước sử dụng.
+
+Tên connection: `ConnectionStrings:SangRental`; environment override: `ConnectionStrings__SangRental`. API đã có UserSecretsId `SangRental-Api-development`; Development tự load secrets. Ưu tiên dùng User Secrets khi không có environment override. User Secrets chỉ dành cho development, không phải kho mã hóa production.
+
+Development lưu phần không nhạy cảm trong appsettings.Development.json: `Server=localhost,1436;Database=SangRentalDb;Encrypt=True;TrustServerCertificate=True;`. User Secrets giữ connection đầy đủ cùng credentials, không commit. `TrustServerCertificate=True` là ngoại lệ local Docker theo yêu cầu; production vẫn cần `Encrypt=True;TrustServerCertificate=False` và chứng chỉ tin cậy.
+
+Docker hiện chỉ bind IPv4 loopback. Đã tái hiện SQL timeout 258 với localhost; TCP IPv4 kết nối được. `SqlServer:UseIPv4Loopback=true` chỉ đặt trong Development: DI đổi đúng endpoint `localhost,1436` sang `tcp:127.0.0.1,1436`, giữ database/credentials/TLS. Không đổi server khác, DNS, Docker hoặc password. Có thể tắt bằng `SqlServer__UseIPv4Loopback=false` khi môi trường localhost hỗ trợ phù hợp.
+
+Để tự thiết lập/cập nhật User Secrets bằng nhập mật khẩu ẩn (không truyền password trong command line):
+
+```powershell
+powershell -NoProfile -File scripts/set-database-secret.ps1
+dotnet build SangRental.slnx --no-restore
+node scripts/database-smoke.mjs --require-ready
+```
+
+Script hỏi SQL user (Enter dùng sa) và password bằng Read-Host -AsSecureString, build connection qua DbConnectionStringBuilder, truyền JSON qua stdin đến `dotnet user-secrets set --project backend/SangRental.Api`. Script ghi đè đúng key connection này, không đổi password SQL/Docker và không in secret. Không chạy `user-secrets list` để đưa output vào báo cáo. Phiên Phase 2 đã lưu key từ credential local có sẵn và kiểm chứng lại không cần env tạm. Không tự tạo login ứng dụng ở giai đoạn này; sa chỉ dùng local thiết lập/kiểm tra, cần tài khoản ít quyền trước môi trường thật.
+
+`node scripts/database-smoke.mjs --require-ready` khởi động/dừng API riêng, kiểm configured ready 200, thiếu cấu hình 503 và endpoint DB không truy cập được 503. Response chỉ Healthy/Unhealthy; không xuất exception/config/log SQL. Cần build Debug trước; các port 15310–15312 phải trống.
+
+`backend/.env.example` chỉ mô tả tên biến; dotnet không tự load .env. Frontend có thể dùng `.env.local` từ `.env.example`; **NEED_REVIEW:** đối chiếu cấu hình và các consumer frontend trước triển khai.
+
+```powershell
+dotnet tool restore
+dotnet ef migrations list --project backend/SangRental.Infrastructure --startup-project backend/SangRental.Api --no-connect
+dotnet ef migrations script --project backend/SangRental.Infrastructure --startup-project backend/SangRental.Api --output artifacts/initial-foundation.sql
+dotnet ef migrations has-pending-model-changes --project backend/SangRental.Infrastructure --startup-project backend/SangRental.Api
+```
+
+Chỉ sau khi schema/migration được review và có yêu cầu áp dụng riêng mới chạy (không thuộc Phase 2):
+
+```powershell
+dotnet ef database update --project backend/SangRental.Infrastructure --startup-project backend/SangRental.Api
+```
+
+API/Admin không Migrate/EnsureCreated/seed startup. Test runner Identity chỉ được duyệt Migrate riêng SangRentalTestDb trên allowlist SQL local; xem hướng dẫn test. Khi schema mới được duyệt, tạo migration bằng:
+
+```powershell
+dotnet ef migrations add ApprovedMigrationName --project backend/SangRental.Infrastructure --startup-project backend/SangRental.Api --context SangRentalDbContext --output-dir Persistence/Migrations
+```
+
+Không chạy lệnh add chỉ để thử khi chưa thay đổi model được duyệt. Review script, backup và thử restore trước apply. Rollback production cần runbook/forward fix, không mặc định drop DB.
+
+## HTTPS và production
+
+Cookie luôn Secure; HTTP local chỉ smoke trang chưa đăng nhập. Đã có signin/logout/CLI bootstrap, CSRF, lockout và revocation. Test HTTPS API/Admin phải cùng hostname, Identity scheme/application name và key ring được bảo vệ. Còn MFA/recovery, UI user/quyền và key management production. Không đổi key ring/xóa key profile đang dùng để vượt lỗi test.
+
+API và Admin đều có `/health/live` (không kiểm DB) và `/health/ready` (SQL connection, 503 nếu thiếu/lỗi). Ready 200 không bảo đảm schema Identity đã apply. `scripts/smoke.mjs` chạy DLL Debug đã build, 14 HTTP assertions, connection rỗng cho cả hai ứng dụng, key directory riêng dưới artifacts. Script không cần credentials/SQL và không thay kiểm login HTTPS/SQL; `artifacts/smoke-results.json` giữ kết quả lần chạy gần nhất, không phải lịch sử đầy đủ.
+
+Trước production: cập nhật runtime, SQL integration/concurrency/E2E, chốt OPEN/CR/pháp lý/OPS, secret manager, TLS/reverse proxy và trusted forwarded headers, origin, rate limit, backup/alert/rollback. Chưa kiểm chứng deployment hoặc vận hành thật.

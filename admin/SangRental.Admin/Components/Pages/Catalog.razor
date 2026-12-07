@@ -1,0 +1,119 @@
+@page "/catalog"
+@attribute [Authorize(Policy = "AdminAccess")]
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.DataProtection
+@using SangRental.Domain.CatalogFleet
+@using SangRental.Application.CatalogFleet
+@using SangRental.Infrastructure.Persistence
+@inject SangRentalDbContext Database
+@inject IDataProtectionProvider Protection
+
+<PageTitle>Danh mục xe | SangRental Admin</PageTitle>
+<div class="catalog-heading"><div><h1>Mẫu xe hiển thị</h1><p>Quản lý các mẫu xe khách nhìn thấy trên website.</p></div><a class="action-link" href="/catalog/new">+ Thêm mẫu xe</a></div>
+<div class="welcome-panel"><strong>Các bước đưa mẫu xe lên website</strong><p>1. Tạo danh mục, hãng và mẫu xe · 2. Tải ảnh · 3. Duyệt và công bố toàn bộ mẫu xe.</p><p>Danh mục phải được công bố trước mẫu xe. Giá thuê sẽ được bổ sung khi chức năng giá hoàn thành.</p></div>
+@if (Unavailable)
+{
+    <p role="alert">Chưa tải được dữ liệu. Vui lòng kiểm tra kết nối hệ thống rồi <a href="/catalog">tải lại</a>.</p>
+    <AccountNotice Error="unavailable" @rendermode="InteractiveServer" />
+}
+else
+{
+    @if (Created) { <AccountNotice Error="catalog-created" @rendermode="InteractiveServer" /> }
+    <nav class="catalog-tabs" aria-label="Quản lý danh mục"><a href="/catalog" aria-current="@(SetupTab ? null : "page")">Danh sách mẫu xe</a><a href="/catalog?tab=setup#setup-catalog" aria-current="@(SetupTab ? "page" : null)">Hãng và phân loại xe</a></nav>
+    @if (!SetupTab) {
+    <form id="model-order-form"><AntiforgeryToken /></form>
+    <p>Kéo mẫu xe hoặc nhập vị trí để thay đổi thứ tự hiển thị. Thứ tự được lưu tự động.</p>
+    <p id="model-order-message" role="status" aria-live="polite"></p>
+    <div class="table-scroll"><table><thead><tr><th>Di chuyển</th><th>Thứ tự</th><th>Mẫu xe</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody id="model-order-list">
+    @for (var index = 0; index < Models.Count; index++) { var item = Models[index]; <tr draggable="true" data-model-id="@item.Id" data-version="@Convert.ToBase64String(item.RowVersion)"><td><span class="order-handle" title="Kéo để thay đổi thứ tự" aria-hidden="true">&#8942;&#8942;</span></td><td><input class="model-order-input" type="number" min="1" max="@Models.Count" value="@(index + 1)" aria-label="Thứ tự @item.CommercialName" /></td><td>@item.CommercialName</td><td>@StatusLabel(item.Status)</td><td><a href="@($"/catalog?selected={item.Id}#model-editor")">Chi tiết</a> · <a href="@($"/catalog/models/{item.Id}/images")">Ảnh</a> · <a data-enhance-nav="false" href="@($"/catalog/publication?modelId={item.Id}")">Kiểm duyệt</a></td></tr> }
+    </tbody></table></div>
+    <div class="split-layout catalog-workspace"><section class="reference-card"><h2>Loại xe hiển thị</h2>
+@foreach (var item in Models) { <a class="model-choice @(SelectedId == item.Id ? "sample-selected" : "")" href="@($"/catalog?selected={item.Id}&page={CurrentPage}#model-editor")"><strong>@item.CommercialName</strong><small>@StatusLabel(item.Status)</small></a> }
+@if (Models.Count == 0) { <p>Chưa có mẫu xe trên trang này. Hãy thêm mẫu xe đầu tiên.</p> }</section><section class="reference-card" id="model-editor">
+@if (SelectedModel is { } selected) { <h2>Thông tin: @selected.CommercialName</h2><p data-model-status-label>Trạng thái: @StatusLabel(selected.Status)</p><CatalogStatusForm Kind="model" Id="selected.Id" Name="@selected.CommercialName" Status="@selected.Status" Version="selected.RowVersion" /><div class="demo-note">Chỉnh sửa tên, giá, mô tả và số xe rảnh chưa được kết nối.</div><div class="mock-fields"><label>Tên hiển thị<input value="@selected.CommercialName" disabled /></label><label>Giá thuê mỗi ngày<input placeholder="Chưa thiết lập" disabled /></label><label>Giá thuê dài ngày<input placeholder="Chưa thiết lập" disabled /></label><label>Mô tả ngắn<textarea placeholder="Chưa hỗ trợ chỉnh sửa tại đây" disabled></textarea></label></div><div class="button-row"><a class="action-link" href="@($"/catalog/models/{selected.Id}/images")">Quản lý ảnh</a><a data-enhance-nav="false" class="action-link" href="@($"/catalog/publication?modelId={selected.Id}")">Kiểm duyệt và hiển thị</a></div> } else { <h2>Thông tin mẫu xe</h2><p>Chọn một mẫu xe bên trái để xem các thao tác hiện có.</p> }</section></div>
+    } else {
+    <div class="catalog-grid" id="setup-catalog">
+        <section aria-labelledby="category-heading">
+            <h2 id="category-heading">Phân loại xe</h2>
+            <details class="create-panel" open="@(HttpContext?.Request.Method == "POST")"><summary>Thêm phân loại xe</summary><CatalogCreate Kind="category" AutoCode="true" /></details>
+            <div class="table-scroll"><table><caption>Phân loại xe — trang @CurrentPage</caption><thead><tr><th>ID</th><th>Tên phân loại xe</th><th>Loại</th><th>Trạng thái</th><th>Chức năng</th></tr></thead><tbody>
+            @foreach (var item in Categories) { <tr><td>@item.Id</td><td>@(CategoryNames.GetValueOrDefault(item.Id) ?? "Chưa có tên tiếng Việt")</td><td>@item.VehicleFamilyCode</td><td><CatalogStatusForm Kind="category" Id="item.Id" Name="@(CategoryNames.GetValueOrDefault(item.Id) ?? item.Code)" Status="@item.Status" Version="item.RowVersion" /></td><td><a href="@($"/catalog/categories/{item.Id}")" aria-label="Chỉnh sửa phân loại @CategoryNames.GetValueOrDefault(item.Id)" title="Chỉnh sửa"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 512 512" fill="currentColor"><path d="M352.9 21.2L308 66.1 445.9 204 490.8 159.1C504.4 145.6 512 127.2 512 108s-7.6-37.6-21.2-51.1L455.1 21.2C441.6 7.6 423.2 0 404 0s-37.6 7.6-51.1 21.2zM274.1 100L58.9 315.1c-10.7 10.7-18.5 24.1-22.6 38.7L.9 481.6c-2.3 8.3 0 17.3 6.2 23.4s15.1 8.5 23.4 6.2l127.8-35.5c14.6-4.1 27.9-11.8 38.7-22.6L412 237.9 274.1 100z" /></svg></a> <span aria-hidden="true"> | </span> <CategoryDelete Category="item" Name="@(CategoryNames.GetValueOrDefault(item.Id) ?? "")" /></td></tr> }
+            </tbody></table></div>
+            @if (Categories.Count == 0) { <p>Chưa có phân loại xe trên trang này.</p> }
+        </section>
+        <section aria-labelledby="brand-heading">
+            <h2 id="brand-heading">Hãng xe</h2>
+            <details class="create-panel" open="@(HttpContext?.Request.Method == "POST")"><summary>Thêm hãng xe</summary><CatalogCreate Kind="brand" AutoCode="true" /></details>
+            <div class="table-scroll"><table><caption>Hãng xe — trang @CurrentPage</caption><thead><tr><th>ID</th><th>Mã</th><th>Tên hãng</th><th>Trạng thái</th><th>Chức năng</th></tr></thead><tbody>
+            @foreach (var item in Brands) { <tr><td>@item.Id</td><td>@item.Code</td><td>@BrandName.Format(item.DisplayName)</td><td><span class="brand-status @(item.LifecycleStatus == "Active" ? "brand-status-active" : "brand-status-retired")">@(item.LifecycleStatus == "Active" ? "Đang hoạt động" : "Dừng hoạt động")</span></td><td>@if (item.LifecycleStatus == "Active") { <a href="@($"/catalog/brands/{item.Id}")" aria-label="Chỉnh sửa hãng @item.DisplayName" title="Chỉnh sửa"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 512 512" fill="currentColor"><path d="M352.9 21.2L308 66.1 445.9 204 490.8 159.1C504.4 145.6 512 127.2 512 108s-7.6-37.6-21.2-51.1L455.1 21.2C441.6 7.6 423.2 0 404 0s-37.6 7.6-51.1 21.2zM274.1 100L58.9 315.1c-10.7 10.7-18.5 24.1-22.6 38.7L.9 481.6c-2.3 8.3 0 17.3 6.2 23.4s15.1 8.5 23.4 6.2l127.8-35.5c14.6-4.1 27.9-11.8 38.7-22.6L412 237.9 274.1 100z" /></svg></a> <span aria-hidden="true"> | </span> } <BrandDelete Brand="item" /></td></tr> }
+            </tbody></table></div>
+            @if (Brands.Count == 0) { <p>Chưa có hãng xe trên trang này.</p> }
+        </section>
+
+    </div>
+    <nav class="pagination" aria-label="Phân trang danh mục">
+        @if (CurrentPage > 1) { <a href="@($"/catalog?tab=setup&page={CurrentPage - 1}#setup-catalog")">Trang trước</a> }
+        <span>Trang @CurrentPage · Tối đa 50 bản ghi mỗi nhóm</span>
+        @if (HasNext && CurrentPage < 100000) { <a href="@($"/catalog?tab=setup&page={CurrentPage + 1}#setup-catalog")">Trang sau</a> }
+    </nav>
+    }
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
+    private bool SetupTab => Tab == "setup";
+    [SupplyParameterFromQuery(Name = "selected")] public Guid? SelectedId { get; set; }
+    private VehicleModel? SelectedModel => Models.FirstOrDefault(x => x.Id == SelectedId);
+    [SupplyParameterFromQuery(Name = "page")] public int Page { get; set; } = 1;
+    private int CurrentPage => Math.Clamp(Page, 1, 100000);
+    private bool Unavailable;
+    private bool HasNext;
+    private bool Created;
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+    private List<VehicleCategory> Categories = [];
+    private Dictionary<Guid, string> CategoryNames = [];
+    private List<VehicleBrand> Brands = [];
+    private List<VehicleModel> Models = [];
+    private List<CatalogCreate.Choice> CategoryOptions = [];
+    private List<CatalogCreate.Choice> BrandOptions = [];
+    private static string StatusLabel(string value) => value switch { "Active" => "Đang hoạt động", "Paused" => "Tạm dừng", "Discontinued" => "Ngưng hoạt động", _ => "Chưa xác định" };
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (HttpContext is not null)
+        {
+            HttpContext.Response.Headers.CacheControl = "no-cache, no-store";
+            HttpContext.Response.Headers.Pragma = "no-cache";
+        }
+        if (HttpContext?.Request.Cookies["SangRental.CatalogNotice"] is { } notice)
+        {
+            try { Created = Protection.CreateProtector("CatalogNotice.v1").Unprotect(notice) == "created"; }
+            catch (System.Security.Cryptography.CryptographicException) { }
+            HttpContext.Response.Cookies.Delete("SangRental.CatalogNotice", new CookieOptions { Path = "/catalog", Secure = true });
+        }
+        var skip = (CurrentPage - 1) * 50;
+        try
+        {
+            Categories = await Database.Set<VehicleCategory>().AsNoTracking().OrderBy(x => x.CreatedAtUtc).ThenBy(x => x.Id).Skip(skip).Take(51).ToListAsync();
+            var categoryIds = Categories.Select(x => x.Id).ToList();
+            CategoryNames = await Database.Set<VehicleCategoryTranslation>().AsNoTracking()
+                .Where(x => categoryIds.Contains(x.VehicleCategoryId) && x.Locale == "vi")
+                .ToDictionaryAsync(x => x.VehicleCategoryId, x => x.Name);
+            Brands = await Database.Set<VehicleBrand>().AsNoTracking().OrderBy(x => x.CreatedAtUtc).ThenBy(x => x.Id).Skip(skip).Take(51).ToListAsync();
+            Models = await Database.Set<VehicleModel>().AsNoTracking().OrderBy(x => x.DisplayOrder).ThenBy(x => x.Id).ToListAsync();
+            CategoryOptions = await (from category in Database.Set<VehicleCategory>().AsNoTracking()
+                join translation in Database.Set<VehicleCategoryTranslation>().AsNoTracking() on category.Id equals translation.VehicleCategoryId
+                where category.Status == "Active" && translation.Locale == "vi"
+                orderby translation.Name select new CatalogCreate.Choice(category.Id, translation.Name)).ToListAsync();
+            BrandOptions = await Database.Set<VehicleBrand>().AsNoTracking().Where(x => x.LifecycleStatus == "Active")
+                .OrderBy(x => x.DisplayName).Select(x => new CatalogCreate.Choice(x.Id, x.DisplayName)).ToListAsync();
+            BrandOptions = BrandOptions.Select(x => x with { Name = BrandName.Format(x.Name) }).ToList();
+            HasNext = Categories.Count > 50 || Brands.Count > 50;
+            Categories = Categories.Take(50).ToList(); Brands = Brands.Take(50).ToList();
+        }
+        catch (Exception error) when (error is Microsoft.Data.SqlClient.SqlException or InvalidOperationException)
+        {
+            Unavailable = true;
+        }
+    }
+}

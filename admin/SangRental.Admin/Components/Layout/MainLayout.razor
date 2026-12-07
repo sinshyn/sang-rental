@@ -1,0 +1,16 @@
+@inherits LayoutComponentBase
+<div class="admin-shell">
+    <aside class="admin-sidebar">
+        <a class="brand" href="/">Sang<span>Rental</span><small>QUẢN TRỊ VẬN HÀNH</small></a>
+        <nav aria-label="Điều hướng quản trị">
+            <p class="nav-heading">ĐIỀU HÀNH CHO THUÊ</p><NavLink href="/" Match="NavLinkMatch.All">Tổng quan hôm nay</NavLink><NavLink href="/orders">Đơn đặt xe</NavLink><NavLink href="/rentals">Xe đang cho thuê</NavLink><NavLink href="/fleet">Kho xe</NavLink><NavLink href="/customers">Khách hàng</NavLink><p class="nav-heading">NỘI DUNG TRANG WEB</p><NavLink href="/catalog">Loại xe hiển thị</NavLink><NavLink href="/articles">Tin tức, bài viết</NavLink><NavLink href="/contact-settings">Thông tin liên hệ</NavLink><NavLink href="/inquiries">Khách để lại form</NavLink><NavLink data-enhance-nav="false" href="/catalog/publication">Kiểm duyệt và công bố</NavLink></nav>
+        <nav aria-label="Giá và ưu đãi"><NavLink href="/pricing">Giá thuê</NavLink><NavLink href="/vouchers">Voucher</NavLink></nav>
+        <p class="sidebar-note">SangRental Admin<br /><span>Không gian làm việc của bạn</span></p>
+    </aside>
+    <main class="admin-main">
+        <header class="admin-header"><div><strong>Quản trị SangRental</strong><span>Quản lý hoạt động của cửa hàng</span></div>
+            <AuthorizeView><Authorized><form method="post" action="/auth/logout" data-enhance="false"><AntiforgeryToken /><button type="submit" class="logout-button">Đăng xuất mọi phiên</button></form></Authorized></AuthorizeView>
+        </header>
+        <article class="admin-content">@Body</article>
+    </main>
+</div>

@@ -1,0 +1,11 @@
+﻿/* Image layouts produced by CKEditor, constrained to the content column. */
+.rich-description::after { content: ""; display: block; clear: both; }
+.rich-description figure.image { display: table; max-width: 100%; margin: 1em auto; }
+.rich-description figure.image img { display: block; max-width: 100%; height: auto; }
+.rich-description figure.image_resized img { width: 100%; }
+.rich-description .image-style-align-left { float: left; margin: 0.5em 1.5em 0.5em 0; }
+.rich-description .image-style-align-right { float: right; margin: 0.5em 0 0.5em 1.5em; }
+.rich-description .image-style-align-center { margin-left: auto; margin-right: auto; }
+@media (max-width: 640px) {
+  .rich-description .image-style-align-left, .rich-description .image-style-align-right { float: none; margin: 1em auto; }
+}

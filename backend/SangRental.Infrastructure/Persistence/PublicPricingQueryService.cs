@@ -1,0 +1,57 @@
+using Microsoft.EntityFrameworkCore;
+using SangRental.Application.CatalogFleet;
+using SangRental.Domain.CatalogFleet;
+using SangRental.Domain.Pricing;
+
+namespace SangRental.Infrastructure.Persistence;
+
+public sealed class PublicPricingQueryService(SangRentalDbContext db, PublicCatalogQueryService catalog)
+{
+    public async Task<PublicQuote?> GetQuoteAsync(string modelCode, DateTimeOffset start, DateTimeOffset end,
+        IReadOnlyList<string> selectedCodes, string? paymentMethod, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(modelCode) || modelCode.Length > 64 || end <= start
+            || selectedCodes.Count > 50 || selectedCodes.Any(x => string.IsNullOrWhiteSpace(x) || x.Length > 64)
+            || paymentMethod is not (null or "Online" or "Other"))
+            throw new CatalogFleetRuleException("pricing.invalid_quote");
+        var visible = await catalog.GetModelAsync(modelCode, ct);
+        if (visible is null) return null;
+        var model = await db.Set<VehicleModel>().AsNoTracking().SingleAsync(x => x.Code == modelCode, ct);
+        var rate = await db.Set<ModelDailyPrice>().AsNoTracking()
+            .Where(x => x.VehicleModelId == model.Id && x.EffectiveToUtc == null)
+            .Select(x => (decimal?)x.DailyRate).SingleOrDefaultAsync(ct);
+        if (rate is null) return null;
+        var policy = await db.Set<ModelSurchargePolicy>().AsNoTracking().SingleOrDefaultAsync(x => x.VehicleModelId == model.Id, ct);
+        var days = policy is null ? RentalDurationPricing.ChargeableDaysDefault(end - start)
+            : RentalDurationPricing.RentalChargeableDays(end - start, policy.FirstThresholdMinutes,
+                policy.FirstPercent, policy.SecondThresholdMinutes, policy.SecondPercent);
+        var vouchers = await db.Set<Voucher>().AsNoTracking().Where(VoucherScope.VisibleFor(model.Id, model.VehicleCategoryId))
+            .OrderBy(x => x.GroupName).ThenBy(x => x.Code).ToListAsync(ct);
+        VoucherSelectionResult selection;
+        try
+        {
+            // Customer accounts and verified payment history are not yet implemented.
+            // Never accept a client-provided flag as evidence of a previous payment.
+            selection = VoucherSelection.Evaluate(vouchers, days, hasVerifiedPaidBooking: false,
+                intendsOnlinePayment: paymentMethod == "Online", selectedCodes);
+        }
+        catch (VoucherSelectionException e) { throw new CatalogFleetRuleException(e.Code); }
+        var options = selection.Options.Select(x => new PublicVoucherOption(x.Code, x.GroupName,
+            x.Percent, x.MinimumDays, x.Eligible, x.UnavailableReason,
+            x.RemainingChargeableDays.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture))).ToList();
+        try
+        {
+            var rental = rate.Value * days;
+            var discount = VoucherDiscount.Calculate(rental, selection.SelectedPercentages);
+            // Monetary presentation is rounded once, to the two decimal places agreed for VND amounts.
+            static decimal Money(decimal value) => decimal.Round(value, 2, MidpointRounding.AwayFromZero);
+            var roundedRental = Money(rental);
+            var roundedTotal = Money(rental - discount);
+            var roundedDiscount = roundedRental - roundedTotal;
+            static string Text(decimal value) => value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+            return new PublicQuote(Text(rate.Value), days, Text(roundedRental), Text(roundedDiscount),
+                Text(roundedTotal), options, selection.SelectedCodes);
+        }
+        catch (OverflowException) { throw new CatalogFleetRuleException("pricing.invalid_quote"); }
+    }
+}

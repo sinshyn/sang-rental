@@ -1,0 +1,69 @@
+﻿# .NET / IDE
+**/bin/
+**/obj/
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.rsuser
+
+# Node.js / Next.js
+**/node_modules/
+**/.next/
+**/out/
+**/tsconfig.tsbuildinfo
+**/.turbo/
+**/.cache/
+**/.vercel/
+frontend/build/
+frontend/dist/
+admin/sangrental-admin/build/
+admin/sangrental-admin/dist/
+
+# Test output, logs and temporary files
+artifacts/
+**/TestResults/
+**/coverage/
+**/playwright-report/
+**/test-results/
+*.log
+*.log.*
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Local environment and configuration
+.env
+.env.*
+!.env.example
+!.env.*.example
+**/appsettings.Local.json
+**/appsettings.*.local.json
+
+# SQL Server local data and backups
+*.bak
+*.trn
+*.mdf
+*.ldf
+
+# Private keys and local credentials
+*.pfx
+*.p12
+*.key
+*.pem
+**/credentials.local.json
+**/secrets.local.json
+**/secrets.json
+
+# Local private customer files
+/private-media/
+/private-documents/

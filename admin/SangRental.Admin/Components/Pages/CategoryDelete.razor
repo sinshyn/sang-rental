@@ -1,0 +1,33 @@
+@using Microsoft.EntityFrameworkCore
+@using SangRental.Domain.CatalogFleet
+@using SangRental.Application.CatalogFleet
+@using SangRental.Infrastructure.Persistence
+@inject CatalogFleetCommandService Commands
+@inject NavigationManager Navigation
+
+<EditForm Model="Input" FormName="@($"delete-category-{Category.Id}")" method="post" OnValidSubmit="DeleteAsync" Enhance="false" class="category-delete-form" data-category-delete="true">
+    <input type="hidden" name="Submitted.Version" value="@Input.Version" />
+    <button type="submit" aria-label="Xóa phân loại @Name" title="Xóa" style="background:none;border:0;padding:4px;color:inherit;cursor:pointer"><svg aria-hidden="true" width="15" height="16" viewBox="0 0 448 512" fill="currentColor"><path d="M136.7 5.9L128 32 32 32C14.3 32 0 46.3 0 64S14.3 96 32 96l384 0c17.7 0 32-14.3 32-32s-14.3-32-32-32l-96 0-8.7-26.1C306.9-7.2 294.7-16 280.9-16L167.1-16c-13.8 0-26 8.8-30.4 21.9zM416 144L32 144 53.1 467.1C54.7 492.4 75.7 512 101 512L347 512c25.3 0 46.3-19.6 47.9-44.9L416 144z" /></svg></button>
+    <p hidden data-notification-failure role="alert">Chưa tải được hệ thống thông báo. Vui lòng tải lại trang.</p>
+</EditForm>
+@if (Error is not null) { <p role="alert">@Error</p> }
+@code {
+    [Parameter, EditorRequired] public VehicleCategory Category { get; set; } = null!;
+    [Parameter] public string Name { get; set; } = "";
+    [SupplyParameterFromForm] private DeleteInput? Submitted { get; set; }
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+    private DeleteInput Input = new();
+    private string? Error;
+    protected override void OnInitialized() => Input = Submitted ?? new() { Version = HttpContext?.Request.Method == "POST" ? "" : Convert.ToBase64String(Category.RowVersion) };
+    private async Task DeleteAsync()
+    {
+        if (HttpContext?.Request.IsHttps != true) { Error = "Cần kết nối HTTPS."; return; }
+        try {
+            await Commands.ManageCategoryAsync(Category.Id, "delete", null, null, Convert.FromBase64String(Input.Version), HttpContext.RequestAborted);
+            Navigation.NavigateTo("/catalog?tab=setup#setup-catalog", forceLoad: true);
+        }
+        catch (CatalogFleetRuleException e) { Error = e.Code == "catalog.category_in_use" ? "Không thể xóa phân loại đang có mẫu xe." : "Chỉ có thể xóa phân loại nháp còn hoạt động."; }
+        catch (Exception e) when (e is FormatException or DbUpdateException or InvalidOperationException or Microsoft.Data.SqlClient.SqlException) { Error = "Không thể xóa. Hãy tải lại trang và thử lại."; }
+    }
+    public sealed class DeleteInput { public string Version { get; set; } = ""; }
+}

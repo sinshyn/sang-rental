@@ -1,0 +1,43 @@
+@page "/catalog/brands/{Id:guid}"
+@attribute [Authorize(Policy = "AdminAccess")]
+@using Microsoft.EntityFrameworkCore
+@using SangRental.Domain.CatalogFleet
+@using SangRental.Application.CatalogFleet
+@using SangRental.Infrastructure.Persistence
+@inject SangRentalDbContext Database
+@inject CatalogFleetCommandService Commands
+@inject NavigationManager Navigation
+
+<PageTitle>Chỉnh sửa hãng xe</PageTitle>
+<h1>Chỉnh sửa hãng xe</h1>
+@if (Brand is null) { <p role="alert">Không tìm thấy hãng xe.</p> }
+else {
+    <EditForm Model="Input" FormName="brand-edit" method="post" OnSubmit="SaveAsync" Enhance="false" class="catalog-form">
+        <label for="brand-edit-name">Tên hãng</label><input id="brand-edit-name" name="Submitted.Name" value="@Input.Name" maxlength="160" required />
+        <input type="hidden" name="Submitted.Version" value="@Input.Version" />
+        <button type="submit">Lưu thay đổi</button><a href="/catalog?tab=setup#brand-heading">Hủy</a>
+    </EditForm>
+}
+@if (Error is not null) { <p role="alert">@Error</p> }
+@code {
+    [Parameter] public Guid Id { get; set; }
+    [SupplyParameterFromForm] private EditInput? Submitted { get; set; }
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+    private VehicleBrand? Brand;
+    private EditInput Input = new();
+    private string? Error;
+    protected override async Task OnInitializedAsync() {
+        Brand = await Database.Set<VehicleBrand>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == Id && x.LifecycleStatus == "Active");
+        if (Brand is not null) Input = Submitted ?? new() { Name = Brand.DisplayName, Version = HttpContext?.Request.Method == "POST" ? "" : Convert.ToBase64String(Brand.RowVersion) };
+    }
+    private async Task SaveAsync() {
+        if (HttpContext?.Request.IsHttps != true) { Error = "Cần kết nối HTTPS."; return; }
+        try {
+            await Commands.ManageBrandAsync(Id, "edit", Input.Name, Convert.FromBase64String(Input.Version), HttpContext.RequestAborted);
+            Navigation.NavigateTo("/catalog?tab=setup#brand-heading", forceLoad: true);
+        }
+        catch (CatalogFleetRuleException e) { Error = e.Code == "catalog.brand_name_duplicate" ? "Tên hãng đã tồn tại, không phân biệt chữ hoa và chữ thường." : "Không thể lưu. Vui lòng kiểm tra tên hãng."; }
+        catch (Exception e) when (e is FormatException or DbUpdateException or InvalidOperationException or Microsoft.Data.SqlClient.SqlException) { Error = "Không thể lưu. Dữ liệu có thể đã thay đổi; hãy tải lại trang."; }
+    }
+    public sealed class EditInput { public string Name { get; set; } = ""; public string Version { get; set; } = ""; }
+}

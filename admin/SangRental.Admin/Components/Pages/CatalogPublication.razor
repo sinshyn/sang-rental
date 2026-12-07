@@ -1,0 +1,173 @@
+@page "/catalog/publication"
+@attribute [Authorize(Policy = "AdminAccess")]
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.EntityFrameworkCore
+@using SangRental.Application.CatalogFleet
+@using SangRental.Domain.CatalogFleet
+@using SangRental.Infrastructure.Persistence
+@inject SangRentalDbContext Database
+@inject CatalogFleetCommandService Commands
+@inject NavigationManager Navigation
+
+<PageTitle>Công bố catalog | SangRental Admin</PageTitle>
+<h1>Kiểm duyệt và hiển thị mẫu xe</h1>
+<p>Kiểm duyệt toàn bộ mẫu xe trước khi công bố. Mẫu được chọn cho trang chủ vẫn có trong danh sách xe.</p>
+@if (PublicationFailed == "1") { <p role="alert">Mẫu đã được lưu nháp nhưng chưa thể hiển thị. Vui lòng kiểm tra danh mục đã công bố, ảnh và nội dung mẫu trước khi duyệt.</p> }
+@if (Unavailable)
+{
+    <p role="alert">Chưa tải được catalog. Kiểm tra kết nối rồi <a data-enhance-nav="false" href="/catalog/publication">tải lại</a>.</p>
+}
+else
+{
+    @if (Category is not null)
+    {
+        <EditForm EditContext="CategoryContext" FormName="publish-category" method="post" OnValidSubmit="PublishCategoryAsync" Enhance="false" class="catalog-form publication-form">
+            <DataAnnotationsValidator /><input type="hidden" name="CategoryInput.RowVersion" value="@CategoryInput!.RowVersion" /><h2>Công bố danh mục @Category.Code</h2>
+            <label for="category-name">Tên tiếng Việt</label><InputText id="category-name" @bind-Value="CategoryInput!.NameVi" maxlength="160" required /><ValidationMessage For="@(() => CategoryInput!.NameVi)" />
+            <label for="category-description">Mô tả</label><InputTextArea id="category-description" @bind-Value="CategoryInput!.DescriptionVi" maxlength="1992" data-rich-text="true" data-media-kind="category" data-media-owner="@Category.Id" />
+            <label for="category-reason">Lý do kiểm duyệt</label><InputText id="category-reason" @bind-Value="CategoryInput!.Reason" maxlength="1000" required /><ValidationMessage For="@(() => CategoryInput!.Reason)" />
+            <label class="checkbox-label"><InputCheckbox @bind-Value="CategoryInput!.ConfirmApproval" /> Tôi xác nhận nội dung và ảnh đã được kiểm duyệt.</label><button type="submit">Công bố</button>
+        </EditForm>
+    }
+    @if (Model is not null)
+    {
+        <ol class="wizard-steps" aria-label="Các bước thêm mẫu xe"><li><strong>Bước 1</strong><span>Thông tin mẫu xe</span></li><li class="current" aria-current="step"><strong>Bước 2</strong><span>Duyệt mẫu xe</span></li></ol>
+        <EditForm id="publish-model" EditContext="ModelContext" FormName="publish-model" method="post" OnValidSubmit="PublishModelAsync" Enhance="false" class="catalog-form publication-form">
+            <DataAnnotationsValidator /><input type="hidden" name="ModelInput.RowVersion" value="@ModelInput!.RowVersion" /><h2>Công bố mẫu @Model.CommercialName</h2>
+            <label for="model-name">Tên hiển thị tiếng Việt</label><InputText id="model-name" @bind-Value="ModelInput!.DisplayNameVi" maxlength="200" required /><ValidationMessage For="@(() => ModelInput!.DisplayNameVi)" />
+            <label for="model-summary">Tóm tắt</label><InputText id="model-summary" @bind-Value="ModelInput!.SummaryVi" maxlength="1000" />
+            <label for="model-description">Mô tả</label><InputTextArea id="model-description" @bind-Value="ModelInput!.DescriptionVi" maxlength="9992" data-rich-text="true" data-media-kind="model" data-media-owner="@Model.Id" />
+            <label for="model-reason">Lý do kiểm duyệt</label><InputText id="model-reason" @bind-Value="ModelInput!.Reason" maxlength="1000" required /><ValidationMessage For="@(() => ModelInput!.Reason)" />
+            <label class="checkbox-label"><InputCheckbox @bind-Value="ModelInput!.ShowOnHome" /> Hiển thị mẫu xe này trên trang chủ</label>
+            <label class="checkbox-label"><InputCheckbox @bind-Value="ModelInput!.ConfirmApproval" /> Tôi xác nhận đã kiểm duyệt toàn bộ mẫu xe và ảnh.</label><button type="submit">Duyệt và công bố mẫu xe</button>
+        </EditForm>
+    }
+    <details class="publication-secondary"><summary id="category-publication">Kiểm duyệt phân loại</summary>
+        @if (Categories.Count == 0) { <p>Không có phân loại.</p> }
+        else { <ul>@foreach (var item in Categories) { <li><a data-enhance-nav="false" href="@($"/catalog/publication?categoryId={item.Id}")">@item.Code · @item.VehicleFamilyCode</a> · <CatalogStatusForm Kind="category" Id="item.Id" Name="@item.Code" Status="@item.Status" Version="item.RowVersion" /></li> }</ul> }
+    </details>
+    <section aria-labelledby="model-publication"><h2 id="model-publication">Kiểm duyệt mẫu xe</h2>
+        @if (Models.Count == 0) { <p>Không có mẫu xe.</p> }
+        else { <div class="table-scroll"><table><thead><tr><th>Ảnh</th><th>Tên mẫu xe</th><th>Danh mục</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>@foreach (var item in Models) { <tr><td>@if (DraftImages.TryGetValue(item.Id, out var imageId)) { <img src="@($"/api/admin/catalog/models/{item.Id}/images/{imageId}/content")" alt="@item.CommercialName" width="48" height="48" style="object-fit:cover;border-radius:6px" /> }</td><td>@item.CommercialName</td><td>@CategoryNames.GetValueOrDefault(item.VehicleCategoryId, "Chưa có tên")</td><td><CatalogStatusForm Kind="model" Id="item.Id" Name="@item.CommercialName" Status="@item.Status" Version="item.RowVersion" /></td><td><a data-enhance-nav="false" href="@($"/catalog/publication?modelId={item.Id}#publish-model")">Xem và duyệt</a></td></tr> }</tbody></table></div> }
+        <nav class="pagination" aria-label="Phân trang mẫu xe chờ duyệt">@if (CurrentPendingPage > 1) { <a data-enhance-nav="false" href="@($"/catalog/publication?pendingPage={CurrentPendingPage - 1}#model-publication")">Trang trước</a> }<span>Trang @CurrentPendingPage</span>@if (HasMorePending && CurrentPendingPage < 100000) { <a data-enhance-nav="false" href="@($"/catalog/publication?pendingPage={CurrentPendingPage + 1}#model-publication")">Trang sau</a> }</nav>
+    </section>
+    <details class="publication-secondary"><summary id="visibility-heading">Điều kiện hiển thị mẫu xe</summary>
+        @if (VisibleModels.Count == 0) { <p>Chưa có mẫu xe trong mục này.</p> }
+        @foreach (var item in VisibleModels)
+        {
+            <div class="checklist-card"><h3>@item.CommercialName</h3>
+                @if (item.Status != "Active")
+                {
+                    <p>Đang tạm ẩn trên website.</p><ModelVisibilityForm Model="item" Action="restore" Label="Hiển thị lại trong danh sách xe" />
+                }
+                else
+                {
+                    <p>@(item.IsFeatured ? "Đã chọn cho trang chủ; nội dung và ảnh phải đủ điều kiện hiển thị." : "Đang hoạt động; nội dung và ảnh phải đủ điều kiện hiển thị.")</p>
+                    @if (item.IsFeatured) { <ModelVisibilityForm Model="item" Action="unfeature" Label="Bỏ khỏi trang chủ" /> }
+                    else { <ModelVisibilityForm Model="item" Action="feature" Label="Hiển thị trên trang chủ" /> }
+                    <ModelVisibilityForm Model="item" Action="hide" Label="Tạm ẩn mẫu xe" />
+                }
+            </div>
+        }
+    </details>
+    @if (Failed) { <p role="alert">Không thể công bố. Tải lại để kiểm tra phiên bản và điều kiện ảnh/nguồn dữ liệu.</p> }
+}
+
+@code {
+    [SupplyParameterFromQuery] public Guid? CategoryId { get; set; }
+    [SupplyParameterFromQuery] public Guid? ModelId { get; set; }
+    [SupplyParameterFromQuery(Name = "publicationFailed")] public string? PublicationFailed { get; set; }
+    [SupplyParameterFromQuery(Name = "pendingPage")] public int PendingPage { get; set; } = 1;
+    private int CurrentPendingPage => Math.Clamp(PendingPage, 1, 100000);
+    private bool HasMorePending;
+    [SupplyParameterFromForm] private CategoryPublicationInput? CategoryInput { get; set; }
+    [SupplyParameterFromForm] private ModelPublicationInput? ModelInput { get; set; }
+    private EditContext CategoryContext = null!;
+    private EditContext ModelContext = null!;
+    private List<VehicleCategory> Categories = [];
+    private List<VehicleModel> Models = [];
+    private List<VehicleModel> VisibleModels = [];
+    private Dictionary<Guid, Guid> DraftImages = [];
+    private Dictionary<Guid, string> CategoryNames = [];
+    private VehicleCategory? Category;
+    private VehicleModel? Model;
+    private bool Unavailable;
+    private bool Failed;
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            Categories = await Database.Set<VehicleCategory>().AsNoTracking().Where(x => true).OrderBy(x => x.CreatedAtUtc).ThenBy(x => x.Id).Take(100).ToListAsync();
+            Models = await Database.Set<VehicleModel>().AsNoTracking().Where(x => true).OrderBy(x => x.CreatedAtUtc).ThenBy(x => x.Id).Skip((CurrentPendingPage - 1) * 50).Take(51).ToListAsync();
+            HasMorePending = Models.Count > 50;
+            Models = Models.Take(50).ToList();
+            var modelIds = Models.Select(x => x.Id).ToArray();
+            var categoryIds = Models.Select(x => x.VehicleCategoryId).Distinct().ToArray();
+            CategoryNames = await Database.Set<VehicleCategoryTranslation>().AsNoTracking().Where(x => categoryIds.Contains(x.VehicleCategoryId) && x.Locale == "vi").ToDictionaryAsync(x => x.VehicleCategoryId, x => x.Name);
+            var previewImages = await Database.Set<VehicleModelImage>().AsNoTracking().Where(x => modelIds.Contains(x.VehicleModelId) && x.RetiredAtUtc == null && x.IsVisible).OrderByDescending(x => x.IsPrimary).ThenBy(x => x.Id).Select(x => new { x.VehicleModelId, x.Id }).ToListAsync();
+            DraftImages = previewImages.GroupBy(x => x.VehicleModelId).ToDictionary(x => x.Key, x => x.First().Id);
+            VisibleModels = await Database.Set<VehicleModel>().AsNoTracking().Where(x => true).OrderBy(x => x.CommercialName).Take(100).ToListAsync();
+            if (CategoryId is { } categoryId) Category = await Database.Set<VehicleCategory>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == categoryId && true);
+            if (ModelId is { } modelId) Model = await Database.Set<VehicleModel>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == modelId && true);
+            if (Category is not null)
+            {
+                var translation = await Database.Set<VehicleCategoryTranslation>().AsNoTracking().SingleOrDefaultAsync(x => x.VehicleCategoryId == Category.Id && x.Locale == "vi");
+                CategoryInput ??= new() { NameVi = translation?.Name ?? "", DescriptionVi = EditorValue(translation?.Description) };
+                if (HttpContext?.Request.Method != "POST") CategoryInput.RowVersion = Convert.ToBase64String(Category.RowVersion);
+                CategoryContext = new(CategoryInput);
+            }
+            if (Model is not null)
+            {
+                var translation = await Database.Set<VehicleModelTranslation>().AsNoTracking().SingleOrDefaultAsync(x => x.VehicleModelId == Model.Id && x.Locale == "vi");
+                ModelInput ??= new() { DisplayNameVi = translation?.DisplayName ?? Model.CommercialName, SummaryVi = translation?.Summary, DescriptionVi = EditorValue(translation?.Description), ShowOnHome = Model.IsFeatured };
+                if (HttpContext?.Request.Method != "POST") ModelInput.RowVersion = Convert.ToBase64String(Model.RowVersion);
+                ModelContext = new(ModelInput);
+            }
+        }
+        catch (Exception error) when (error is Microsoft.Data.SqlClient.SqlException or InvalidOperationException) { Unavailable = true; }
+    }
+
+    private static string? EditorValue(string? value)
+    {
+        if (value is null) return null;
+        if (value.StartsWith(CatalogRichText.Prefix, StringComparison.Ordinal)) return value[CatalogRichText.Prefix.Length..];
+        return "<p>" + System.Net.WebUtility.HtmlEncode(value).Replace("\n", "<br>") + "</p>";
+    }
+
+    private async Task PublishCategoryAsync()
+    {
+        if (HttpContext?.Request.IsHttps != true) { Failed = true; return; }
+        try { await Commands.PublishCategoryAsync(Category!.Id, new(CategoryInput!.Reason, CategoryInput.NameVi, CategoryInput.DescriptionVi, CategoryInput.ConfirmApproval), Convert.FromBase64String(CategoryInput.RowVersion), CancellationToken.None); Navigation.NavigateTo("/catalog/publication", true); }
+        catch (Exception error) when (error is CatalogFleetRuleException or DbUpdateConcurrencyException or InvalidOperationException or FormatException) { Failed = true; }
+    }
+
+    private async Task PublishModelAsync()
+    {
+        if (HttpContext?.Request.IsHttps != true) { Failed = true; return; }
+        try { await Commands.PublishModelAsync(Model!.Id, new(ModelInput!.Reason, ModelInput.DisplayNameVi, ModelInput.SummaryVi, ModelInput.DescriptionVi, ModelInput.ConfirmApproval, ModelInput.ShowOnHome), Convert.FromBase64String(ModelInput.RowVersion), CancellationToken.None); Navigation.NavigateTo("/catalog/publication", true); }
+        catch (Exception error) when (error is CatalogFleetRuleException or DbUpdateConcurrencyException or InvalidOperationException or FormatException) { Failed = true; }
+    }
+
+    private sealed class CategoryPublicationInput
+    {
+        [Required, StringLength(1000, MinimumLength = 1)] public string Reason { get; set; } = "";
+        [Required, StringLength(160, MinimumLength = 1)] public string NameVi { get; set; } = "";
+        [StringLength(2000)] public string? DescriptionVi { get; set; }
+        public bool ConfirmApproval { get; set; }
+        public string RowVersion { get; set; } = "";
+    }
+
+    private sealed class ModelPublicationInput
+    {
+        [Required, StringLength(1000, MinimumLength = 1)] public string Reason { get; set; } = "";
+        [Required, StringLength(200, MinimumLength = 1)] public string DisplayNameVi { get; set; } = "";
+        [StringLength(1000)] public string? SummaryVi { get; set; }
+        [StringLength(10000)] public string? DescriptionVi { get; set; }
+        public bool ConfirmApproval { get; set; }
+        public bool ShowOnHome { get; set; }
+        public string RowVersion { get; set; } = "";
+    }
+}
+

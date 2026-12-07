@@ -1,0 +1,40 @@
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.EntityFrameworkCore
+@using SangRental.Application.CatalogFleet
+@using SangRental.Domain.CatalogFleet
+@using SangRental.Infrastructure.Persistence
+@inject CatalogFleetCommandService Commands
+@inject NavigationManager Navigation
+
+<EditForm Model="Input" FormName="@($"visibility-{Model.Id}-{Action}")" method="post" OnValidSubmit="SaveAsync" Enhance="false" class="visibility-form" data-visibility-form="true" data-confirm-message="confirm">
+    <input type="hidden" name="Submitted.Version" value="@Input.Version" />
+    <button type="submit">@Label</button>
+    <p hidden data-notification-failure role="alert">Chưa tải được hệ thống thông báo. Vui lòng tải lại trang trước khi gửi.</p>
+</EditForm>
+@if (Failed) { <p role="alert">Không thể cập nhật. Dữ liệu có thể đã thay đổi hoặc chưa đủ điều kiện công bố; hãy tải lại và kiểm tra.</p> }
+
+@code {
+    [Parameter, EditorRequired] public VehicleModel Model { get; set; } = null!;
+    [Parameter, EditorRequired] public string Action { get; set; } = "";
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [SupplyParameterFromForm] private VisibilityInput? Submitted { get; set; }
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+    private VisibilityInput Input = new();
+    private bool Failed;
+    protected override void OnInitialized()
+    {
+        Input = Submitted ?? new() { Version = HttpContext?.Request.Method == "POST" ? "" : Convert.ToBase64String(Model.RowVersion) };
+    }
+    private async Task SaveAsync()
+    {
+        if (HttpContext?.Request.IsHttps != true) { Failed = true; return; }
+        try
+        {
+            var version = Convert.FromBase64String(Input.Version);
+            await Commands.ChangeModelVisibilityAsync(Model.Id, Action, version, HttpContext.RequestAborted);
+            Navigation.NavigateTo("/catalog/publication", forceLoad: true);
+        }
+        catch (Exception error) when (error is FormatException or CatalogFleetRuleException or DbUpdateConcurrencyException or InvalidOperationException or Microsoft.Data.SqlClient.SqlException) { Failed = true; }
+    }
+    public sealed class VisibilityInput { [Required] public string Version { get; set; } = ""; }
+}

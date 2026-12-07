@@ -1,0 +1,103 @@
+@page "/pricing"
+@attribute [Authorize(Policy = "AdminAccess")]
+@using Microsoft.EntityFrameworkCore
+@using SangRental.Application.CatalogFleet
+@using SangRental.Domain.CatalogFleet
+@using SangRental.Domain.Pricing
+@using SangRental.Infrastructure.Persistence
+@inject SangRentalDbContext Database
+@inject CatalogFleetCommandService Commands
+@inject NavigationManager Navigation
+
+<PageTitle>Giá thuê | SangRental</PageTitle>
+<h1>Giá thuê</h1>
+@if (Unavailable) { <p role="alert">Không thể tải cấu hình giá. Vui lòng kiểm tra database và migration.</p> }
+else
+{
+    @if (Error is not null) { <p role="alert">@Error</p> }
+    <section class="reference-card">
+        <h2>Giá thuê theo mẫu xe</h2>
+        <p>Giá mới có hiệu lực khi lưu. Lịch sử giá được giữ lại; mẫu chưa có giá hiển thị Liên hệ.</p>
+        <form method="get" action="/pricing">
+            <label for="price-model">Mẫu xe</label><select id="price-model" name="modelId">@foreach (var model in Models) { <option value="@model.Id" selected="@(model.Id == ModelId)">@model.CommercialName</option> }</select><button type="submit">Chọn mẫu</button>
+        </form>
+        @if (SelectedModel is not null)
+        {
+            <p>Giá hiện tại: @(CurrentPrice is null ? "Liên hệ" : CurrentPrice.DailyRate.ToString("N2") + " VND/ngày")</p>
+            <EditForm Model="PriceInput" FormName="pricing-price" method="post" OnSubmit="SavePriceAsync" Enhance="false" class="catalog-form">
+                <label for="daily-rate">Giá mỗi ngày (VND)</label><InputNumber id="daily-rate" @bind-Value="PriceInput!.Rate" min="0.01" step="0.01" required data-money-input="true" />
+                <input type="hidden" name="PriceInput.Version" value="@PriceInput!.Version" />
+                <button type="submit">Lưu giá mới</button>
+            </EditForm>
+            <details><summary>Lịch sử giá (giờ Việt Nam)</summary><ul>@foreach (var price in Prices) { <li>@price.DailyRate.ToString("N2") VND/ngày · @VietnamTime(price.EffectiveFromUtc) đến @(price.EffectiveToUtc is { } end ? VietnamTime(end) : "hiện tại")</li> }</ul></details>
+            <h2>Phụ thu giờ lẻ cho @SelectedModel.CommercialName</h2>
+            <EditForm Model="PolicyInput" FormName="model-policy" method="post" OnSubmit="SavePolicyAsync" Enhance="false" class="catalog-form">
+                <label class="checkbox-label"><InputCheckbox @bind-Value="PolicyInput!.Custom" data-surcharge-toggle="true" /> Cấu hình ngưỡng riêng</label>
+                <fieldset data-surcharge-fields hidden="@(!PolicyInput!.Custom)" disabled="@(!PolicyInput!.Custom)">
+                    <legend>Ngưỡng phụ thu</legend>
+                    <label for="first-minutes">Ngưỡng đầu (phút)</label><InputNumber id="first-minutes" @bind-Value="PolicyInput!.FirstMinutes" min="1" max="1438" />
+                    <label for="first-percent">Phụ thu ngưỡng đầu (% giá ngày)</label><InputNumber id="first-percent" @bind-Value="PolicyInput!.FirstPercent" min="0" max="100" step="0.01" />
+                    <label for="second-minutes">Ngưỡng tiếp theo (phút)</label><InputNumber id="second-minutes" @bind-Value="PolicyInput!.SecondMinutes" min="1" max="1439" />
+                    <label for="second-percent">Phụ thu ngưỡng tiếp theo (% giá ngày)</label><InputNumber id="second-percent" @bind-Value="PolicyInput!.SecondPercent" min="0" max="100" step="0.01" />
+                </fieldset>
+                <p>Không chọn ngưỡng riêng: mỗi khoảng thời gian lẻ dương tính một ngày.</p>
+                <input type="hidden" name="PolicyInput.Version" value="@PolicyInput!.Version" /><button type="submit">Lưu phụ thu</button>
+            </EditForm>
+        }
+    </section>
+
+}
+
+@code {
+    [SupplyParameterFromQuery] public Guid? ModelId { get; set; }
+    [SupplyParameterFromForm] private PriceForm? PriceInput { get; set; }
+    [SupplyParameterFromForm] private PolicyForm? PolicyInput { get; set; }
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+    private List<VehicleModel> Models = [];
+    private List<ModelDailyPrice> Prices = [];
+    private VehicleModel? SelectedModel;
+    private ModelDailyPrice? CurrentPrice;
+    private bool Unavailable;
+    private string? Error;
+    private static string VietnamTime(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), TimeZoneInfo.FindSystemTimeZoneById("Asia/Ho_Chi_Minh")).ToString("dd/MM/yyyy HH:mm:ss");
+    protected override async Task OnInitializedAsync()
+    {
+        PriceInput ??= new(); PolicyInput ??= new();
+        try
+        {
+            Models = await Database.Set<VehicleModel>().AsNoTracking().OrderBy(x => x.CommercialName).ToListAsync();
+            SelectedModel = Models.SingleOrDefault(x => x.Id == ModelId);
+            if (SelectedModel is not null)
+            {
+                Prices = await Database.Set<ModelDailyPrice>().AsNoTracking().Where(x => x.VehicleModelId == ModelId).OrderByDescending(x => x.EffectiveFromUtc).ToListAsync();
+                CurrentPrice = Prices.FirstOrDefault(x => x.EffectiveToUtc == null);
+                if (HttpContext?.Request.Method != "POST") PriceInput = new() { Rate = CurrentPrice?.DailyRate ?? 0, Version = Convert.ToBase64String(SelectedModel.RowVersion) };
+                var policy = await Database.Set<ModelSurchargePolicy>().AsNoTracking().SingleOrDefaultAsync(x => x.VehicleModelId == ModelId);
+                if (HttpContext?.Request.Method != "POST") PolicyInput = new() { Custom = policy is not null, FirstMinutes = policy?.FirstThresholdMinutes, FirstPercent = policy?.FirstPercent, SecondMinutes = policy?.SecondThresholdMinutes, SecondPercent = policy?.SecondPercent, Version = Convert.ToBase64String(SelectedModel.RowVersion) };
+            }
+
+        }
+        catch (Exception e) when (e is Microsoft.Data.SqlClient.SqlException or InvalidOperationException) { Unavailable = true; }
+    }
+    private async Task SavePriceAsync()
+    {
+        if (HttpContext?.Request.IsHttps != true || ModelId is null) { Error = "Cần kết nối HTTPS và chọn mẫu xe."; return; }
+        try { await Commands.SetDailyPriceAsync(ModelId.Value, PriceInput!.Rate, Convert.FromBase64String(PriceInput!.Version), HttpContext.RequestAborted); Navigation.NavigateTo($"/pricing?modelId={ModelId}", true); }
+        catch (Exception e) when (e is CatalogFleetRuleException or FormatException or DbUpdateException or Microsoft.Data.SqlClient.SqlException) { Error = "Không thể lưu giá. Kiểm tra số tiền hoặc tải lại nếu dữ liệu đã thay đổi."; }
+    }
+    private async Task SavePolicyAsync()
+    {
+        if (HttpContext?.Request.IsHttps != true || ModelId is null) { Error = "Cần kết nối HTTPS và chọn mẫu xe."; return; }
+        if (PolicyInput!.Custom && (PolicyInput.FirstMinutes is null || PolicyInput.FirstPercent is null || PolicyInput.SecondMinutes is null || PolicyInput.SecondPercent is null)) { Error = "Hãy nhập đầy đủ các ngưỡng phụ thu."; return; }
+        try
+        {
+            await Commands.SetModelSurchargePolicyAsync(ModelId.Value, PolicyInput!.Custom ? PolicyInput.FirstMinutes : null,
+                PolicyInput.Custom ? PolicyInput.FirstPercent : null, PolicyInput.Custom ? PolicyInput.SecondMinutes : null,
+                PolicyInput.Custom ? PolicyInput.SecondPercent : null, Convert.FromBase64String(PolicyInput.Version), HttpContext.RequestAborted);
+            Navigation.NavigateTo($"/pricing?modelId={ModelId}", true);
+        }
+        catch (Exception e) when (e is CatalogFleetRuleException or FormatException or DbUpdateException or Microsoft.Data.SqlClient.SqlException) { Error = "Không thể lưu phụ thu. Kiểm tra các ngưỡng hoặc tải lại trang."; }
+    }
+    private sealed class PriceForm { public decimal Rate { get; set; } public string Version { get; set; } = ""; }
+    private sealed class PolicyForm { public bool Custom { get; set; } public int? FirstMinutes { get; set; } public decimal? FirstPercent { get; set; } public int? SecondMinutes { get; set; } public decimal? SecondPercent { get; set; } public string Version { get; set; } = ""; }
+}

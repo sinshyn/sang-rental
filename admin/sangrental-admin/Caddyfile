@@ -1,0 +1,12 @@
+﻿{$SANGRENTAL_ADMIN_HOST} {
+    # Configure a trusted HTTPS endpoint for the API. Do not disable certificate verification.
+    @backend path /auth/* /api/* /media/*
+    handle @backend {
+        reverse_proxy {$SANGRENTAL_API_UPSTREAM} {
+            header_up Host {upstream_hostport}
+        }
+    }
+    handle {
+        reverse_proxy {$SANGRENTAL_NEXT_UPSTREAM}
+    }
+}

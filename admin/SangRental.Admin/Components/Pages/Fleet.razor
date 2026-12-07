@@ -1,0 +1,61 @@
+@page "/fleet"
+@attribute [Authorize(Policy = "AdminAccess")]
+@using Microsoft.EntityFrameworkCore
+@using SangRental.Domain.CatalogFleet
+@using SangRental.Infrastructure.Persistence
+@inject SangRentalDbContext Database
+@inject SangRental.Admin.Services.FleetUiService Feedback
+
+<PageTitle>Đội xe | SangRental Admin</PageTitle>
+<div class="page-title"><h1>Kho xe</h1><a class="action-link" href="#new-vehicle">+ Thêm xe vào kho</a></div>
+<p>Quản lý từng chiếc xe của cửa hàng. Xe sẵn sàng vẫn cần kiểm tra lịch trước khi nhận đặt thuê.</p>
+@if (Saved) { <AccountNotice Error="catalog-created" @rendermode="InteractiveServer" /> }
+@if (Unavailable)
+{
+    <p role="alert">Chưa tải được đội xe. <a href="/fleet">Tải lại</a>.</p>
+    <AccountNotice Error="catalog-error" @rendermode="InteractiveServer" />
+}
+else
+{
+    <div class="demo-note">Các chỉ số xe rảnh, đang thuê và bộ lọc theo lịch chưa có dữ liệu để tính chính xác.</div><div class="stats-grid"><div class="stat"><span>Tổng số xe</span><strong>—</strong></div><div class="stat stat-green"><span>Rảnh theo lịch</span><strong>—</strong></div><div class="stat stat-blue"><span>Đang thuê</span><strong>—</strong></div><div class="stat stat-yellow"><span>Bảo dưỡng</span><strong>—</strong></div></div>
+    <section aria-labelledby="new-vehicle"><h2 id="new-vehicle">Thêm xe vào kho</h2><FleetForm Kind="vehicle" ModelChoices="Models" /></section>
+    <div class="table-scroll"><table><caption>Đội xe — trang @CurrentPage</caption>
+        <thead><tr><th>Mã tài sản</th><th>Mẫu xe</th><th>Hồ sơ</th><th>Vận hành</th><th>Chi tiết</th></tr></thead><tbody>
+        @foreach (var vehicle in Vehicles)
+        {
+            <tr><td>@vehicle.AssetCode</td><td>@vehicle.ModelName (#@vehicle.ModelId)</td><td>@vehicle.Lifecycle</td><td>@vehicle.Status</td><td><a href="@($"/fleet/vehicles/{vehicle.Id}")">Xem xe @vehicle.AssetCode</a></td></tr>
+        }
+        </tbody></table></div>
+    @if (Vehicles.Count == 0) { <p>Chưa có xe trên trang này.</p> }
+    <nav class="pagination" aria-label="Phân trang đội xe">
+        @if (CurrentPage > 1) { <a href="@($"/fleet?page={CurrentPage - 1}")">Trang trước</a> }
+        <span>Trang @CurrentPage · 50 xe/trang</span>
+        @if (HasNext && CurrentPage < 100000) { <a href="@($"/fleet?page={CurrentPage + 1}")">Trang sau</a> }
+    </nav>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "page")] public int Page { get; set; } = 1;
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+    private int CurrentPage => Math.Clamp(Page, 1, 100000);
+    private bool Saved, Unavailable, HasNext;
+    private List<VehicleRow> Vehicles = [];
+    private List<VehicleModel> Models = [];
+    private sealed record VehicleRow(Guid Id, Guid ModelId, string ModelName, string AssetCode, string Lifecycle, string Status);
+    protected override async Task OnInitializedAsync()
+    {
+        if (HttpContext is not null) Saved = Feedback.Consume(HttpContext);
+        try
+        {
+            Models = await Database.Set<VehicleModel>().AsNoTracking().Where(x => x.Status == "Active").OrderBy(x => x.CommercialName).ToListAsync();
+            Vehicles = await (from vehicle in Database.Set<PhysicalVehicle>().AsNoTracking()
+                join model in Database.Set<VehicleModel>() on vehicle.VehicleModelId equals model.Id
+                orderby vehicle.Id descending
+                select new VehicleRow(vehicle.Id, model.Id, model.CommercialName, vehicle.AssetCode, vehicle.RecordLifecycle, vehicle.OperationalStatus))
+                .Skip((CurrentPage - 1) * 50).Take(51).ToListAsync();
+            HasNext = Vehicles.Count > 50;
+            Vehicles = Vehicles.Take(50).ToList();
+        }
+        catch (Exception error) when (error is Microsoft.Data.SqlClient.SqlException or InvalidOperationException) { Unavailable = true; }
+    }
+}
