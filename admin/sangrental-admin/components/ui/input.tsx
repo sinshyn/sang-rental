@@ -31,7 +31,7 @@ export function Field({ id, label, error, hint, className, children }: FieldProp
         </label>
       )}
       {children}
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && <p id={id ? `${id}-error` : undefined} className="text-xs text-destructive">{error}</p>}
       {hint && !error && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
@@ -58,6 +58,7 @@ export function Input({ className, label, error, hint, id, icon, ...props }: Inp
         <input
           id={inputId}
           aria-invalid={error ? true : undefined}
+          aria-describedby={error && inputId ? `${inputId}-error` : undefined}
           className={cn(
             fieldClass,
             "flex h-9 px-3 py-1",

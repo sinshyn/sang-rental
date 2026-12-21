@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using SangRental.Application.CatalogFleet;
+using SangRental.Application.Media;
 
 namespace SangRental.Api;
 
@@ -15,6 +16,7 @@ public sealed class ApiExceptionHandler : IExceptionHandler
             CatalogFleetRuleException { Code: "vehicle.not_found" } => (404, "vehicle.not_found"),
             CatalogFleetRuleException rule => (409, rule.Code),
             ValidationException => (400, "request.invalid"),
+            MediaValidationException => (400, "media.invalid"),
             UnauthorizedAccessException => (403, "auth.forbidden"),
             PreconditionRequiredException => (428, "concurrency.if_match_required"),
             DbUpdateConcurrencyException => (412, "concurrency.resource_changed"),

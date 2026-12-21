@@ -62,7 +62,6 @@
             <small>Nếu không cấu hình, mỗi khoảng thời gian lẻ dương tính một ngày.</small>
             <label for="model-summary-new">Tóm tắt</label><InputText id="model-summary-new" @bind-Value="Draft!.Summary" maxlength="1000" />
             <label for="model-description-new">Mô tả</label><InputTextArea id="model-description-new" @bind-Value="Draft!.Description" maxlength="9992" />
-            <label for="model-reason-new">Lý do kiểm duyệt</label><InputText id="model-reason-new" @bind-Value="Draft!.Reason" maxlength="1000" required />
             <label class="checkbox-label"><InputCheckbox @bind-Value="Draft!.ShowOnHome" /> Hiển thị mẫu xe này trên trang chủ</label>
             <label class="checkbox-label"><InputCheckbox @bind-Value="Draft!.ConfirmApproval" /> Tôi xác nhận đã kiểm duyệt toàn bộ mẫu xe và ảnh.</label>
         }
@@ -107,7 +106,7 @@
             Context.NotifyValidationStateChanged();
             return;
         }
-        if (Kind == "model" && AutoCode && (Draft!.DailyRate is null or <= 0 || !Draft.ConfirmApproval || string.IsNullOrWhiteSpace(Draft.Reason)
+        if (Kind == "model" && AutoCode && (Draft!.DailyRate is null or <= 0 || !Draft.ConfirmApproval
             || (Draft.UseCustomPolicy && (Draft.FirstMinutes is null || Draft.FirstPercent is null || Draft.SecondMinutes is null || Draft.SecondPercent is null))))
         {
             Errors.Add(Context.Field(nameof(CatalogDraft.DailyRate)), "Kiểm tra giá, các ngưỡng đã chọn và xác nhận kiểm duyệt.");
@@ -175,7 +174,7 @@
                     var model = await Database.Set<SangRental.Domain.CatalogFleet.VehicleModel>().AsNoTracking().SingleAsync(x => x.Id == modelId, ct);
                     try
                     {
-                        await Commands.PublishModelAsync(modelId.Value, new(Draft!.Reason!, Draft.Name, Draft.Summary, Draft.Description, Draft.ConfirmApproval, Draft.ShowOnHome), model.RowVersion, ct);
+                        await Commands.PublishModelAsync(modelId.Value, new(null, Draft!.Name, Draft.Summary, Draft.Description, Draft.ConfirmApproval, Draft.ShowOnHome), model.RowVersion, ct);
                         Navigation.NavigateTo("/catalog", forceLoad: true);
                     }
                     catch (CatalogFleetRuleException)
@@ -257,7 +256,6 @@
         public decimal? SecondPercent { get; set; }
         [StringLength(1000)] public string? Summary { get; set; }
         [StringLength(9992)] public string? Description { get; set; }
-        [StringLength(1000)] public string? Reason { get; set; }
         public bool ShowOnHome { get; set; }
         public bool ConfirmApproval { get; set; }
     }

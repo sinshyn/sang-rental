@@ -5,14 +5,12 @@ namespace SangRental.Infrastructure.Persistence;
 
 public sealed class ModelPriceQueryService(SangRentalDbContext db)
 {
-    /// <summary>Calculates late return from the model policy and the rate in effect at return.</summary>
-    public async Task<decimal?> CalculateLateReturnAsync(Guid modelId, DateTimeOffset returnTime, TimeSpan lateDuration, CancellationToken ct = default)
+    /// <summary>Calculates late return using the daily rate captured for the rental.</summary>
+    public async Task<decimal> CalculateLateReturnAsync(Guid modelId, decimal rentalDailyRate, TimeSpan lateDuration, CancellationToken ct = default)
     {
-        var rate = await GetAtAsync(modelId, returnTime, ct);
-        if (rate is null) return null;
         var policy = await db.Set<ModelSurchargePolicy>().AsNoTracking().SingleOrDefaultAsync(x => x.VehicleModelId == modelId, ct);
-        return policy is null ? LateReturnSurcharge.CalculateDefault(lateDuration, rate.DailyRate)
-            : LateReturnSurcharge.Calculate(lateDuration, rate.DailyRate, policy.FirstThresholdMinutes,
+        return policy is null ? LateReturnSurcharge.CalculateDefault(lateDuration, rentalDailyRate)
+            : LateReturnSurcharge.Calculate(lateDuration, rentalDailyRate, policy.FirstThresholdMinutes,
                 policy.FirstPercent, policy.SecondThresholdMinutes, policy.SecondPercent);
     }
 

@@ -76,7 +76,7 @@ public sealed class LocalMediaStorage : IMediaStorage
         const string images = @"\.(?:webp|jpg|jpeg|png|gif|bmp)";
         var pattern = catalog
             ? @"\A(?:catalog" + tail + images + "|content" + tail + @"\.(?:webp|jpg|jpeg|png|gif|bmp|mp4|webm))\z"
-            : @"\Aprivate/(?:IdentityDocument|DrivingLicense|Document|HandoverEvidence)" + tail + images + @"\z";
+            : @"\Aprivate/(?:IdentityDocument|DrivingLicense|Document|HandoverEvidence|VehicleMedia)" + tail + images + @"\z";
         if (!Regex.IsMatch(key, pattern, RegexOptions.CultureInvariant))
             throw new MediaValidationException("media.invalid_storage_key");
         return Path.Combine(root, key.Replace('/', Path.DirectorySeparatorChar));

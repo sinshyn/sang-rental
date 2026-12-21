@@ -27,9 +27,30 @@ internal static class CatalogFleetModelConfiguration
             e.HasOne<VehicleModel>().WithMany().HasForeignKey(x => x.VehicleModelId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<VehicleCategory>().WithMany().HasForeignKey(x => x.VehicleCategoryId).OnDelete(DeleteBehavior.Restrict);
         });
+        modelBuilder.Entity<ArticleMedia>(e =>
+        {
+            e.ToTable("ArticleMedia");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.HasIndex(x => x.DraftId);
+            e.Property(x => x.StorageKey).HasMaxLength(240).IsRequired();
+            e.Property(x => x.MediaType).HasMaxLength(32).IsUnicode(false).IsRequired();
+            e.Property(x => x.CreatedByReference).HasMaxLength(128).IsRequired();
+        });
+        modelBuilder.Entity<ArticleMedia>(e =>
+        {
+            e.ToTable("ArticleMedia");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.HasIndex(x => x.DraftId);
+            e.Property(x => x.StorageKey).HasMaxLength(240).IsRequired();
+            e.Property(x => x.MediaType).HasMaxLength(32).IsUnicode(false).IsRequired();
+            e.Property(x => x.CreatedByReference).HasMaxLength(128).IsRequired();
+        });
         ConfigureImage(modelBuilder.Entity<VehicleModelImage>());
         ConfigureImageTranslation(modelBuilder.Entity<VehicleModelImageTranslation>());
         ConfigureVehicle(modelBuilder.Entity<PhysicalVehicle>());
+        ConfigureVehicleMedia(modelBuilder.Entity<PhysicalVehicleMedia>());
         ConfigureRegistration(modelBuilder.Entity<VehicleRegistration>());
         ConfigureStatusHistory(modelBuilder.Entity<VehicleOperationalStatusHistory>());
         ConfigureInspection(modelBuilder.Entity<VehicleInspection>());
@@ -219,6 +240,8 @@ internal static class CatalogFleetModelConfiguration
         e.HasOne<VehicleModel>().WithMany().HasForeignKey(x => x.VehicleModelId).OnDelete(DeleteBehavior.NoAction);
         Code(e, nameof(PhysicalVehicle.AssetCode));
         e.Property(x => x.ColorName).HasMaxLength(80);
+        e.Property(x => x.EngineNumber).HasMaxLength(100);
+        e.Property(x => x.Notes).HasMaxLength(5000);
         e.Property(x => x.VinOrChassisNumber).HasMaxLength(100);
         e.Property(x => x.NormalizedVinOrChassisNumber).HasMaxLength(100).IsUnicode(false);
         e.Property(x => x.RecordLifecycle).HasMaxLength(16).IsUnicode(false);
@@ -226,6 +249,22 @@ internal static class CatalogFleetModelConfiguration
         e.Property(x => x.RetirementReason).HasMaxLength(1000);
         e.HasIndex(x => x.NormalizedVinOrChassisNumber).HasFilter("[NormalizedVinOrChassisNumber] IS NOT NULL");
         e.HasIndex(x => new { x.VehicleModelId, x.RecordLifecycle, x.OperationalStatus });
+    }
+
+    private static void ConfigureVehicleMedia(EntityTypeBuilder<PhysicalVehicleMedia> e)
+    {
+        e.ToTable("PhysicalVehicleMedia", t => t.HasCheckConstraint("CK_PhysicalVehicleMedia_Kind", "[Kind] IN ('VehiclePhoto','RegistrationDocument')"));
+        e.HasKey(x => x.Id);
+        e.Property(x => x.Id).ValueGeneratedNever();
+        e.HasOne<PhysicalVehicle>().WithMany().HasForeignKey(x => x.PhysicalVehicleId).OnDelete(DeleteBehavior.NoAction);
+        e.Property(x => x.Kind).HasMaxLength(32).IsUnicode(false).IsRequired();
+        e.Property(x => x.StorageKey).HasMaxLength(240).IsRequired();
+        e.Property(x => x.MediaType).HasMaxLength(32).IsUnicode(false).IsRequired();
+        e.Property(x => x.CreatedByReference).HasMaxLength(128).IsRequired();
+        e.Property(x => x.RetiredByReference).HasMaxLength(128);
+        e.HasIndex(x => x.StorageKey).IsUnique();
+        e.HasIndex(x => x.PhysicalVehicleId);
+        e.HasIndex(x => x.PhysicalVehicleId, "IX_PhysicalVehicleMedia_PrimaryPhoto").HasFilter("[Kind] = 'VehiclePhoto' AND [IsPrimary] = 1 AND [RetiredAtUtc] IS NULL").IsUnique();
     }
 
     private static void ConfigureRegistration(EntityTypeBuilder<VehicleRegistration> e)

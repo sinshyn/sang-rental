@@ -157,6 +157,272 @@ namespace SangRental.Infrastructure.Persistence.Migrations
                     b.ToTable("UserTokens", "identity");
                 });
 
+            modelBuilder.Entity("SangRental.Domain.CatalogFleet.Article", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(50000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid?>("CoverMediaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByReference")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsPublished")
+                        .HasColumnType("bit");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("SeoDescription")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("SeoTitle")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Slug")
+                        .HasMaxLength(220)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(220)");
+
+                    b.Property<string>("Summary")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Topic")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CoverMediaId");
+
+                    b.HasIndex("DisplayOrder");
+
+                    b.HasIndex("Slug")
+                        .IsUnique()
+                        .HasFilter("[Slug] IS NOT NULL");
+
+                    b.ToTable("Articles", "sangrental", t =>
+                        {
+                            t.HasCheckConstraint("CK_Articles_DisplayOrder", "[DisplayOrder] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("SangRental.Domain.CatalogFleet.ArticleMedia", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByReference")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<Guid>("DraftId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("Length")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("MediaType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(240)
+                        .HasColumnType("nvarchar(240)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DraftId");
+
+                    b.ToTable("ArticleMedia", "sangrental");
+                });
+
+            modelBuilder.Entity("SangRental.Domain.CatalogFleet.Booking", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("ChargeableDays")
+                        .HasPrecision(10, 4)
+                        .HasColumnType("decimal(10,4)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CustomerName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<decimal>("DailyRate")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("DeliveryFee")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("DeliveryPolicySnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("DueAtPickup")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("DueNow")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(254)
+                        .HasColumnType("nvarchar(254)");
+
+                    b.Property<Guid>("HoldId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("PaymentChoice")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<string>("PaymentReference")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("PickupLocation")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal>("RentalAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<byte[]>("RequestFingerprint")
+                        .IsRequired()
+                        .HasColumnType("binary(32)");
+
+                    b.Property<string>("ReturnLocation")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("VoucherSnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HoldId")
+                        .IsUnique();
+
+                    b.HasIndex("PaymentReference")
+                        .IsUnique();
+
+                    b.ToTable("Bookings", "sangrental", t =>
+                        {
+                            t.HasCheckConstraint("CK_Bookings_Amounts", "[DailyRate] > 0 AND [ChargeableDays] > 0 AND [RentalAmount] >= 0 AND [DiscountAmount] >= 0 AND [DiscountAmount] <= [RentalAmount] AND [DeliveryFee] >= 0 AND [TotalAmount] = [RentalAmount] - [DiscountAmount] + [DeliveryFee] AND [DueNow] > 0 AND [DueAtPickup] >= 0 AND [DueNow] + [DueAtPickup] = [TotalAmount]");
+
+                            t.HasCheckConstraint("CK_Bookings_PaymentChoice", "[PaymentChoice] IN ('Full','Advance')");
+                        });
+                });
+
+            modelBuilder.Entity("SangRental.Domain.CatalogFleet.BookingHold", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("PhysicalVehicleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("PickupUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ReservedEndUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ReservedStartUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ReturnUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<Guid>("VehicleModelId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VehicleModelId");
+
+                    b.HasIndex("PhysicalVehicleId", "ReservedStartUtc", "ReservedEndUtc");
+
+                    b.ToTable("BookingHolds", "sangrental", t =>
+                        {
+                            t.HasCheckConstraint("CK_BookingHolds_Interval", "[PickupUtc] < [ReturnUtc] AND [ReservedStartUtc] <= [PickupUtc] AND [ReturnUtc] <= [ReservedEndUtc] AND [CreatedAtUtc] < [ExpiresAtUtc]");
+
+                            t.HasCheckConstraint("CK_BookingHolds_Status", "[Status] IN ('Held','Confirmed','Cancelled')");
+                        });
+                });
+
             modelBuilder.Entity("SangRental.Domain.CatalogFleet.CatalogFleetAuditEvent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -244,6 +510,46 @@ namespace SangRental.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_ContentMedia_Owner", "([VehicleModelId] IS NOT NULL AND [VehicleCategoryId] IS NULL) OR ([VehicleModelId] IS NULL AND [VehicleCategoryId] IS NOT NULL)");
                         });
+                });
+
+            modelBuilder.Entity("SangRental.Domain.CatalogFleet.Inquiry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CustomerName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("PickupLocation")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("VehicleInterest")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAtUtc", "Id");
+
+                    b.ToTable("Inquiries", "sangrental");
                 });
 
             modelBuilder.Entity("SangRental.Domain.CatalogFleet.MaintenanceChecklistItem", b =>
@@ -482,6 +788,16 @@ namespace SangRental.Infrastructure.Persistence.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)");
 
+                    b.Property<string>("EngineNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateOnly?>("InspectionExpiresOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("InsuranceExpiresOn")
+                        .HasColumnType("date");
+
                     b.Property<DateTime?>("LastReceivedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -492,6 +808,10 @@ namespace SangRental.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .IsUnicode(false)
                         .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(5000)
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("OperationalStatus")
                         .IsRequired()
@@ -552,6 +872,135 @@ namespace SangRental.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_PhysicalVehicles_RecordLifecycle", "[RecordLifecycle] IN ('Draft','Active','Retired')");
 
                             t.HasCheckConstraint("CK_PhysicalVehicles_VinPair", "([VinOrChassisNumber] IS NULL AND [NormalizedVinOrChassisNumber] IS NULL) OR ([VinOrChassisNumber] IS NOT NULL AND [NormalizedVinOrChassisNumber] IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("SangRental.Domain.CatalogFleet.PhysicalVehicleMedia", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByReference")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<bool>("IsPrimary")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("MediaType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<Guid>("PhysicalVehicleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("RetiredAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("RetiredByReference")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(240)
+                        .HasColumnType("nvarchar(240)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PhysicalVehicleId");
+
+                    b.HasIndex("StorageKey")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "PhysicalVehicleId" }, "IX_PhysicalVehicleMedia_PrimaryPhoto")
+                        .IsUnique()
+                        .HasFilter("[Kind] = 'VehiclePhoto' AND [IsPrimary] = 1 AND [RetiredAtUtc] IS NULL");
+
+                    b.ToTable("PhysicalVehicleMedia", "sangrental", t =>
+                        {
+                            t.HasCheckConstraint("CK_PhysicalVehicleMedia_Kind", "[Kind] IN ('VehiclePhoto','RegistrationDocument')");
+                        });
+                });
+
+            modelBuilder.Entity("SangRental.Domain.CatalogFleet.SystemSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("CompanyName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("nvarchar(254)");
+
+                    b.Property<string>("FacebookUrl")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
+
+                    b.Property<string>("Hotline")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("InstagramUrl")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
+
+                    b.Property<string>("LogoUrl")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
+
+                    b.Property<string>("OpeningHours")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("YoutubeUrl")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
+
+                    b.Property<string>("ZaloUrl")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("SystemSettings", "sangrental", t =>
+                        {
+                            t.HasCheckConstraint("CK_SystemSettings_Singleton", "[Id] = 1");
                         });
                 });
 
@@ -1359,6 +1808,84 @@ namespace SangRental.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SangRental.Domain.Notifications.NotificationOutbox", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte[]>("EncryptedPayload")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<Guid?>("LeaseId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("LeaseUntilUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("NextAttemptAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ProviderMessageId")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Status", "NextAttemptAtUtc");
+
+                    b.ToTable("NotificationOutbox", "sangrental", t =>
+                        {
+                            t.HasCheckConstraint("CK_NotificationOutbox_Attempts", "[Attempts] >= 0");
+
+                            t.HasCheckConstraint("CK_NotificationOutbox_Lease", "([Status] = 'Sending' AND [LeaseId] IS NOT NULL AND [LeaseUntilUtc] IS NOT NULL) OR ([Status] <> 'Sending' AND [LeaseId] IS NULL AND [LeaseUntilUtc] IS NULL)");
+
+                            t.HasCheckConstraint("CK_NotificationOutbox_Status", "[Status] IN ('Pending','Sending','Accepted','Rejected','Unknown')");
+                        });
+                });
+
+            modelBuilder.Entity("SangRental.Domain.Pricing.DeliveryFeeSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("BandsJson")
+                        .IsRequired()
+                        .HasMaxLength(4096)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("DeliveryFeeSettings", "sangrental", t =>
+                        {
+                            t.HasCheckConstraint("CK_DeliveryFeeSettings_Singleton", "[Id] = 1");
+                        });
+                });
+
             modelBuilder.Entity("SangRental.Domain.Pricing.ModelDailyPrice", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1448,6 +1975,49 @@ namespace SangRental.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SangRental.Domain.Pricing.PaymentReconciliationEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ActorReference")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<long>("TransactionId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TransactionId", "Sequence")
+                        .IsUnique();
+
+                    b.ToTable("PaymentReconciliationEvents", "sangrental", t =>
+                        {
+                            t.HasCheckConstraint("CK_PaymentReconciliationEvents_Sequence", "[Sequence] > 0");
+
+                            t.HasCheckConstraint("CK_PaymentReconciliationEvents_Status", "[Status] IN ('InProgress','Handled','Reopened')");
+                        });
+                });
+
             modelBuilder.Entity("SangRental.Domain.Pricing.RentalSurchargePolicy", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1499,6 +2069,45 @@ namespace SangRental.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SangRental.Domain.Pricing.SePayTransaction", b =>
+                {
+                    b.Property<long>("Id")
+                        .HasColumnType("bigint");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid?>("BookingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Disposition")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<DateTime>("ReceivedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ReconciliationReason")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex(new[] { "BookingId" }, "IX_SePayTransactions_OneConfirmedPerBooking")
+                        .IsUnique()
+                        .HasFilter("[Disposition] = N'Confirmed' AND [BookingId] IS NOT NULL");
+
+                    b.ToTable("SePayTransactions", "sangrental", t =>
+                        {
+                            t.HasCheckConstraint("CK_SePayTransactions_Amount", "[Amount] > 0");
+
+                            t.HasCheckConstraint("CK_SePayTransactions_Disposition", "[Disposition] IN ('Confirmed','Reconcile')");
+                        });
+                });
+
             modelBuilder.Entity("SangRental.Domain.Pricing.Voucher", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1533,6 +2142,9 @@ namespace SangRental.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsEnabled")
                         .HasColumnType("bit");
 
@@ -1555,6 +2167,9 @@ namespace SangRental.Infrastructure.Persistence.Migrations
                     b.Property<string>("UpdatedByReference")
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)");
+
+                    b.Property<int?>("UsageLimit")
+                        .HasColumnType("int");
 
                     b.Property<Guid?>("VehicleCategoryId")
                         .HasColumnType("uniqueidentifier");
@@ -1580,7 +2195,31 @@ namespace SangRental.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_Vouchers_Percent", "[DiscountPercent] >= 0 AND [DiscountPercent] <= 100");
 
                             t.HasCheckConstraint("CK_Vouchers_Scope", "[VehicleCategoryId] IS NULL OR [VehicleModelId] IS NULL");
+
+                            t.HasCheckConstraint("CK_Vouchers_UsageLimit", "[UsageLimit] IS NULL OR [UsageLimit] > 0");
                         });
+                });
+
+            modelBuilder.Entity("SangRental.Domain.Pricing.VoucherUsage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("ConfirmedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("VoucherId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VoucherId", "BookingId")
+                        .IsUnique();
+
+                    b.ToTable("VoucherUsages", "sangrental");
                 });
 
             modelBuilder.Entity("SangRental.Infrastructure.Security.AdminSecurityEvent", b =>
@@ -1727,6 +2366,38 @@ namespace SangRental.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("SangRental.Domain.CatalogFleet.Article", b =>
+                {
+                    b.HasOne("SangRental.Domain.CatalogFleet.ArticleMedia", null)
+                        .WithMany()
+                        .HasForeignKey("CoverMediaId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("SangRental.Domain.CatalogFleet.Booking", b =>
+                {
+                    b.HasOne("SangRental.Domain.CatalogFleet.BookingHold", null)
+                        .WithOne()
+                        .HasForeignKey("SangRental.Domain.CatalogFleet.Booking", "HoldId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SangRental.Domain.CatalogFleet.BookingHold", b =>
+                {
+                    b.HasOne("SangRental.Domain.CatalogFleet.PhysicalVehicle", null)
+                        .WithMany()
+                        .HasForeignKey("PhysicalVehicleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SangRental.Domain.CatalogFleet.VehicleModel", null)
+                        .WithMany()
+                        .HasForeignKey("VehicleModelId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("SangRental.Domain.CatalogFleet.ContentMedia", b =>
                 {
                     b.HasOne("SangRental.Domain.CatalogFleet.VehicleCategory", null)
@@ -1773,6 +2444,15 @@ namespace SangRental.Infrastructure.Persistence.Migrations
                     b.HasOne("SangRental.Domain.CatalogFleet.VehicleModel", null)
                         .WithMany()
                         .HasForeignKey("VehicleModelId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SangRental.Domain.CatalogFleet.PhysicalVehicleMedia", b =>
+                {
+                    b.HasOne("SangRental.Domain.CatalogFleet.PhysicalVehicle", null)
+                        .WithMany()
+                        .HasForeignKey("PhysicalVehicleId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
                 });
@@ -1882,6 +2562,23 @@ namespace SangRental.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("SangRental.Domain.Pricing.PaymentReconciliationEvent", b =>
+                {
+                    b.HasOne("SangRental.Domain.Pricing.SePayTransaction", null)
+                        .WithMany()
+                        .HasForeignKey("TransactionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SangRental.Domain.Pricing.SePayTransaction", b =>
+                {
+                    b.HasOne("SangRental.Domain.CatalogFleet.Booking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("SangRental.Domain.Pricing.Voucher", b =>
                 {
                     b.HasOne("SangRental.Domain.CatalogFleet.VehicleCategory", null)
@@ -1893,6 +2590,15 @@ namespace SangRental.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("VehicleModelId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("SangRental.Domain.Pricing.VoucherUsage", b =>
+                {
+                    b.HasOne("SangRental.Domain.Pricing.Voucher", null)
+                        .WithMany()
+                        .HasForeignKey("VoucherId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

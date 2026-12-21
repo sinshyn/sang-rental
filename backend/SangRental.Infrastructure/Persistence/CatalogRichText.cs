@@ -28,6 +28,9 @@ public static class CatalogRichText
         sanitizer.AllowedClasses.Add("image-style-align-left");
         sanitizer.AllowedClasses.Add("image-style-align-center");
         sanitizer.AllowedClasses.Add("image-style-align-right");
+        sanitizer.AllowedClasses.Add("content-align-left");
+        sanitizer.AllowedClasses.Add("content-align-center");
+        sanitizer.AllowedClasses.Add("content-align-right");
         sanitizer.AllowedSchemes.Clear();
         foreach (var scheme in new[] { "https", "http", "mailto" }) sanitizer.AllowedSchemes.Add(scheme);
         var document = new HtmlParser().ParseDocument(sanitizer.Sanitize(html));

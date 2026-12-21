@@ -6,12 +6,12 @@ export function CatalogFilters({ facets, family, categoryCode, brandCode, search
   facets: CatalogFacets; family?: VehicleFamily; categoryCode?: string; brandCode?: string; search?: string;
 }) {
   const visibleCategories = family ? facets.categories.filter(category => category.family === family) : facets.categories;
-  return <form method="get" className="grid gap-3 rounded-2xl border border-border bg-white p-4 md:grid-cols-[1.2fr_1fr_1fr_auto]">
+  return <form method="get" className="grid gap-4 rounded-2xl border border-[#bec8ce]/40 bg-white p-5 shadow-lg shadow-[#006483]/5 md:grid-cols-[1.2fr_1fr_1fr_auto] md:p-6">
     {family ? <input type="hidden" name="family" value={family} /> : null}
-    <label className="text-sm font-semibold">Tìm mẫu xe<input name="q" defaultValue={search} className="mt-2 min-h-11 w-full rounded-xl border border-input px-3 font-normal outline-none focus:ring-2 focus:ring-ring" placeholder="Ví dụ: Vision, Corolla" /></label>
-    <label className="text-sm font-semibold">Danh mục<select name="categoryCode" defaultValue={categoryCode} className="mt-2 min-h-11 w-full rounded-xl border border-input bg-white px-3 font-normal outline-none focus:ring-2 focus:ring-ring"><option value="">Tất cả</option>{visibleCategories.map(category => <option key={category.code} value={category.code}>{category.name}</option>)}</select></label>
-    <label className="text-sm font-semibold">Thương hiệu<select name="brandCode" defaultValue={brandCode} className="mt-2 min-h-11 w-full rounded-xl border border-input bg-white px-3 font-normal outline-none focus:ring-2 focus:ring-ring"><option value="">Tất cả</option>{facets.brands.map(brand => <option key={brand.code} value={brand.code}>{brand.name}</option>)}</select></label>
-    <button className="self-end rounded-xl bg-primary px-5 py-3 font-semibold text-primary-foreground">Lọc xe</button>
+    <label className="text-sm font-semibold text-[#123c50]">Tìm mẫu xe<input name="q" defaultValue={search} className="mt-2 min-h-11 w-full rounded-xl border border-transparent bg-[#e9f5ff] px-3 font-normal outline-none focus:ring-2 focus:ring-[#087ea4]" placeholder="Ví dụ: Vision, Corolla" /></label>
+    <label className="text-sm font-semibold text-[#123c50]">Danh mục<select name="categoryCode" defaultValue={categoryCode} className="mt-2 min-h-11 w-full rounded-xl border border-transparent bg-[#e9f5ff] px-3 font-normal outline-none focus:ring-2 focus:ring-[#087ea4]"><option value="">Tất cả</option>{visibleCategories.map(category => <option key={category.code} value={category.code}>{category.name}</option>)}</select></label>
+    <label className="text-sm font-semibold text-[#123c50]">Thương hiệu<select name="brandCode" defaultValue={brandCode} className="mt-2 min-h-11 w-full rounded-xl border border-transparent bg-[#e9f5ff] px-3 font-normal outline-none focus:ring-2 focus:ring-[#087ea4]"><option value="">Tất cả</option>{facets.brands.map(brand => <option key={brand.code} value={brand.code}>{brand.name}</option>)}</select></label>
+    <button className="min-h-11 self-end rounded-xl bg-[#087ea4] px-6 py-3 font-semibold text-white hover:bg-[#006483]">Lọc xe</button>
   </form>;
 }
 

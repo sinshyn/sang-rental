@@ -1,5 +1,7 @@
 "use client";
 
+import { EditIcon } from "@/components/ui/edit-icon";
+
 import { PageHeader } from "@/components/layout/page-header";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -17,7 +19,6 @@ import {
   Clock,
   Mail,
   MapPin,
-  Pencil,
   Search,
   Share2,
   Star,
@@ -201,7 +202,7 @@ export default function EventDetailPage() {
               {saved ? "Saved" : "Save"}
             </Button>
             <Button variant="outline" onClick={() => router.push("/app/events/create")}>
-              <Pencil className="h-4 w-4" />
+              <EditIcon className="h-4 w-4" />
               Edit
             </Button>
             <Button variant="outline" onClick={shareEvent}>

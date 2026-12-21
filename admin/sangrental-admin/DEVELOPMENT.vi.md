@@ -1,16 +1,52 @@
-﻿# Chạy Admin Next.js trong môi trường phát triển
+﻿# SangRental
 
-Admin và API cần được truy cập cùng origin HTTPS. Không đăng nhập trực tiếp qua HTTP cổng 3001: route `/auth` tại Next.js bị chặn, cookie xác thực yêu cầu HTTPS. Website khách có thể tiếp tục chạy ở cổng 3000.
+SangRental là hệ thống cho thuê xe máy và ô tô tại Đà Nẵng, gồm website khách hàng, API và giao diện quản trị. Dự án đang phát triển, chưa sẵn sàng vận hành production.
 
-Ví dụ dưới đây dùng API HTTPS cổng 7261, Next.js nội bộ cổng 3001 và Caddy HTTPS cổng 7443. Caddy phải được cài riêng và có trong PATH; chỉ sử dụng trên máy phát triển tin cậy. Chứng chỉ HTTPS của ASP.NET Core và Caddy phải được hệ điều hành/Node tin cậy. Không tắt kiểm tra chứng chỉ.
+## Trạng thái
 
-1. Trong terminal 1 tại gốc repository, khởi chạy API với cấu hình Development và database đã được xác nhận phù hợp với schema hiện tại:
+Website có trang chủ, danh sách và chi tiết mẫu xe, cùng giao diện báo giá. Backend và Admin đã triển khai một phần quản lý danh mục, hình ảnh, giá, voucher, đội xe và bảo trì. Admin Next.js đang được chuyển đổi từ Blazor và chưa nghiệm thu đầy đủ. Booking, thanh toán, phân bổ và nhận/trả xe chưa hoàn thiện; một số màn quản trị còn chờ tích hợp.
+
+Xem [tiến độ](docs/PROJECT_STATUS.md) và [checkpoint](docs/CURRENT_TASK.md) để biết chi tiết và giới hạn kiểm thử.
+
+## Cấu trúc
+
+- `frontend/`: website khách hàng bằng Next.js, React, TypeScript và Tailwind CSS.
+- `admin/sangrental-admin/`: Admin Next.js đang phát triển, sử dụng DropX.
+- `admin/SangRental.Admin/`: Admin Blazor hiện có.
+- `backend/`: ASP.NET Core API và các lớp Domain, Application, Infrastructure.
+- `tests/`: kiểm thử tích hợp và nghiệp vụ; `scripts/`: công cụ phát triển.
+- `docs/`: đặc tả, kiến trúc, quyết định và tiến độ.
+
+Backend sử dụng .NET 10, EF Core và SQL Server. SweetAlert2 là thư viện thông báo; Font Awesome là thư viện icon chính.
+
+## Chuẩn bị
+
+Cần .NET SDK theo `global.json`, Node.js 24.x, npm, SQL Server và Caddy. Cấu hình database bằng .NET user-secrets hoặc biến môi trường; tham khảo `backend/.env.example` và tài liệu triển khai. Không đưa thông tin xác thực thật vào repository.
 
 ```powershell
-dotnet run --project backend/SangRental.Api --no-launch-profile -- --test-database --urls https://localhost:7261 --environment Development
+dotnet restore SangRental.slnx
+dotnet tool restore
+npm --prefix frontend ci
+npm --prefix admin/sangrental-admin ci
 ```
 
-2. Trong terminal 2, khởi chạy Next.js; biến này là địa chỉ HTTPS của API mà process Next.js sử dụng để kiểm tra session:
+Database cần schema tương thích với các migration hiện tại. Xác minh database đích và review migration trước khi áp dụng. Tùy chọn `--test-database` hiện cố định `SangRentalAdminNextTest_20261206` trên SQL local cổng 1436 và không tự tạo schema.
+
+## Chạy phát triển
+
+Chạy mỗi dịch vụ trong một terminal tại gốc repository. Cần thiết lập kết nối database và tin cậy chứng chỉ HTTPS của API, Caddy trước khi chạy.
+
+**API:**
+
+```powershell
+dotnet run --project backend/SangRental.Api --no-launch-profile -- --urls https://localhost:7261 --environment Development
+```
+
+API dùng chuỗi kết nối đã cấu hình; thêm `--test-database` nếu dùng database test cố định ở trên. Với cấu hình local `sangtest` đã chuẩn bị user-secrets, có thể chạy `powershell -ExecutionPolicy Bypass -File .\scripts\run-api-sangtest.ps1`.
+
+Swagger: https://localhost:7261/swagger/index.html; OpenAPI: https://localhost:7261/openapi/v1.json. Kiểm tra API tại `/health/live` và `/health/ready`; readiness không xác nhận migration đã đầy đủ.
+
+**Admin Next.js:**
 
 ```powershell
 $env:SANGRENTAL_API_ORIGIN = 'https://localhost:7261'
@@ -18,7 +54,7 @@ $env:NODE_USE_SYSTEM_CA = '1'
 npm --prefix admin/sangrental-admin run dev -- --port 3001
 ```
 
-3. Trong terminal 3, chạy Caddy từ gốc repository:
+**Caddy:**
 
 ```powershell
 $env:SANGRENTAL_ADMIN_HOST = 'localhost:7443'
@@ -27,18 +63,36 @@ $env:SANGRENTAL_NEXT_UPSTREAM = 'localhost:3001'
 caddy run --config admin/sangrental-admin/Caddyfile
 ```
 
-Mở `https://localhost:7443/account/login`, không mở cổng 3001 để đăng nhập. Caddy có thể yêu cầu cài và tin cậy chứng chỉ CA local; thực hiện theo hướng dẫn chính thức của Caddy và chính sách máy. Nếu API dùng chứng chỉ phát triển ASP.NET chưa được tin cậy, thiết lập chứng chỉ bằng công cụ .NET phù hợp với môi trường trước khi chạy proxy. Phiên kiểm thử trước đã xác minh HTTPS, đăng nhập và đăng xuất bằng tài khoản test tạm, cùng cookie Secure, HttpOnly và SameSite Strict. Các kiểm thử này không xác nhận hệ thống đã sẵn sàng vận hành; cần kiểm tra lại sau khi khởi động.
+Đăng nhập tại https://localhost:7443/account/login; không dùng cổng 3001 để đăng nhập. Chi tiết chứng chỉ và tài khoản phát triển nằm trong `admin/sangrental-admin/DEVELOPMENT.vi.md`.
 
-Trên máy này Caddy 2.11.9 được cài qua WinGet; nếu terminal chưa nhận PATH mới, dùng đường dẫn `C:\Users\shin\AppData\Local\Microsoft\WinGet\Packages\CaddyServer.Caddy_Microsoft.Winget.Source_8wekyb3d8bbwe\caddy.exe`. CA local của Caddy đã được tin cậy trong kho chứng chỉ người dùng Windows. `--test-database` chỉ cho phép SQL local cổng 1436 và cố định `SangRentalAdminNextTest_20261206`; credential SQL lấy từ user-secrets hiện có. `NODE_USE_SYSTEM_CA` cho Node sử dụng chứng chỉ tin cậy của hệ điều hành, không tắt xác minh TLS.
-
-Database test riêng `SangRentalAdminNextTest_20261206` đã được phê duyệt và khởi tạo trên `127.0.0.1,1436`. Sau khi build bản mới, lệnh trên sẽ dùng đúng database này mà không thay đổi cấu hình database cũ. Tạo tài khoản development trong terminal tương tác tại gốc repository bằng:
+**Website khách:**
 
 ```powershell
-dotnet run --project backend/SangRental.Api --no-build --no-launch-profile -- --test-database --provision-admin --environment Development
+$env:API_BASE_URL = 'https://localhost:7261'
+$env:CATALOG_MEDIA_BASE_URL = 'https://localhost:7261'
+$env:NODE_USE_SYSTEM_CA = '1'
+npm --prefix frontend run dev -- --port 3000
 ```
 
-Nhập tên tài khoản (ví dụ `admin-dev`), sau đó nhập mật khẩu hai lần khi được hỏi; mật khẩu không hiện trên màn hình. Chọn mật khẩu có ít nhất 6 ký tự, gồm chữ hoa, chữ thường và chữ số. Không đưa mật khẩu vào dòng lệnh hoặc repository.
+Mở http://localhost:3000 hoặc http://localhost:3000/xe. Website cần API và dữ liệu catalog phù hợp.
 
-Chỉ chạy provisioning nếu tài khoản chưa tồn tại; lệnh này tạo tài khoản mới, không đặt lại mật khẩu tài khoản cũ. Để dừng môi trường, nhấn Ctrl+C trong từng terminal đang chạy Caddy, Next.js và API.
+## Kiểm tra
 
-Đăng nhập/đăng xuất có ghi audit. Chỉ kiểm thử trên database test và trong phạm vi được người dùng cho phép; không tự chạy migration hoặc seed.
+```powershell
+dotnet build SangRental.slnx --no-restore
+npm --prefix frontend run lint
+npm --prefix frontend run typecheck
+npm --prefix frontend run build
+npm --prefix admin/sangrental-admin run lint
+npm --prefix admin/sangrental-admin run build
+npm --prefix admin/sangrental-admin run typecheck
+```
+
+Kiểm thử tích hợp có thể ghi fixture hoặc audit vào database test; xác minh database đích trước khi chạy. Kết quả kiểm thử lịch sử không đảm bảo trạng thái môi trường hiện tại.
+
+## Tài liệu và ghi công
+
+Xem mục lục tại `docs/README.md`, kiến trúc và schema tại `docs/architecture/`, đặc tả tại `docs/specifications/`, và ma trận kiểm thử tại `docs/testing/`.
+
+Admin Next.js sử dụng DropX Admin của [DataDropX](https://datadropx.net). Giữ ghi công và tuân theo giấy phép tại `admin/sangrental-admin/LICENSE`.
+

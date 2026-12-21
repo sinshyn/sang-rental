@@ -18,7 +18,7 @@ function formatMoney(value: string) {
 function formatDate(value: string) {
   return new Date(value.endsWith("Z") ? value : `${value}Z`).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 }
-export function ModelPricing({ id }: { id: string }) {
+export function ModelPricing({ id, embedded = false }: { id: string; embedded?: boolean }) {
   const [data, setData] = useState<Pricing | null>(null);
   const [error, setError] = useState("");
   const [custom, setCustom] = useState(false);
@@ -36,9 +36,10 @@ export function ModelPricing({ id }: { id: string }) {
     catch { setError("Không thể lưu. Kiểm tra giá, ngưỡng hoặc tải lại nếu dữ liệu đã thay đổi."); }
     finally { lock.current = false; setBusy(false); }
   }
-  return <div className="space-y-5"><PageHeader title="Giá và phụ thu mẫu xe" /><Card><CardContent>{error && <p role="alert" className="text-destructive">{error}</p>}{!data && !error && <p>Đang tải...</p>}{data && <div key={data.rowVersion} className="space-y-6"><h2 className="font-semibold">{data.name}</h2>
+  const content = <> {error && <p role="alert" className="text-destructive">{error}</p>}{!data && !error && <p>Đang tải...</p>}{data && <div key={data.rowVersion} className="space-y-6"><h2 className="font-semibold">{data.name}</h2>
     <form className="space-y-3" onSubmit={e => void save(e, "price")}><MoneyInput label="Giá mỗi ngày (VND)" name="rate" defaultValue={data.prices.find(x => x.effectiveToUtc === null)?.dailyRate ?? ""} /><Button disabled={busy}>Lưu giá mới</Button></form>
     <details><summary>Lịch sử giá</summary><ul>{data.prices.map(p => <li key={p.effectiveFromUtc}>{formatMoney(p.dailyRate)} VND/ngày · Từ {formatDate(p.effectiveFromUtc)} · {p.effectiveToUtc ? `Đến ${formatDate(p.effectiveToUtc)}` : "Đang áp dụng"}</li>)}</ul></details>
     <form className="space-y-3" onSubmit={e => void save(e, "surcharge")}><label className="flex gap-2 text-sm"><input type="checkbox" checked={custom} onChange={e => setCustom(e.target.checked)} />Cấu hình ngưỡng riêng</label>{custom ? <div className="grid gap-3 sm:grid-cols-2"><Input label="Ngưỡng đầu (phút)" name="firstMinutes" type="number" min="1" max="1438" required defaultValue={data.policy?.firstThresholdMinutes} /><Input label="Phụ thu ngưỡng đầu (%)" name="firstPercent" type="number" min="0" max="100" step="0.01" required defaultValue={data.policy?.firstPercent} /><Input label="Ngưỡng tiếp theo (phút)" name="secondMinutes" type="number" min="1" max="1439" required defaultValue={data.policy?.secondThresholdMinutes} /><Input label="Phụ thu ngưỡng tiếp theo (%)" name="secondPercent" type="number" min="0" max="100" step="0.01" required defaultValue={data.policy?.secondPercent} /></div> : <p className="text-sm text-muted-foreground">Mỗi khoảng thời gian lẻ dương tính một ngày.</p>}<Button disabled={busy}>Lưu phụ thu</Button></form>
-  </div>}</CardContent></Card></div>;
+  </div>}</>;
+  return embedded ? <section className="order-2 space-y-4">{content}</section> : <div className="space-y-5"><PageHeader title="Giá và phụ thu mẫu xe" /><Card><CardContent>{content}</CardContent></Card></div>;
 }

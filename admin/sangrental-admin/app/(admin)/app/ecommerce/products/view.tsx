@@ -1,5 +1,7 @@
 "use client";
 
+import { EditIcon } from "@/components/ui/edit-icon";
+
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,7 +26,6 @@ import {
   Laptop,
   Lightbulb,
   Package,
-  Pencil,
   Plus,
   RefreshCcw,
   Search,
@@ -477,7 +478,7 @@ export default function ProductsPage() {
                               aria-label="Edit"
                               className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                             >
-                              <Pencil className="h-4 w-4" />
+                              <EditIcon className="h-4 w-4" />
                             </Link>
                             <button
                               onClick={() => onDeleteOne(product.id)}

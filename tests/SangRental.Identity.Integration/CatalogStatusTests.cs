@@ -168,8 +168,10 @@ internal static partial class IdentityIntegrationRunner
             var created = await db.Set<VehicleModel>().SingleAsync(x => x.Code == code);
             Check(await db.Set<ModelDailyPrice>().AnyAsync(x => x.VehicleModelId == created.Id && x.DailyRate == 150000m), "Approved draft has initial price");
             Check(await db.Set<VehicleModelImage>().AnyAsync(x => x.VehicleModelId == created.Id && x.IsPrimary && x.IsVisible), "Approved draft has visible primary image");
-            Check(checkedApproval.Headers.Location?.OriginalString.Contains("/catalog/publication", StringComparison.Ordinal) == true,
-                "Unreviewed category redirects to publication recovery");
+            Check(checkedApproval.Headers.Location?.OriginalString == "/catalog",
+                "Active category does not require separate review to publish model");
+            Check(await db.Set<VehicleModelTranslation>().AnyAsync(x => x.VehicleModelId == created.Id && x.Locale == "vi" && x.TranslationStatus == "Reviewed"),
+                "Model publication completed for active category");
         }
         Console.WriteLine($"PASS: {checks} isolated status API, authorization, concurrency and SSR checks. Fixtures retained in SangRentalAdminNextTest_20261206 for inspection.");
         }

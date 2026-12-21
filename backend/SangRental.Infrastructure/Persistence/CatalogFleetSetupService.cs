@@ -161,16 +161,15 @@ public sealed class CatalogFleetSetupService(SangRentalDbContext db, ICatalogFle
             throw new CatalogFleetRuleException("vehicle.model_unavailable");
         var vin = string.IsNullOrWhiteSpace(request.Vin) ? null : request.Vin.Trim();
         var normalized = vin?.ToUpperInvariant();
-        if (normalized is not null && await db.Set<PhysicalVehicle>().AnyAsync(v => v.NormalizedVinOrChassisNumber == normalized, ct)
-            && string.IsNullOrWhiteSpace(request.DuplicateVinReason))
-            throw new CatalogFleetRuleException("vehicle.duplicate_vin_reason_required");
+        if (normalized is not null && await db.Set<PhysicalVehicle>().AnyAsync(v => v.NormalizedVinOrChassisNumber == normalized, ct))
+            throw new CatalogFleetRuleException("vehicle.duplicate_vin");
         var vehicle = new PhysicalVehicle { VehicleModelId = request.ModelId, AssetCode = request.AssetCode.Trim(),
             VinOrChassisNumber = vin, NormalizedVinOrChassisNumber = normalized,
             CreatedByReference = actor.Reference, CreatedAtUtc = clock.GetUtcNow().UtcDateTime };
         db.Add(vehicle);
         await db.SaveChangesAsync(ct);
         return ("PhysicalVehicle", vehicle.Id);
-    }, ct, request.DuplicateVinReason);
+    }, ct);
 
     private async Task<Guid> WriteAsync(Func<CatalogFleetActor, Task<(string Entity, Guid Id)>> action, CancellationToken ct, string? reason = null)
     {

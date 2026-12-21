@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace SangRental.Application.Media;
 
-public enum MediaPurpose { Catalog, IdentityDocument, DrivingLicense, Document, HandoverEvidence, Content }
+public enum MediaPurpose { Catalog, IdentityDocument, DrivingLicense, Document, HandoverEvidence, Content, VehicleMedia }
 public sealed record PreparedMedia(byte[] Bytes, string Extension, string MediaType, int Width, int Height, MediaPurpose Purpose);
 public sealed record StoredMedia(string StorageKey, byte[] ContentHash, string MediaType, int Width, int Height);
 public interface IImageProcessingService

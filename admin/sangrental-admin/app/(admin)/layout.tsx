@@ -9,11 +9,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (!session) redirect("/account/login");
   if (session === "forbidden") redirect("/account/access-denied");
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="fixed inset-0 flex overflow-hidden">
       <Sidebar />
-      <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <Header />
-        <main className="flex-1 overflow-y-auto p-4 lg:p-6">
+        <main className="min-h-0 flex-1 overflow-y-auto p-4 lg:p-6">
           {children}
           <Footer />
         </main>

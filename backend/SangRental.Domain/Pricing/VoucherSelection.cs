@@ -19,7 +19,8 @@ public static class VoucherSelection
     /// Online payment eligibility here is conditional on the chosen method, not evidence of payment.
     /// </summary>
     public static VoucherSelectionResult Evaluate(IEnumerable<Voucher> vouchers, decimal chargeableDays,
-        bool hasVerifiedPaidBooking, bool intendsOnlinePayment, IReadOnlyList<string> selectedCodes)
+        bool hasVerifiedPaidBooking, bool intendsOnlinePayment, IReadOnlyList<string> selectedCodes,
+        IReadOnlyDictionary<Guid, int>? usageCounts = null)
     {
         ArgumentNullException.ThrowIfNull(vouchers);
         ArgumentNullException.ThrowIfNull(selectedCodes);
@@ -27,9 +28,10 @@ public static class VoucherSelection
             || selectedCodes.Any(x => string.IsNullOrWhiteSpace(x) || x.Length > 64))
             throw new VoucherSelectionException("pricing.invalid_quote");
 
-        var options = vouchers.Where(v => v.IsEnabled && v.IsVisible).Select(v =>
+        var options = vouchers.Where(v => !v.IsDeleted && v.IsEnabled && v.IsVisible).Select(v =>
         {
-            var reason = v.MinimumChargeableDays > chargeableDays ? "minimum_days"
+            var reason = v.UsageLimit is not null && (usageCounts is null || usageCounts.GetValueOrDefault(v.Id) >= v.UsageLimit) ? "usage_limit"
+                : v.MinimumChargeableDays > chargeableDays ? "minimum_days"
                 : v.EligibilityKind == "ReturningCustomer" && !hasVerifiedPaidBooking ? "customer_unverified"
                 : v.EligibilityKind == "OnlinePayment" && !intendsOnlinePayment ? "online_required"
                 : v.EligibilityKind is not ("Duration" or "ReturningCustomer" or "OnlinePayment") ? "unsupported"

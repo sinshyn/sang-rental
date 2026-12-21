@@ -94,7 +94,8 @@ public static class AdminEndpoints
             var vehicle = await db.Set<PhysicalVehicle>().AsNoTracking().Where(x => x.Id == id)
                 .Select(x => new VehicleDetails(x.Id, x.VehicleModelId, x.AssetCode, x.VinOrChassisNumber,
                     x.RecordLifecycle, x.OperationalStatus, x.ReadyForRentAtUtc, x.RetiredAtUtc,
-                    x.RetirementReason, Convert.ToBase64String(x.RowVersion), x.ColorName, x.ManufacturingYear)).SingleOrDefaultAsync(ct);
+                    x.RetirementReason, Convert.ToBase64String(x.RowVersion), x.ColorName, x.ManufacturingYear,
+                    x.EngineNumber, x.InsuranceExpiresOn, x.InspectionExpiresOn, x.Notes)).SingleOrDefaultAsync(ct);
             return vehicle is null ? Results.NotFound() : Results.Ok(vehicle);
         });
         fleet.MapPut("/vehicles/{id:guid}/profile", async (Guid id, UpdateVehicleProfileRequest request,
@@ -132,10 +133,25 @@ public static class AdminEndpoints
             await service.RestoreVehicleAsync(id, request, Version(context), ct);
             return Results.NoContent();
         }).RequireAuthorization("AdminAccess").AddEndpointFilter<SecureMutationFilter>();
-        fleet.MapGet("/vehicles", async (SangRentalDbContext db, int? page, CancellationToken ct) =>
-            await db.Set<PhysicalVehicle>().AsNoTracking().OrderBy(x => x.CreatedAtUtc).ThenBy(x => x.Id).Skip(Skip(page)).Take(50)
+        fleet.MapGet("/vehicles", async (SangRentalDbContext db, int? page, int? pageSize, bool? includeNext, string? modelIds, CancellationToken ct) =>
+        {
+            var query = db.Set<PhysicalVehicle>().AsNoTracking();
+            if (!string.IsNullOrWhiteSpace(modelIds))
+            {
+                var parts = modelIds.Split(',');
+                if (parts.Length > 500 || parts.Any(part => !Guid.TryParse(part, out _))) return Results.BadRequest();
+                var ids = parts.Select(Guid.Parse).Distinct().ToArray();
+                query = query.Where(vehicle => ids.Contains(vehicle.VehicleModelId));
+            }
+            var vehicles = await query.OrderBy(x => x.CreatedAtUtc).ThenBy(x => x.Id).Skip((Skip(page) / 50) * FleetPageSize(pageSize)).Take(FleetPageSize(pageSize) + (includeNext == true ? 1 : 0))
                 .Select(x => new VehicleSummary(x.Id, x.VehicleModelId, x.AssetCode, x.RecordLifecycle,
-                    x.OperationalStatus, Convert.ToBase64String(x.RowVersion))).ToListAsync(ct));
+                    x.OperationalStatus, Convert.ToBase64String(x.RowVersion), db.Set<PhysicalVehicleMedia>()
+                        .Where(media => media.PhysicalVehicleId == x.Id && media.Kind == "VehiclePhoto" && media.IsPrimary && media.RetiredAtUtc == null)
+                        .Select(media => (Guid?)media.Id).FirstOrDefault(), db.Set<VehicleRegistration>()
+                        .Where(registration => registration.PhysicalVehicleId == x.Id && registration.ValidToUtc == null)
+                        .Select(registration => registration.PlateDisplay).FirstOrDefault(), x.ColorName)).ToListAsync(ct);
+            return Results.Ok(vehicles);
+        });
         fleet.MapPost("/vehicles", async (CreateVehicleRequest request, CatalogFleetSetupService setup,
             CatalogFleetCommandService service, CancellationToken ct) =>
         {
@@ -144,7 +160,7 @@ public static class AdminEndpoints
             var id = request.ConfirmInitialInspection
                 ? await service.CreateReadyVehicleAsync(new PhysicalVehicle { VehicleModelId = request.ModelId,
                     AssetCode = request.AssetCode.Trim(), VinOrChassisNumber = vin,
-                    NormalizedVinOrChassisNumber = vin?.ToUpperInvariant() }, request.DuplicateVinReason, ct)
+                    NormalizedVinOrChassisNumber = vin?.ToUpperInvariant() }, ct)
                 : await setup.CreateDraftVehicleAsync(request, ct);
             return Results.Created("/api/admin/fleet/vehicles", new { id });
         }).RequireAuthorization("AdminAccess").AddEndpointFilter<SecureMutationFilter>();
@@ -185,6 +201,8 @@ public static class AdminEndpoints
             return Results.NoContent();
         }).RequireAuthorization(AdminIdentityServices.ApproveFleet).AddEndpointFilter<SecureMutationFilter>();
     }
+
+    private static int FleetPageSize(int? size) => size is null ? 50 : size is >= 1 and <= 100 ? size.Value : throw new ValidationException("pagination.invalid_page_size");
 
     private static int Skip(int? page)
     {

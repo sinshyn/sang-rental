@@ -34,9 +34,18 @@ public static class ContentMediaEndpoints
         var actor = actors.GetRequiredActor();
         if (!actor.IsAdmin) return Results.Forbid();
         if (!options.Value.Enabled) return Results.StatusCode(503);
-        if (kind != "model" && kind != "category") return Results.NotFound();
-        var exists = kind == "model" ? await db.Set<VehicleModel>().AnyAsync(x => x.Id == ownerId) : await db.Set<VehicleCategory>().AnyAsync(x => x.Id == ownerId);
-        if (!exists) return Results.NotFound();
+        if (kind != "model" && kind != "category" && kind != "article") return Results.NotFound();
+        if (ownerId == Guid.Empty) return Results.BadRequest();
+        if (kind == "article")
+        {
+            if (!await db.Set<Article>().AnyAsync(x => x.Id == ownerId) &&
+                await db.Set<ArticleMedia>().AnyAsync(x => x.DraftId == ownerId && x.CreatedByReference != actor.Reference)) return Results.Conflict();
+        }
+        else
+        {
+            var exists = kind == "model" ? await db.Set<VehicleModel>().AnyAsync(x => x.Id == ownerId) : await db.Set<VehicleCategory>().AnyAsync(x => x.Id == ownerId);
+            if (!exists) return Results.NotFound();
+        }
         var limit = ContentVideoValidation.MaxBytes + 65536;
         if (context.Request.ContentLength > limit) return Results.StatusCode(413);
         var max = context.Features.Get<IHttpMaxRequestBodySizeFeature>();
@@ -70,6 +79,16 @@ public static class ContentMediaEndpoints
                     prepared = (await images.PrepareAsync(input, file.FileName, MediaPurpose.Catalog, context.RequestAborted)) with { Purpose = MediaPurpose.Content };
                 }
                 var stored = await storage.SaveNewAsync(prepared, context.RequestAborted);
+                if (kind == "article")
+                {
+                    var articleMedia = new ArticleMedia { DraftId = ownerId, StorageKey = stored.StorageKey,
+                        MediaType = stored.MediaType, Length = prepared.Bytes.LongLength, CreatedAtUtc = DateTime.UtcNow, CreatedByReference = actor.Reference };
+                    db.Add(articleMedia);
+                    db.Add(new CatalogFleetAuditEvent { EntityType = "Article", EntityId = ownerId,
+                        ActionCode = "ContentMediaUploaded", ActorReference = actor.Reference, OccurredAtUtc = DateTime.UtcNow, CorrelationId = Guid.NewGuid() });
+                    await db.SaveChangesAsync(context.RequestAborted);
+                    return Results.Ok(new { url = $"/media/content/{articleMedia.Id:N}" });
+                }
                 var item = new ContentMedia { VehicleModelId = kind == "model" ? ownerId : null,
                     VehicleCategoryId = kind == "category" ? ownerId : null, StorageKey = stored.StorageKey,
                     MediaType = stored.MediaType, Length = prepared.Bytes.LongLength, CreatedAtUtc = DateTime.UtcNow, CreatedByReference = actor.Reference };
@@ -93,7 +112,37 @@ public static class ContentMediaEndpoints
         context.Response.Headers.CacheControl = "no-store";
         context.Response.Headers.XContentTypeOptions = "nosniff";
         var item = await db.Set<ContentMedia>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
-        if (item is null) return Results.NotFound();
+        if (item is null)
+        {
+            var articleMedia = await db.Set<ArticleMedia>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
+            if (articleMedia is null) return Results.NotFound();
+            var isAdmin = context.User.Identity?.IsAuthenticated == true && context.User.IsInRole("Admin");
+            var article = await db.Set<Article>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == articleMedia.DraftId, ct);
+            if (isAdmin && article is null)
+            {
+                var actor = context.RequestServices.GetRequiredService<ICatalogFleetActorSource>().GetRequiredActor();
+                if (articleMedia.CreatedByReference != actor.Reference) return Results.NotFound();
+            }
+            else if (!isAdmin)
+            {
+                if (article is null || !article.IsPublished) return Results.NotFound();
+                if (article.CoverMediaId != id)
+                {
+                    if (!article.Content.StartsWith(CatalogRichText.Prefix, StringComparison.Ordinal)) return Results.NotFound();
+                    var doc = new HtmlParser().ParseDocument(article.Content[CatalogRichText.Prefix.Length..]);
+                    if (!doc.QuerySelectorAll("img[src],video[src]").Any(node => node.GetAttribute("src") == $"/media/content/{id:N}")) return Results.NotFound();
+                }
+            }
+            if (!await DownloadGate.WaitAsync(0, ct)) return Results.StatusCode(503);
+            try
+            {
+                var articleStream = await storage.OpenCatalogReadAsync(articleMedia.StorageKey, ct);
+                return Results.Stream(new ReleasingReadStream(articleStream, DownloadGate), articleMedia.MediaType, enableRangeProcessing: true);
+            }
+            catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException or MediaValidationException) { DownloadGate.Release(); return Results.NotFound(); }
+            catch (IOException) { DownloadGate.Release(); return Results.StatusCode(503); }
+            catch { DownloadGate.Release(); throw; }
+        }
         var admin = context.User.Identity?.IsAuthenticated == true && context.User.IsInRole("Admin");
         if (!admin && !await IsPublishedAsync(db, item, ct)) return Results.NotFound();
         if (!await DownloadGate.WaitAsync(0, ct)) return Results.StatusCode(503);
@@ -119,7 +168,7 @@ public static class ContentMediaEndpoints
                 join ctg in db.Set<VehicleCategoryTranslation>().AsNoTracking() on c.Id equals ctg.VehicleCategoryId
                 where m.Id == modelId && m.Status == "Active" && c.Status == "Active" && b.LifecycleStatus == "Active"
                     && t.Locale == "vi" && t.TranslationStatus == "Reviewed" && t.SourceRevision == m.ContentRevision
-                    && ctg.Locale == "vi" && ctg.TranslationStatus == "Reviewed" && ctg.SourceRevision == c.ContentRevision
+                    && ctg.Locale == "vi"
                     && db.Set<VehicleModelImage>().Any(i => i.VehicleModelId == m.Id && i.IsVisible && i.RetiredAtUtc == null)
                 select t.Description).SingleOrDefaultAsync(ct);
         }
@@ -128,7 +177,6 @@ public static class ContentMediaEndpoints
             description = await (from c in db.Set<VehicleCategory>().AsNoTracking()
                 join t in db.Set<VehicleCategoryTranslation>().AsNoTracking() on c.Id equals t.VehicleCategoryId
                 where c.Id == item.VehicleCategoryId && c.Status == "Active" && t.Locale == "vi"
-                    && t.TranslationStatus == "Reviewed" && t.SourceRevision == c.ContentRevision
                 select t.Description).SingleOrDefaultAsync(ct);
         }
         if (description is null || !description.StartsWith(CatalogRichText.Prefix, StringComparison.Ordinal)) return false;

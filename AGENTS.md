@@ -99,7 +99,8 @@ Yêu cầu phê duyệt cụ thể của người dùng luôn được ưu tiên
 ## 6. Công nghệ và cấu trúc
 
 - frontend/: Next.js App Router, React, TypeScript, Tailwind CSS, shadcn/ui.
-- admin/: Blazor Web App .NET 10.
+- admin/sangrental-admin/: giao diện quản trị Next.js đang sử dụng.
+- admin/SangRental.Admin/: giao diện quản trị Blazor cũ, không còn sử dụng; không sửa giao diện này trừ khi người dùng yêu cầu rõ ràng.
 - backend/: ASP.NET Core Web API .NET 10.
 - Clean Architecture: Domain, Application, Infrastructure, Api.
 - Database: SQL Server + EF Core 10.

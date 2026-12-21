@@ -29,6 +29,7 @@ internal static class PricingModelConfiguration
             {
                 t.HasCheckConstraint("CK_Vouchers_Percent", "[DiscountPercent] >= 0 AND [DiscountPercent] <= 100");
                 t.HasCheckConstraint("CK_Vouchers_MinimumDays", "[MinimumChargeableDays] >= 0");
+                t.HasCheckConstraint("CK_Vouchers_UsageLimit", "[UsageLimit] IS NULL OR [UsageLimit] > 0");
                 t.HasCheckConstraint("CK_Vouchers_Scope", "[VehicleCategoryId] IS NULL OR [VehicleModelId] IS NULL");
                 t.HasCheckConstraint("CK_Vouchers_Eligibility", "[EligibilityKind] IN ('Duration', 'ReturningCustomer', 'OnlinePayment')");
             });
@@ -44,6 +45,13 @@ internal static class PricingModelConfiguration
             e.HasIndex(x => x.Code).IsUnique();
             e.HasOne<VehicleCategory>().WithMany().HasForeignKey(x => x.VehicleCategoryId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<VehicleModel>().WithMany().HasForeignKey(x => x.VehicleModelId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<VoucherUsage>(e =>
+        {
+            e.ToTable("VoucherUsages");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.VoucherId, x.BookingId }).IsUnique();
+            e.HasOne<Voucher>().WithMany().HasForeignKey(x => x.VoucherId).OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<ModelSurchargePolicy>(e =>
         {

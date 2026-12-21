@@ -1,0 +1,19 @@
+{
+  "vi": {
+    "title": "Đăng ký tư vấn & nhận báo giá",
+    "description": "Để lại thông tin để SangRental liên hệ và tư vấn mẫu xe phù hợp cho chuyến đi của bạn.",
+    "notice": "Yêu cầu tư vấn không giữ xe và không phát sinh thanh toán.",
+    "hotline": "Hotline liên hệ",
+    "name": "Họ và tên",
+    "phone": "Số điện thoại / Zalo",
+    "vehicle": "Loại phương tiện quan tâm",
+    "choose": "Chọn loại phương tiện",
+    "pickup": "Địa điểm nhận xe mong muốn",
+    "note": "Ghi chú và thời gian dự kiến",
+    "send": "Gửi yêu cầu tư vấn",
+    "retry": "Thử gửi lại",
+    "pending": "Chưa xác nhận được kết quả gửi. Hãy thử lại để tránh gửi trùng.",
+    "invalid": "Vui lòng kiểm tra họ tên và số điện thoại.",
+    "sending": "Đang gửi..."
+  }
+}

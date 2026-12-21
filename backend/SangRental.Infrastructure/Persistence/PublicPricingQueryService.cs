@@ -8,7 +8,8 @@ namespace SangRental.Infrastructure.Persistence;
 public sealed class PublicPricingQueryService(SangRentalDbContext db, PublicCatalogQueryService catalog)
 {
     public async Task<PublicQuote?> GetQuoteAsync(string modelCode, DateTimeOffset start, DateTimeOffset end,
-        IReadOnlyList<string> selectedCodes, string? paymentMethod, CancellationToken ct)
+        IReadOnlyList<string> selectedCodes, string? paymentMethod, CancellationToken ct,
+        IReadOnlyDictionary<Guid, int>? reservedCounts = null)
     {
         if (string.IsNullOrWhiteSpace(modelCode) || modelCode.Length > 64 || end <= start
             || selectedCodes.Count > 50 || selectedCodes.Any(x => string.IsNullOrWhiteSpace(x) || x.Length > 64)
@@ -27,13 +28,20 @@ public sealed class PublicPricingQueryService(SangRentalDbContext db, PublicCata
                 policy.FirstPercent, policy.SecondThresholdMinutes, policy.SecondPercent);
         var vouchers = await db.Set<Voucher>().AsNoTracking().Where(VoucherScope.VisibleFor(model.Id, model.VehicleCategoryId))
             .OrderBy(x => x.GroupName).ThenBy(x => x.Code).ToListAsync(ct);
+        var voucherIds = vouchers.Where(x => x.UsageLimit != null).Select(x => x.Id).ToArray();
+        var usageCounts = await db.Set<VoucherUsage>().AsNoTracking().Where(x => voucherIds.Contains(x.VoucherId))
+            .GroupBy(x => x.VoucherId).Select(g => new { VoucherId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.VoucherId, x => x.Count, ct);
+        if (reservedCounts is not null)
+            foreach (var (id, count) in reservedCounts)
+                usageCounts[id] = usageCounts.GetValueOrDefault(id) + count;
         VoucherSelectionResult selection;
         try
         {
             // Customer accounts and verified payment history are not yet implemented.
             // Never accept a client-provided flag as evidence of a previous payment.
             selection = VoucherSelection.Evaluate(vouchers, days, hasVerifiedPaidBooking: false,
-                intendsOnlinePayment: paymentMethod == "Online", selectedCodes);
+                intendsOnlinePayment: paymentMethod == "Online", selectedCodes, usageCounts);
         }
         catch (VoucherSelectionException e) { throw new CatalogFleetRuleException(e.Code); }
         var options = selection.Options.Select(x => new PublicVoucherOption(x.Code, x.GroupName,

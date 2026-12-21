@@ -113,19 +113,12 @@ await using (var transaction = await db.Database.BeginTransactionAsync(Isolation
         "Unreferenced draft model deleted");
     checks++;
 
-    await ExpectRule("vehicle.duplicate_vin_reason_required", () =>
+    await ExpectRule("vehicle.duplicate_vin", () =>
         service.CreateReadyVehicleAsync(new PhysicalVehicle
         {
             VehicleModelId = model.Id, AssetCode = $"DUP-{token}",
             VinOrChassisNumber = $"VIN-{token}", NormalizedVinOrChassisNumber = $"VIN-{token}"
         }));
-    checks++;
-    var duplicateId = await service.CreateReadyVehicleAsync(new PhysicalVehicle
-    {
-        VehicleModelId = model.Id, AssetCode = $"DUP-{token}",
-        VinOrChassisNumber = $"VIN-{token}", NormalizedVinOrChassisNumber = $"VIN-{token}"
-    }, "Verified test exception");
-    Ensure(duplicateId != Guid.Empty, "Admin duplicate VIN override");
     checks++;
 
     var lifecycle = new PhysicalVehicle { VehicleModelId = model.Id, AssetCode = $"LIFE-{token}",

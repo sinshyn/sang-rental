@@ -32,6 +32,12 @@ Run `yarn lint` and `yarn typecheck` after every change.
 
 ## Conventions
 
+### Phân trang SangRental
+
+- Tuân thủ `PAGINATION.vi.md`; dùng `components/ui/pagination.tsx` cho các màn hình quản trị.
+- Mặc định 15 phần tử, cho phép chọn 15, 25, 50 hoặc 100; đổi số lượng hoặc bộ lọc phải trở về trang đầu.
+- API phải áp dụng đúng số lượng lựa chọn và xác định chính xác trang tiếp theo; không bỏ sót dữ liệu.
+
 ### Adding a page
 
 1. Create `app/(admin)/<section>/<name>/page.tsx`.

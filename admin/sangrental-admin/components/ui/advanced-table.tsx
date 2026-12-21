@@ -1,15 +1,12 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { Pagination } from "@/components/ui/pagination";
 import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
   Check,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
   Search,
 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -47,7 +44,7 @@ interface AdvancedTableProps<T> {
 export function AdvancedTable<T extends Record<string, unknown>>({
   columns,
   data,
-  pageSize = 10,
+  pageSize: initialPageSize = 15,
   searchable = true,
   searchPlaceholder = "Search...",
   selectable = false,
@@ -64,6 +61,7 @@ export function AdvancedTable<T extends Record<string, unknown>>({
   className,
 }: AdvancedTableProps<T>) {
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState([15, 25, 50, 100].includes(initialPageSize) ? initialPageSize : 15);
   const [search, setSearch] = useState("");
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
@@ -283,78 +281,7 @@ export function AdvancedTable<T extends Record<string, unknown>>({
         </table>
       </div>
 
-      {/* Pagination */}
-      {showPagination && totalPages > 1 && (
-        <div className="flex flex-col items-center justify-between gap-4 border-t border-border px-5 py-4 sm:flex-row">
-          <p className="text-sm text-muted-foreground">
-            Showing <span className="font-medium text-foreground">{(page - 1) * pageSize + 1}</span>{" "}
-            to{" "}
-            <span className="font-medium text-foreground">
-              {Math.min(page * pageSize, sortedData.length)}
-            </span>{" "}
-            of <span className="font-medium text-foreground">{sortedData.length}</span> results
-          </p>
-          <div className="flex items-center gap-1">
-            <button
-              onClick={() => setPage(1)}
-              disabled={page === 1}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-border transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-40"
-            >
-              <ChevronsLeft className="h-4 w-4" />
-            </button>
-            <button
-              onClick={() => setPage(page - 1)}
-              disabled={page === 1}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-border transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-40"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-
-            {/* Page numbers */}
-            {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
-              let pageNum: number;
-              if (totalPages <= 5) {
-                pageNum = i + 1;
-              } else if (page <= 3) {
-                pageNum = i + 1;
-              } else if (page >= totalPages - 2) {
-                pageNum = totalPages - 4 + i;
-              } else {
-                pageNum = page - 2 + i;
-              }
-              return (
-                <button
-                  key={pageNum}
-                  onClick={() => setPage(pageNum)}
-                  className={cn(
-                    "flex h-8 w-8 items-center justify-center rounded-lg text-sm font-medium transition-colors",
-                    page === pageNum
-                      ? "bg-primary text-primary-foreground shadow-card"
-                      : "border border-border hover:bg-muted",
-                  )}
-                >
-                  {pageNum}
-                </button>
-              );
-            })}
-
-            <button
-              onClick={() => setPage(page + 1)}
-              disabled={page === totalPages}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-border transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-40"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-            <button
-              onClick={() => setPage(totalPages)}
-              disabled={page === totalPages}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-border transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-40"
-            >
-              <ChevronsRight className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      )}
+      {showPagination && <Pagination page={page} pageSize={pageSize} hasNext={page < totalPages} onPageChange={setPage} onPageSizeChange={size => { setPageSize(size); setPage(1); }} />}
     </div>
   );
 }

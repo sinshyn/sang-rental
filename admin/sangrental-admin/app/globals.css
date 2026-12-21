@@ -317,6 +317,11 @@ body {
   animation-delay: 420ms;
 }
 
+.ck-content .content-align-left { text-align: left; }
+.ck-content .content-align-center { text-align: center; }
+.ck-content .content-align-right { text-align: right; }
+.ck-content video { max-width: 100%; height: auto; }
+
 /* Shared table look; per-cell utilities (alignment, width) still win */
 @layer components {
   .data-table thead th {

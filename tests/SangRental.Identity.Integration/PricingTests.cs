@@ -45,6 +45,13 @@ internal static partial class IdentityIntegrationRunner
         Check(discount == 262500m && rental - discount == 787500m, "Verified three-group example totals 787500 VND");
         var exactlySeven = VoucherSelection.Evaluate(vouchers, 7m, false, false, ["7NGAY"]);
         Check(exactlySeven.Options.Single(x => x.Code == "7NGAY").Eligible, "Seven chargeable days is eligible");
+        var limited = new Voucher { Code = "LIMITED", GroupName = "Limited", EligibilityKind = "Duration", IsEnabled = true, IsVisible = true, UsageLimit = 2 };
+        Check(VoucherSelection.Evaluate([limited], 1, false, false, [], new Dictionary<Guid, int> { [limited.Id] = 1 }).Options[0].Eligible, "Voucher below usage limit is eligible");
+        Check(VoucherSelection.Evaluate([limited], 1, false, false, [], new Dictionary<Guid, int> { [limited.Id] = 2 }).Options[0].UnavailableReason == "usage_limit", "Voucher at usage limit is unavailable");
+        Check(!VoucherSelection.Evaluate([limited], 1, false, false, []).Options[0].Eligible, "Limited voucher fails closed without usage counts");
+        await ExpectAsync<VoucherSelectionException>(() => Task.Run(() => VoucherSelection.Evaluate([limited], 1, false, false, ["LIMITED"], new Dictionary<Guid, int> { [limited.Id] = 2 })));
+        limited.UsageLimit = null;
+        Check(VoucherSelection.Evaluate([limited], 1, false, false, ["LIMITED"], new Dictionary<Guid, int> { [limited.Id] = 100 }).Options[0].Eligible, "Unlimited voucher remains eligible");
         var unknown = new Voucher { Code = "FUTURE", GroupName = "Other", EligibilityKind = "Unknown", IsEnabled = true, IsVisible = true };
         Check(!VoucherSelection.Evaluate([unknown], 7m, true, true, []).Options[0].Eligible, "Unknown eligibility fails closed");
         var inactive = new Voucher { Code = "DISABLED", GroupName = "Other", EligibilityKind = "Duration", IsEnabled = false, IsVisible = true };
@@ -54,6 +61,8 @@ internal static partial class IdentityIntegrationRunner
         var modelA = Guid.CreateVersion7(); var modelB = Guid.CreateVersion7();
         var categoryA = Guid.CreateVersion7(); var categoryB = Guid.CreateVersion7();
         var scope = VoucherScope.VisibleFor(modelA, categoryA).Compile();
+        var deleted = new Voucher { Code = "DELETED", GroupName = "Other", IsEnabled = true, IsVisible = true, IsDeleted = true };
+        Check(!scope(deleted) && VoucherSelection.Evaluate([deleted], 7m, true, true, []).Options.Count == 0, "Deleted vouchers cannot be exposed or selected");
         var global = new Voucher { IsEnabled = true, IsVisible = true };
         var sameModel = new Voucher { IsEnabled = true, IsVisible = true, VehicleModelId = modelA };
         var otherModel = new Voucher { IsEnabled = true, IsVisible = true, VehicleModelId = modelB };
@@ -83,20 +92,32 @@ internal static partial class IdentityIntegrationRunner
             var commands = new CatalogFleetCommandService(db, actor, TimeProvider.System);
             await ExpectAsync<UnauthorizedAccessException>(() => commands.SetDailyPriceAsync(Guid.CreateVersion7(), 150000, new byte[8]));
             await ExpectAsync<UnauthorizedAccessException>(() => commands.SaveVoucherAsync(null, "TEST", "Group", "Duration", 10, 7, null, null, true, true, null));
+            await ExpectAsync<UnauthorizedAccessException>(() => commands.DeleteVoucherAsync(Guid.CreateVersion7(), new byte[8]));
             await ExpectAsync<UnauthorizedAccessException>(() => commands.SetSurchargePolicyAsync(120, 50, 360, 100, null));
             await ExpectAsync<UnauthorizedAccessException>(() => commands.SetModelSurchargePolicyAsync(Guid.CreateVersion7(), 120, 50, 360, 100, new byte[8]));
             var setup = new CatalogFleetSetupService(db, actor, TimeProvider.System);
             await ExpectAsync<UnauthorizedAccessException>(() => setup.CreateModelDraftWithPriceAsync(new(Guid.CreateVersion7(), Guid.CreateVersion7(), "model-test", "Test", true), 150000, null, null, false, null, null, null, null, default));
             var policyEntity = db.Model.FindEntityType(typeof(ModelSurchargePolicy))!;
             Check(policyEntity.FindPrimaryKey()!.Properties.Single().Name == nameof(ModelSurchargePolicy.VehicleModelId), "Policy belongs to one model");
+            var usageEntity = db.Model.FindEntityType(typeof(VoucherUsage))!;
+            Check(usageEntity.GetIndexes().Any(index => index.IsUnique && index.Properties.Select(property => property.Name).SequenceEqual([nameof(VoucherUsage.VoucherId), nameof(VoucherUsage.BookingId)])), "A booking can use a voucher only once");
             var permitted = new CatalogFleetCommandService(db, new PricingActor(new CatalogFleetActor("allowed", true, true, true, true)), TimeProvider.System);
+            await ExpectAsync<CatalogFleetRuleException>(() => permitted.SaveVoucherAsync(null, "LIMIT", "Group", "Duration", 10, 0, null, null, true, true, null, usageLimit: 0));
+            await ExpectAsync<CatalogFleetRuleException>(() => permitted.SaveVoucherAsync(null, "LIMIT", "Group", "Duration", 10, 0, null, null, true, true, null, usageLimit: -1));
             await ExpectAsync<CatalogFleetRuleException>(() => permitted.SetModelSurchargePolicyAsync(Guid.CreateVersion7(), 120, null, 360, 100, new byte[8]));
             await ExpectAsync<CatalogFleetRuleException>(() => permitted.SetModelSurchargePolicyAsync(Guid.CreateVersion7(), 360, 50, 120, 100, new byte[8]));
             await ExpectAsync<CatalogFleetRuleException>(() => permitted.SetModelSurchargePolicyAsync(Guid.CreateVersion7(), 120, 50.123m, 360, 100, new byte[8]));
             var sql = db.Set<Voucher>().Where(VoucherScope.VisibleFor(Guid.CreateVersion7(), Guid.CreateVersion7())).ToQueryString();
             Check(sql.Contains("VehicleModelId", StringComparison.Ordinal) && sql.Contains("VehicleCategoryId", StringComparison.Ordinal)
-                && sql.Contains("IsEnabled", StringComparison.Ordinal) && sql.Contains("IsVisible", StringComparison.Ordinal),
+                && sql.Contains("IsEnabled", StringComparison.Ordinal) && sql.Contains("IsVisible", StringComparison.Ordinal) && sql.Contains("IsDeleted", StringComparison.Ordinal),
                 "Voucher scope translates to SQL with all filters");
+        }
+        await using (var db = new SangRentalDbContext(options))
+        {
+            var usage = new VoucherUsage { VoucherId = Guid.CreateVersion7(), BookingId = Guid.CreateVersion7(), ConfirmedAtUtc = DateTime.UtcNow };
+            db.Attach(usage);
+            db.Remove(usage);
+            await ExpectAsync<InvalidOperationException>(() => db.SaveChangesAsync());
         }
         foreach (var operation in new[] { "rate", "delete", "closed" })
         {
@@ -227,12 +248,11 @@ internal static partial class IdentityIntegrationRunner
             var latestVersion = (await db.Set<VehicleModel>().SingleAsync(x => x.Id == modelId)).RowVersion.ToArray();
             await ExpectAsync<DbUpdateConcurrencyException>(() => commands.SetModelSurchargePolicyAsync(modelId, null, null, null, null, originalModelVersion));
             await ExpectAsync<CatalogFleetRuleException>(() => commands.SetModelSurchargePolicyAsync(modelId, 360, 50m, 120, 100m, latestVersion));
-            var returnAt = DateTimeOffset.UtcNow.AddSeconds(1);
-            Check(await new ModelPriceQueryService(db).CalculateLateReturnAsync(modelId, returnAt, TimeSpan.FromHours(3)) == 75000m, "Return uses model threshold and rate");
+            Check(await new ModelPriceQueryService(db).CalculateLateReturnAsync(modelId, 100000m, TimeSpan.FromHours(3)) == 50000m, "Return uses model threshold and rental rate");
             await commands.SetModelSurchargePolicyAsync(modelId, null, null, null, null, latestVersion);
             db.ChangeTracker.Clear();
             Check(!await db.Set<ModelSurchargePolicy>().AnyAsync(x => x.VehicleModelId == modelId), "Default policy removes custom thresholds");
-            Check(await new ModelPriceQueryService(db).CalculateLateReturnAsync(modelId, returnAt, TimeSpan.FromTicks(1)) == 150000m, "Default return rounds any positive remainder up");
+            Check(await new ModelPriceQueryService(db).CalculateLateReturnAsync(modelId, 100000m, TimeSpan.FromTicks(1)) == 100000m, "Default return uses rental rate and rounds any positive remainder up");
             await transaction.RollbackAsync();
         }
         step = "price concurrent updates";

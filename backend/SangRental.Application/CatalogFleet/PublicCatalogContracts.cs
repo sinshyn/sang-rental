@@ -64,7 +64,7 @@ public sealed record PublishCategoryRequest(
     bool ConfirmApproval);
 
 public sealed record PublishModelRequest(
-    [property: Required, StringLength(1000, MinimumLength = 1)] string Reason,
+    [property: StringLength(1000)] string? Reason,
     [property: Required, StringLength(200, MinimumLength = 1)] string DisplayNameVi,
     [property: StringLength(1000)] string? SummaryVi,
     [property: StringLength(10000)] string? DescriptionVi,

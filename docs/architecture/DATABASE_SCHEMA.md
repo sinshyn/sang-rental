@@ -24,3 +24,7 @@ Nhật ký 02/12/2026 ghi `SangRentalFreshTest_20261202` đã áp dụng 6 migra
 Q1–Q39 và các thay đổi thứ tự quyết định được bảo toàn trong [decision log](../decisions/PHASE_3_SCHEMA_DECISION_LOG.md), [proposal gốc](../archive/PHASE_3_CATALOG_FLEET_SCHEMA_PROPOSAL.md) và [review Q39](../archive/PHASE_3_FIRST_MIGRATION_REVIEW.md). Hành vi được phê duyệt không mặc nhiên phê duyệt mọi mapping vật lý trong proposal. Các câu hỏi [OPEN](../decisions/OPEN_QUESTIONS.md) và CR vẫn giữ nguyên.
 
 Năm entity giá/discount/rental policy/buffer trong proposal là thiết kế lát sau, không nằm trong migration đầu; Booking, Payment, allocation, handover và các module tương lai không được suy là đã hiện thực. Xem bản gốc để tra data dictionary và các thiết kế chưa triển khai; không dùng revision bị thay thế làm schema chạy thực tế. Q25 đã sửa, Q26 cũ bị hủy; tuân thủ quyết định mới. **NEED_REVIEW:** đối chiếu từng hành vi đã duyệt với code khi triển khai module phụ thuộc.
+
+## Bổ sung hồ sơ xe — 17/12/2026
+
+Migration `20261217040450_PhysicalVehicleIntake` bổ sung số máy, hạn bảo hiểm, hạn đăng kiểm và ghi chú tùy chọn vào `PhysicalVehicles`, cùng bảng `PhysicalVehicleMedia` tham chiếu ảnh xe hoặc ảnh giấy đăng ký. Up chỉ thêm cột/bảng/index, Down có thao tác xóa và không được tự chạy. Đã áp Up trên database test `SangRentalAdminNextTest_20261206` theo phê duyệt; chưa xác minh hoặc áp dụng trên database khác. Tệp được lưu private và mã hóa bởi media storage; metadata không chứa nội dung tệp.

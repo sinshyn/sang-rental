@@ -23,11 +23,18 @@ public sealed partial class CatalogFleetCommandService
             var vin = OptionalText(request.Vin);
             var normalized = vin?.ToUpperInvariant();
             if (normalized != vehicle.NormalizedVinOrChassisNumber && normalized is not null
-                && await db.Set<PhysicalVehicle>().AnyAsync(x => x.Id != vehicleId && x.NormalizedVinOrChassisNumber == normalized, ct)
-                && string.IsNullOrWhiteSpace(request.DuplicateVinReason))
-                throw new CatalogFleetRuleException("vehicle.duplicate_vin_reason_required");
+                && await db.Set<PhysicalVehicle>().AnyAsync(x => x.Id != vehicleId && x.NormalizedVinOrChassisNumber == normalized, ct))
+                throw new CatalogFleetRuleException("vehicle.duplicate_vin");
 
             var previousModel = vehicle.VehicleModelId;
+            if (previousModel != request.ModelId)
+            {
+                var now = clock.GetUtcNow().UtcDateTime;
+                var hasReservation = await db.Set<BookingHold>().AnyAsync(h => h.PhysicalVehicleId == vehicleId
+                    && h.ReservedEndUtc > now
+                    && (h.Status == "Confirmed" || h.Status == "Held" && h.ExpiresAtUtc > now), ct);
+                if (hasReservation) throw new CatalogFleetRuleException("vehicle.has_reservation");
+            }
             vehicle.VehicleModelId = request.ModelId;
             vehicle.ColorName = OptionalText(request.ColorName);
             vehicle.ManufacturingYear = request.ManufacturingYear;
@@ -39,8 +46,6 @@ public sealed partial class CatalogFleetCommandService
             if (previousModel != request.ModelId)
                 AddAudit("PhysicalVehicle", vehicleId, "ModelReassigned", actor,
                     $"{previousModel}->{request.ModelId}");
-            if (normalized is not null && !string.IsNullOrWhiteSpace(request.DuplicateVinReason))
-                AddAudit("PhysicalVehicle", vehicleId, "VinOverrideAcknowledged", actor, request.DuplicateVinReason.Trim());
             await db.SaveChangesAsync(ct);
             return true;
         }, ct);

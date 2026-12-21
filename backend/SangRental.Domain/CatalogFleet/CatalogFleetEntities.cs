@@ -137,6 +137,10 @@ public sealed class PhysicalVehicle : CatalogFleetRecord
     public string AssetCode { get; set; } = null!;
     public short? ManufacturingYear { get; set; }
     public string? ColorName { get; set; }
+    public string? EngineNumber { get; set; }
+    public DateOnly? InsuranceExpiresOn { get; set; }
+    public DateOnly? InspectionExpiresOn { get; set; }
+    public string? Notes { get; set; }
     public string? VinOrChassisNumber { get; set; }
     public string? NormalizedVinOrChassisNumber { get; set; }
     public string RecordLifecycle { get; set; } = "Draft";
@@ -145,6 +149,20 @@ public sealed class PhysicalVehicle : CatalogFleetRecord
     public DateTime? ReadyForRentAtUtc { get; set; }
     public DateTime? RetiredAtUtc { get; set; }
     public string? RetirementReason { get; set; }
+}
+
+public sealed class PhysicalVehicleMedia
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid PhysicalVehicleId { get; set; }
+    public string Kind { get; set; } = null!;
+    public string StorageKey { get; set; } = null!;
+    public string MediaType { get; set; } = null!;
+    public bool IsPrimary { get; set; }
+    public DateTime CreatedAtUtc { get; set; }
+    public string CreatedByReference { get; set; } = null!;
+    public DateTime? RetiredAtUtc { get; set; }
+    public string? RetiredByReference { get; set; }
 }
 
 public sealed class VehicleRegistration

@@ -6,6 +6,10 @@
 .rich-description .image-style-align-left { float: left; margin: 0.5em 1.5em 0.5em 0; }
 .rich-description .image-style-align-right { float: right; margin: 0.5em 0 0.5em 1.5em; }
 .rich-description .image-style-align-center { margin-left: auto; margin-right: auto; }
+.rich-description .content-align-left { text-align: left; }
+.rich-description .content-align-center { text-align: center; }
+.rich-description .content-align-right { text-align: right; }
+.rich-description video { max-width: 100%; height: auto; }
 @media (max-width: 640px) {
   .rich-description .image-style-align-left, .rich-description .image-style-align-right { float: none; margin: 1em auto; }
 }

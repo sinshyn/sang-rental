@@ -56,6 +56,10 @@ internal static partial class IdentityIntegrationRunner
         using (var file = await storage.OpenCatalogReadAsync(saved[0].StorageKey))
         using (var result = new MemoryStream()) { await file.CopyToAsync(result); Check(result.ToArray().SequenceEqual(prepared.Bytes), "Stored bytes equal processed bytes"); }
         var jpeg = WithOrientation(TestImage(SKEncodedImageFormat.Jpeg));
+        var vehicleImage = await processor.PrepareAsync(new MemoryStream(jpeg), "wrong.webp", MediaPurpose.VehicleMedia);
+        Check(vehicleImage.Extension == ".jpg" && vehicleImage.MediaType == "image/jpeg" && vehicleImage.Bytes.SequenceEqual(jpeg), "Vehicle image uses detected format and preserves original bytes");
+        var vehicleStored = await storage.SaveNewAsync(vehicleImage);
+        Check((await storage.ReadPrivateOriginalAsync(vehicleStored.StorageKey)).SequenceEqual(jpeg), "Vehicle image is stored and retrieved privately");
         var rotated = await processor.PrepareAsync(new MemoryStream(jpeg), "rotated.jpeg", MediaPurpose.Catalog);
         Check(rotated.Width == 3 && rotated.Height == 2, "EXIF orientation applied to content image");
         Check(!System.Text.Encoding.ASCII.GetString(rotated.Bytes).Contains("Exif"), "Content output strips EXIF");
@@ -67,6 +71,17 @@ internal static partial class IdentityIntegrationRunner
             Check((await storage.ReadPrivateOriginalAsync(stored.StorageKey)).SequenceEqual(jpeg), "Private original decrypts byte-for-byte: " + purpose);
             Check(!File.ReadAllBytes(Path.Combine(directory, stored.StorageKey)).SequenceEqual(jpeg), "Private storage is encrypted: " + purpose);
             await ExpectAsync<MediaValidationException>(() => storage.OpenCatalogReadAsync(stored.StorageKey));
+            var encryptedPath = Path.Combine(directory, stored.StorageKey);
+            var ciphertext = await File.ReadAllBytesAsync(encryptedPath);
+            var corrupted = (byte[])ciphertext.Clone();
+            corrupted[corrupted.Length / 2] ^= 1;
+            try
+            {
+                await File.WriteAllBytesAsync(encryptedPath, corrupted);
+                await ExpectAsync<CryptographicException>(() => storage.ReadPrivateOriginalAsync(stored.StorageKey));
+            }
+            finally { await File.WriteAllBytesAsync(encryptedPath, ciphertext); }
+            Check((await storage.ReadPrivateOriginalAsync(stored.StorageKey)).SequenceEqual(jpeg), "Restored private original remains intact: " + purpose);
         }
         var jpgProcessor = new ImageProcessingService(Options.Create(new MediaOptions { ContentFormat = "jpg" }));
         var jpg = await jpgProcessor.PrepareAsync(new MemoryStream(png), "alpha.png", MediaPurpose.Catalog);
@@ -89,7 +104,7 @@ internal static partial class IdentityIntegrationRunner
         var path = $"/api/admin/catalog/models/{model}/images";
         var uiPath = $"/catalog/models/{model}/images";
         var imageBytes = TestImage();
-        async Task<HttpResponseMessage> Upload(HttpClient client, byte[]? bytes = null, string? token = "auto", bool ui = false)
+        async Task<HttpResponseMessage> Upload(HttpClient client, byte[]? bytes = null, string? token = "auto", bool ui = false, Guid? requestId = null)
         {
             var multipart = new MultipartFormDataContent();
             multipart.Add(new ByteArrayContent(bytes ?? imageBytes), "file", "same-name.png");
@@ -97,6 +112,7 @@ internal static partial class IdentityIntegrationRunner
             if (token == "auto") token = (await client.GetFromJsonAsync<JsonElement>("/auth/csrf")).GetProperty("requestToken").GetString();
             using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = multipart };
             if (ui) request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/html"));
+            if (requestId.HasValue) request.Headers.Add("Idempotency-Key", requestId.Value.ToString());
             if (token is not null) request.Headers.Add("X-CSRF-TOKEN", token);
             return await client.SendAsync(request);
         }
@@ -112,6 +128,28 @@ internal static partial class IdentityIntegrationRunner
         Check(firstId != secondId, "Duplicate content gets a new SQL image row");
         var summaries = (await admin.GetFromJsonAsync<List<CatalogImageSummary>>(path))!;
         Check(summaries.Count == 2 && summaries.All(x => x.IsVisible), "New images are eligible for display but remain private while model is draft");
+        var retryId = Guid.NewGuid();
+        Status(await anonymous.GetAsync(path + $"/requests/{retryId}"), HttpStatusCode.Unauthorized, "Anonymous cannot inspect upload requests");
+        Status(await admin.GetAsync(path + $"/requests/{retryId}"), HttpStatusCode.NotFound, "Unknown upload request is absent");
+        Status(await Upload(admin, token: null, requestId: retryId), HttpStatusCode.BadRequest, "Idempotent upload requires CSRF");
+        var attempts = await Task.WhenAll(Upload(admin, requestId: retryId), Upload(admin, requestId: retryId));
+        foreach (var attempt in attempts)
+        {
+            Status(attempt, HttpStatusCode.Created, "Concurrent retries succeed");
+            Check((await attempt.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid() == retryId, "Retries return the same image");
+        }
+        Status(await admin.GetAsync(path + $"/requests/{retryId}"), HttpStatusCode.OK, "Committed upload is discoverable after lost response");
+        await using (var retryDb = new SangRentalDbContext(options))
+            Check(await retryDb.Set<VehicleModelImage>().CountAsync(x => x.Id == retryId) == 1, "Concurrent retries create one image");
+        var differentImage = TestImage(SKEncodedImageFormat.Jpeg);
+        Status(await Upload(admin, bytes: differentImage, requestId: retryId), HttpStatusCode.BadRequest, "Invalid extension is rejected before replay");
+        using (var changedBitmap = new SKBitmap(2, 3))
+        {
+            changedBitmap.Erase(SKColors.Blue);
+            using var changed = SKImage.FromBitmap(changedBitmap);
+            using var changedData = changed.Encode(SKEncodedImageFormat.Png, 100);
+            Status(await Upload(admin, bytes: changedData.ToArray(), requestId: retryId), HttpStatusCode.Conflict, "Same request ID rejects different content");
+        }
         var previewPath = path + $"/{firstId}/content";
         Status(await anonymous.GetAsync(previewPath), HttpStatusCode.Unauthorized, "Anonymous preview denied");
         var preview = await admin.GetAsync(previewPath);
@@ -144,7 +182,7 @@ internal static partial class IdentityIntegrationRunner
             var category = await db.Set<VehicleCategory>().SingleAsync(x => x.Id == m.VehicleCategoryId);
             m.Status = "Active"; category.Status = "Active";
             var categoryTranslation = await db.Set<VehicleCategoryTranslation>().SingleAsync(x => x.VehicleCategoryId == category.Id && x.Locale == "vi");
-            categoryTranslation.TranslationStatus = "Reviewed";
+            categoryTranslation.TranslationStatus = "Draft";
             categoryTranslation.SourceRevision = category.ContentRevision;
             var modelTranslation = await db.Set<VehicleModelTranslation>().SingleOrDefaultAsync(x => x.VehicleModelId == m.Id && x.Locale == "vi");
             if (modelTranslation is null)
@@ -178,7 +216,7 @@ internal static partial class IdentityIntegrationRunner
         Check(summaries.Count(x => x.IsPrimary) == 1 && summaries.Single(x => x.IsPrimary).Id == secondId, "Filtered primary index and old primary preserved correctly");
         var invalid = await Upload(admin, [1, 2, 3]);
         Status(invalid, HttpStatusCode.BadRequest, "Broken image rejected");
-        Check((await admin.GetFromJsonAsync<List<CatalogImageSummary>>(path))!.Count == 2, "Rejected upload creates no metadata");
+        Check((await admin.GetFromJsonAsync<List<CatalogImageSummary>>(path))!.Count == 3, "Rejected upload creates no metadata");
         var newImage = await Upload(admin);
         Status(newImage, HttpStatusCode.Created, "Image added to a published model without individual approval");
         var newImageId = (await newImage.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();

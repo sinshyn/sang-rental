@@ -7,6 +7,8 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using SangRental.Infrastructure.Persistence;
 using SangRental.Application.Media;
 using SangRental.Infrastructure.Media;
+using SangRental.Infrastructure.Maps;
+using SangRental.Infrastructure.Notifications;
 namespace SangRental.Infrastructure;
 public static class DependencyInjection
 {
@@ -23,6 +25,18 @@ public static class DependencyInjection
         services.AddScoped<CatalogImageService>();
         services.AddScoped<PublicCatalogQueryService>();
         services.AddScoped<PublicPricingQueryService>();
+        services.AddScoped<SePayPaymentService>();
+        services.AddScoped<PaymentReconciliationService>();
+        services.AddScoped<BookingInventoryService>();
+        services.AddScoped<IBookingDeliveryQuoteProvider, BookingDeliveryQuoteProvider>();
+        services.AddScoped<BookingCreationService>();
+        services.AddScoped<NotificationOutboxService>();
+        services.AddHostedService<NotificationOutboxWorker>();
+        services.AddHttpClient<GoogleRoutesDistanceService>(client => client.Timeout = TimeSpan.FromSeconds(8));
+        services.AddHttpClient<BrevoEmailSender>(client => client.Timeout = TimeSpan.FromSeconds(15))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+        services.AddHttpClient<GoogleMapLocationResolver>(client => client.Timeout = TimeSpan.FromSeconds(4))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
         services.AddScoped<ModelPriceQueryService>();
         var connectionString = configuration.GetConnectionString("SangRental");
         if (!string.IsNullOrWhiteSpace(connectionString)

@@ -95,7 +95,7 @@ internal static partial class IdentityIntegrationRunner
                 translation.TranslationStatus = "Reviewed"; translation.SourceRevision = modelRow.ContentRevision;
                 translation.Description = CatalogRichText.ForStorage($"<p>Test</p><figure class=\"image\"><img src=\"{imageUrl}\"></figure><video controls src=\"{videoUrl}\"></video>");
                 var categoryTranslation = await db.Set<VehicleCategoryTranslation>().SingleAsync(x => x.VehicleCategoryId == category && x.Locale == "vi");
-                categoryTranslation.TranslationStatus = "Reviewed"; categoryTranslation.SourceRevision = categoryRow.ContentRevision;
+                categoryTranslation.TranslationStatus = "Draft"; categoryTranslation.SourceRevision = categoryRow.ContentRevision;
                 db.Add(new VehicleModelImage { VehicleModelId = model, StorageKey = "fixture", ContentHash = new byte[32], MediaType = "image/webp", Width = 1, Height = 1, IsVisible = true, CreatedByReference = userId.ToString() });
                 await db.SaveChangesAsync();
                 Check(translation.Description!.Contains(videoUrl) && translation.Description.Contains(imageUrl), "Sanitizer preserves owned media references");

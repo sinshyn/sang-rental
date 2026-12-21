@@ -16,11 +16,18 @@ builder.Logging.AddJsonConsole();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddAdminIdentity(builder.Configuration, builder.Environment.IsDevelopment(), !builder.Environment.IsDevelopment());
+builder.Services.AddSingleton<DevelopmentBrevoSecretStore>();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddPolicy("login", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    options.AddPolicy("brevo-test", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.Identity?.Name ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    options.AddPolicy("inquiries", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 });
@@ -71,10 +78,18 @@ if (app.Environment.IsDevelopment())
 }
 app.MapAdminEndpoints();
 app.MapCatalogManagementEndpoints();
+app.MapArticleEndpoints();
+app.MapSystemSettingsEndpoints();
+app.MapDeliveryFeeEndpoints();
+app.MapInquiryEndpoints();
 app.MapCatalogOrderEndpoint();
 app.MapFleetReadEndpoints();
+app.MapVehicleIntakeEndpoints();
 app.MapPublicCatalogEndpoints();
 app.MapPublicPricingEndpoints();
+app.MapSePayWebhookEndpoints();
+app.MapBookingEndpoints();
+app.MapNotificationEndpoints();
 app.MapContentMediaEndpoints();
 app.MapBrandDeleteEndpoint();
 app.MapCatalogMediaEndpoints();

@@ -1,0 +1,113 @@
+"use client";
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import Image from "next/image";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faBuilding, faClock, faEnvelope, faImage, faLocationDot, faPhone, faLink, faUpload } from "@fortawesome/free-solid-svg-icons";
+import { faFacebook, faInstagram, faYoutube } from "@fortawesome/free-brands-svg-icons";
+import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
+import { PageHeader } from "@/components/layout/page-header";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { apiRequest, ApiError } from "@/services/api-client";
+import { NotificationService } from "@/services/notification-service";
+
+type Settings = { companyName: string; logoUrl: string; facebookUrl: string; youtubeUrl: string; instagramUrl: string; hotline: string; zaloUrl: string; email: string; openingHours: string; address: string };
+type Response = { settings: Settings | null; version: string | null };
+const fields: { key: keyof Settings; label: string; icon: IconDefinition; type?: string }[] = [
+  { key: "companyName", label: "Tên công ty", icon: faBuilding },
+  { key: "facebookUrl", label: "Liên kết Facebook", icon: faFacebook, type: "url" }, { key: "youtubeUrl", label: "Liên kết YouTube", icon: faYoutube, type: "url" },
+  { key: "instagramUrl", label: "Liên kết Instagram", icon: faInstagram, type: "url" }, { key: "hotline", label: "Hotline", icon: faPhone, type: "tel" },
+  { key: "zaloUrl", label: "Liên kết Zalo", icon: faLink, type: "url" }, { key: "email", label: "Email", icon: faEnvelope, type: "email" },
+  { key: "openingHours", label: "Thời gian mở cửa", icon: faClock }, { key: "address", label: "Địa chỉ hoặc liên kết Google Maps", icon: faLocationDot },
+];
+const empty: Settings = { companyName: "", logoUrl: "", facebookUrl: "", youtubeUrl: "", instagramUrl: "", hotline: "", zaloUrl: "", email: "", openingHours: "", address: "" };
+
+export function SystemSettingsForm() {
+  const [brevo, setBrevo] = useState<{ configured: boolean; version: string | null; senderEmail: string | null; senderName: string | null } | null>(null);
+  const [senderEmail, setSenderEmail] = useState("");
+  const [senderName, setSenderName] = useState("");
+  const [testRecipient, setTestRecipient] = useState("");
+  const [testBusy, setTestBusy] = useState(false);
+  const [testResult, setTestResult] = useState("");
+  const [brevoKey, setBrevoKey] = useState("");
+  const [brevoBusy, setBrevoBusy] = useState(false);
+  const [brevoError, setBrevoError] = useState("");
+  const [brevoLoadError, setBrevoLoadError] = useState(false);
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [version, setVersion] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [preview, setPreview] = useState<string | null>(null);
+  const uploadLock = useRef(false);
+  const [error, setError] = useState("");
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  useEffect(() => { let active = true; apiRequest<Response>("/api/admin/system-settings").then(data => { if (active) { setSettings(data.settings ?? empty); setVersion(data.version); } }).catch(() => { if (active) setError("Không thể tải cài đặt hệ thống."); }); return () => { active = false; }; }, []);
+  useEffect(() => { let active = true; apiRequest<{ configured: boolean; version: string | null; senderEmail: string | null; senderName: string | null }>("/api/admin/system-settings/brevo").then(data => { if (active) { setBrevo(data); setSenderEmail(data.senderEmail ?? ""); setSenderName(data.senderName ?? ""); } }).catch(() => { if (active) setBrevoLoadError(true); }); return () => { active = false; }; }, []);
+  async function saveBrevo(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (!brevo || brevoBusy) return;
+    setBrevoBusy(true); setBrevoError(""); setTestResult("");
+    try {
+      await apiRequest("/api/admin/system-settings/brevo", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ apiKey: brevoKey || null, senderEmail, senderName, version: brevo.version }) });
+      setBrevoKey("");
+      setBrevo(await apiRequest<{ configured: boolean; version: string | null; senderEmail: string | null; senderName: string | null }>("/api/admin/system-settings/brevo"));
+      await NotificationService.success("Đã lưu cấu hình Brevo.");
+    } catch (failure) { setBrevoError(failure instanceof ApiError && failure.status === 409 ? "Cấu hình đã thay đổi. Hãy tải lại trang." : "Không thể xác nhận kết quả lưu. Hãy tải lại trang và kiểm tra trạng thái."); }
+    finally { setBrevoBusy(false); }
+  }
+  async function sendTest(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (testBusy) return;
+    setTestBusy(true); setTestResult("");
+    try {
+      const result = await apiRequest<{ status: string }>("/api/admin/system-settings/brevo/test", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ requestId: crypto.randomUUID(), recipient: testRecipient }) });
+      setTestResult(result.status === "Accepted" ? "Brevo đã tiếp nhận thư. Hãy kiểm tra hộp thư đến và thư rác." : result.status === "Rejected" ? "Brevo từ chối yêu cầu. Hãy kiểm tra key và tài khoản Brevo." : result.status === "Pending" ? "Thư đang chờ xử lý. Hãy kiểm tra cấu hình và worker outbox." : "Chưa xác định được kết quả gửi. Hãy kiểm tra Brevo và hộp thư trước khi gửi lại.");
+    } catch { setTestResult("Không xác định được kết quả. Hãy kiểm tra Brevo và hộp thư trước khi gửi lại."); }
+    finally { setTestBusy(false); }
+  }
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (!settings || busy || uploadLock.current) return; setBusy(true); setError("");
+    try {
+      await apiRequest("/api/admin/system-settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...settings, version }) });
+      const data = await apiRequest<Response>("/api/admin/system-settings"); setSettings(data.settings ?? empty); setVersion(data.version); setPreview(null);
+      await NotificationService.success("Đã lưu cài đặt hệ thống.");
+    } catch (failure) { setError(failure instanceof ApiError && failure.status === 409 ? "Cài đặt đã thay đổi. Hãy tải lại trang trước khi lưu." : "Không thể xác nhận kết quả lưu. Hãy kiểm tra lại cài đặt trước khi thử lại."); }
+    finally { setBusy(false); }
+  }
+  async function uploadLogo(file: File) {
+    if (uploadLock.current || busy) return;
+    uploadLock.current = true; setUploading(true); setError("");
+    try {
+      const data = new FormData(); data.set("upload", file);
+      const result = await apiRequest<{ url: string }>("/api/admin/system-settings/logo", { method: "POST", body: data });
+      if (!/^\/media\/system-logo\/[0-9]{4}\/[0-9]{2}\/[0-9]{2}\/[a-f0-9]{32}\.(webp|jpg)$/.test(result.url)) throw new Error("Invalid logo URL");
+      setPreview(URL.createObjectURL(file)); setSettings(current => current ? { ...current, logoUrl: result.url } : current);
+    } catch { setError("Không thể tải logo. Hãy chọn ảnh JPG, PNG hoặc WebP và thử lại."); }
+    finally { uploadLock.current = false; setUploading(false); }
+  }
+  return <div className="space-y-5"><PageHeader title="Cài đặt hệ thống" /><Card><CardContent>
+    {error && <p role="alert" className="mb-4 text-sm text-destructive">{error}</p>}
+    {settings && <form onSubmit={save} className="space-y-5"><div className="grid gap-4 sm:grid-cols-2">{fields.map(field => <Input key={field.key} label={field.label} icon={<FontAwesomeIcon icon={field.icon} aria-hidden="true" className="h-4 w-4" />} type={field.type ?? "text"} value={settings[field.key]} disabled={busy || uploading} onChange={event => setSettings({ ...settings, [field.key]: event.target.value })} />)}</div>
+      <div className="space-y-2"><p className="text-sm font-medium"><FontAwesomeIcon icon={faImage} aria-hidden="true" className="mr-2 h-4 w-4 text-muted-foreground" />Logo công ty</p><div className="flex flex-wrap items-center gap-4 rounded-lg border border-dashed border-input p-4">{(preview || settings.logoUrl) && <Image src={preview || settings.logoUrl} alt="Xem trước logo công ty" width={120} height={80} unoptimized className="h-20 w-32 rounded-lg bg-muted object-contain" />}<div className="space-y-2"><input id="system-logo" type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy || uploading} onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void uploadLogo(file); }} /><label htmlFor="system-logo" className={`inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium ${busy || uploading ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-accent"}`}><FontAwesomeIcon icon={faUpload} aria-hidden="true" />{settings.logoUrl ? "Thay logo" : "Chọn logo"}</label><p className="text-xs text-muted-foreground">JPG, PNG hoặc WebP. Bấm Lưu cài đặt để áp dụng.</p>{uploading && <p role="status" className="text-xs">Đang tải logo...</p>}</div>{settings.logoUrl && <Button type="button" variant="ghost" disabled={busy || uploading} onClick={() => { setSettings({ ...settings, logoUrl: "" }); setPreview(null); }}>Bỏ logo</Button>}</div></div>
+      <Button type="submit" isLoading={busy} disabled={uploading}>Lưu cài đặt</Button></form>}
+  </CardContent></Card><Card><CardContent><div className="space-y-5">
+    {!brevo && <><h2 className="text-base font-semibold">Brevo HTTP API</h2><p role={brevoLoadError ? "alert" : "status"} className="text-sm text-muted-foreground">{brevoLoadError ? "Không tải được cấu hình Brevo. Kiểm tra quyền Admin, API đang chạy phiên bản mới và môi trường Development, sau đó tải lại trang." : "Đang tải cấu hình Brevo..."}</p></>}
+    {brevo && <>
+    <form onSubmit={saveBrevo} className="space-y-4">
+      <h2 className="text-base font-semibold">Brevo HTTP API</h2>
+      <p className="text-sm text-muted-foreground">{brevo.configured ? "Đã lưu key trên máy phát triển." : "Chưa lưu key trên máy phát triển."} Email người gửi phải được xác minh trong Brevo.</p>
+      <Input label="Brevo API key" type="password" value={brevoKey} minLength={8} maxLength={512} required={!brevo.configured} autoComplete="off" disabled={brevoBusy} onChange={event => setBrevoKey(event.target.value)} />
+      {brevo.configured && <p className="text-xs text-muted-foreground">Để trống key nếu không muốn thay đổi.</p>}
+      <Input label="Email người gửi (From)" type="email" value={senderEmail} maxLength={254} required disabled={brevoBusy} onChange={event => setSenderEmail(event.target.value)} />
+      <Input label="Tên người gửi" value={senderName} maxLength={100} required disabled={brevoBusy} onChange={event => setSenderName(event.target.value)} />
+      {brevoError && <p role="alert" className="text-sm text-destructive">{brevoError}</p>}
+      <Button type="submit" isLoading={brevoBusy}>Lưu cấu hình Brevo</Button>
+    </form>
+    <form onSubmit={sendTest} className="space-y-4 border-t pt-4">
+      <Input label="Email nhận thử" type="email" value={testRecipient} maxLength={254} required disabled={testBusy} onChange={event => setTestRecipient(event.target.value)} />
+      <Button type="submit" isLoading={testBusy} disabled={!brevo.configured || brevoBusy}>Gửi mail thử</Button>
+      {testResult && <p role="status" className="text-sm">{testResult}</p>}
+    </form>
+    </>}
+  </div></CardContent></Card></div>;
+}

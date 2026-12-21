@@ -75,7 +75,7 @@ public sealed partial class CatalogFleetCommandService
 
     public async Task SaveVoucherAsync(Guid? id, string code, string groupName, string eligibilityKind,
         decimal percent, decimal minimumDays, Guid? categoryId, Guid? modelId, bool enabled, bool visible,
-        byte[]? version, CancellationToken ct = default)
+        byte[]? version, CancellationToken ct = default, int? usageLimit = null)
     {
         var actor = RequireActor(a => a.IsAdmin);
         code = (code ?? "").Trim().ToUpperInvariant();
@@ -84,6 +84,7 @@ public sealed partial class CatalogFleetCommandService
             || eligibilityKind is not ("Duration" or "ReturningCustomer" or "OnlinePayment")
             || percent < 0 || percent > 100 || decimal.Round(percent, 2) != percent
             || minimumDays < 0 || minimumDays > 9999999.99m || decimal.Round(minimumDays, 2) != minimumDays
+            || usageLimit is <= 0
             || (categoryId is not null && modelId is not null) || (id is not null && version?.Length != 8))
             throw new CatalogFleetRuleException("pricing.invalid_voucher");
         await InTransactionAsync(async () =>
@@ -105,16 +106,38 @@ public sealed partial class CatalogFleetCommandService
             {
                 voucher = await db.Set<Voucher>().SingleOrDefaultAsync(x => x.Id == id, ct)
                     ?? throw new CatalogFleetRuleException("pricing.voucher_not_found");
+                if (voucher.IsDeleted) throw new CatalogFleetRuleException("pricing.voucher_not_found");
                 CheckVersion(voucher.RowVersion, version);
                 voucher.UpdatedAtUtc = now;
                 voucher.UpdatedByReference = actor.Reference;
             }
             voucher.Code = code; voucher.GroupName = groupName; voucher.EligibilityKind = eligibilityKind;
-            voucher.DiscountPercent = percent; voucher.MinimumChargeableDays = minimumDays;
+            voucher.DiscountPercent = percent; voucher.MinimumChargeableDays = minimumDays; voucher.UsageLimit = usageLimit;
             voucher.VehicleCategoryId = categoryId; voucher.VehicleModelId = modelId;
             voucher.IsEnabled = enabled; voucher.IsVisible = visible;
             await db.SaveChangesAsync(ct);
             AddAudit("Voucher", voucher.Id, id is null ? "Created" : "Updated", actor, null);
+            await db.SaveChangesAsync(ct);
+            return true;
+        }, ct);
+    }
+
+    public async Task DeleteVoucherAsync(Guid id, byte[] version, CancellationToken ct = default)
+    {
+        var actor = RequireActor(a => a.IsAdmin);
+        await InTransactionAsync(async () =>
+        {
+            await SqlApplicationLock.AcquireAsync(db, "SangRental:Pricing:Voucher", ct);
+            var voucher = await db.Set<Voucher>().SingleOrDefaultAsync(x => x.Id == id, ct)
+                ?? throw new CatalogFleetRuleException("pricing.voucher_not_found");
+            CheckVersion(voucher.RowVersion, version);
+            if (voucher.IsDeleted) return true;
+            voucher.IsDeleted = true;
+            voucher.IsEnabled = false;
+            voucher.IsVisible = false;
+            voucher.UpdatedAtUtc = clock.GetUtcNow().UtcDateTime;
+            voucher.UpdatedByReference = actor.Reference;
+            AddAudit("Voucher", voucher.Id, "Deleted", actor, null);
             await db.SaveChangesAsync(ct);
             return true;
         }, ct);

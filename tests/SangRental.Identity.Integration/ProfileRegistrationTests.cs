@@ -29,9 +29,9 @@ internal static partial class IdentityIntegrationRunner
             && updated.AssetCode == original.AssetCode && updated.OperationalStatus == original.OperationalStatus, "Profile persists whitelist and preserves identity/status");
         Status(await SendAsync(admin, HttpMethod.Put, path + "/profile", profile, original.RowVersion), HttpStatusCode.PreconditionFailed, "Profile stale version rejected");
         var other = await Details(otherPath);
-        Status(await SendAsync(admin, HttpMethod.Put, otherPath + "/profile", profile, other.RowVersion), HttpStatusCode.Conflict, "Profile duplicate VIN needs reason");
+        Status(await SendAsync(admin, HttpMethod.Put, otherPath + "/profile", profile, other.RowVersion), HttpStatusCode.Conflict, "Profile rejects duplicate VIN");
         Status(await SendAsync(admin, HttpMethod.Put, otherPath + "/profile", new
-            { modelId = model, vin, reason = "Correct second profile", duplicateVinReason = "Verified duplicate test" }, other.RowVersion), HttpStatusCode.NoContent, "Profile accepts authorized VIN exception");
+            { modelId = model, vin, reason = "Correct second profile", duplicateVinReason = "Verified duplicate test" }, other.RowVersion), HttpStatusCode.Conflict, "Profile rejects duplicate VIN even with obsolete reason");
         Guid reassignedModel;
         await using (var db = new SangRentalDbContext(options))
         {

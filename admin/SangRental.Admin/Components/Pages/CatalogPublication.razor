@@ -37,7 +37,6 @@ else
             <label for="model-name">Tên hiển thị tiếng Việt</label><InputText id="model-name" @bind-Value="ModelInput!.DisplayNameVi" maxlength="200" required /><ValidationMessage For="@(() => ModelInput!.DisplayNameVi)" />
             <label for="model-summary">Tóm tắt</label><InputText id="model-summary" @bind-Value="ModelInput!.SummaryVi" maxlength="1000" />
             <label for="model-description">Mô tả</label><InputTextArea id="model-description" @bind-Value="ModelInput!.DescriptionVi" maxlength="9992" data-rich-text="true" data-media-kind="model" data-media-owner="@Model.Id" />
-            <label for="model-reason">Lý do kiểm duyệt</label><InputText id="model-reason" @bind-Value="ModelInput!.Reason" maxlength="1000" required /><ValidationMessage For="@(() => ModelInput!.Reason)" />
             <label class="checkbox-label"><InputCheckbox @bind-Value="ModelInput!.ShowOnHome" /> Hiển thị mẫu xe này trên trang chủ</label>
             <label class="checkbox-label"><InputCheckbox @bind-Value="ModelInput!.ConfirmApproval" /> Tôi xác nhận đã kiểm duyệt toàn bộ mẫu xe và ảnh.</label><button type="submit">Duyệt và công bố mẫu xe</button>
         </EditForm>
@@ -146,7 +145,7 @@ else
     private async Task PublishModelAsync()
     {
         if (HttpContext?.Request.IsHttps != true) { Failed = true; return; }
-        try { await Commands.PublishModelAsync(Model!.Id, new(ModelInput!.Reason, ModelInput.DisplayNameVi, ModelInput.SummaryVi, ModelInput.DescriptionVi, ModelInput.ConfirmApproval, ModelInput.ShowOnHome), Convert.FromBase64String(ModelInput.RowVersion), CancellationToken.None); Navigation.NavigateTo("/catalog/publication", true); }
+        try { await Commands.PublishModelAsync(Model!.Id, new(null, ModelInput!.DisplayNameVi, ModelInput.SummaryVi, ModelInput.DescriptionVi, ModelInput.ConfirmApproval, ModelInput.ShowOnHome), Convert.FromBase64String(ModelInput.RowVersion), CancellationToken.None); Navigation.NavigateTo("/catalog/publication", true); }
         catch (Exception error) when (error is CatalogFleetRuleException or DbUpdateConcurrencyException or InvalidOperationException or FormatException) { Failed = true; }
     }
 
@@ -161,7 +160,6 @@ else
 
     private sealed class ModelPublicationInput
     {
-        [Required, StringLength(1000, MinimumLength = 1)] public string Reason { get; set; } = "";
         [Required, StringLength(200, MinimumLength = 1)] public string DisplayNameVi { get; set; } = "";
         [StringLength(1000)] public string? SummaryVi { get; set; }
         [StringLength(10000)] public string? DescriptionVi { get; set; }

@@ -20,8 +20,8 @@ export function Breadcrumb() {
 
   const breadcrumbs = segments.map((segment, index) => {
     const href = "/" + segments.slice(0, index + 1).join("/");
-    const labels: Record<string, string> = { dashboard: "Tổng quan", catalog: "Danh mục xe", categories: "Loại xe", brands: "Hãng xe", models: "Mẫu xe", new: "Thêm mẫu xe", images: "Ảnh mẫu xe" };
-    const label = labels[segment] ?? segment.replace(/-/g, " ");
+    const labels: Record<string, string> = { dashboard: "Tổng quan", catalog: "Danh mục xe", categories: "Loại xe", brands: "Hãng xe", models: "Mẫu xe", fleet: "Kho xe", new: "Thêm mẫu xe", images: "Ảnh mẫu xe", "system-settings": "Cài đặt hệ thống" };
+    const label = href === "/fleet/new" ? "Thêm xe vào kho" : labels[segment] ?? segment.replace(/-/g, " ");
     const isLast = index === segments.length - 1;
 
     return { label, href, isLast, isLink: !isLast && routeHrefs.has(href) };

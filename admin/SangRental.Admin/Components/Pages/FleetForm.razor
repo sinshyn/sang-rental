@@ -18,7 +18,6 @@
         <label for="fleet-model">Mẫu xe</label><InputSelect id="fleet-model" @bind-Value="Input!.ModelId"><option value="">Chọn mẫu xe</option>@foreach (var model in ModelChoices) { <option value="@model.Id">@model.CommercialName</option> }</InputSelect><ValidationMessage For="@(() => Input!.ModelId)" />
         <label for="fleet-asset">Mã tài sản</label><InputText id="fleet-asset" @bind-Value="Input!.AssetCode" maxlength="64" required /><ValidationMessage For="@(() => Input!.AssetCode)" />
         <label for="fleet-vin">VIN / số khung (nếu có)</label><InputText id="fleet-vin" @bind-Value="Input!.Vin" maxlength="100" /><ValidationMessage For="@(() => Input!.Vin)" />
-        <label for="fleet-vin-reason">Lý do chấp nhận VIN trùng (nếu có)</label><InputTextArea id="fleet-vin-reason" @bind-Value="Input!.DuplicateVinReason" maxlength="1000" /><ValidationMessage For="@(() => Input!.DuplicateVinReason)" />
         <label class="checkbox-label"><InputCheckbox @bind-Value="Input!.ConfirmInitialInspection" /> Tôi đã kiểm tra ban đầu và xác nhận xe đạt điều kiện Ready. Bỏ chọn để tạo xe nháp.</label>
     }
     @if (Kind == "schedule")
@@ -44,7 +43,6 @@
         <label for="profile-color">Màu xe (nếu có)</label><InputText id="profile-color" @bind-Value="Input!.ColorName" maxlength="80" /><ValidationMessage For="@(() => Input!.ColorName)" />
         <label for="profile-year">Năm sản xuất (nếu có)</label><InputNumber id="profile-year" @bind-Value="Input!.ManufacturingYear" min="1" max="32767" /><ValidationMessage For="@(() => Input!.ManufacturingYear)" />
         <label for="profile-vin">VIN / số khung (nếu có)</label><InputText id="profile-vin" @bind-Value="Input!.Vin" maxlength="100" /><ValidationMessage For="@(() => Input!.Vin)" />
-        <label for="profile-vin-reason">Lý do chấp nhận VIN trùng (nếu có)</label><InputTextArea id="profile-vin-reason" @bind-Value="Input!.DuplicateVinReason" maxlength="1000" /><ValidationMessage For="@(() => Input!.DuplicateVinReason)" />
     }
     @if (Kind == "registration")
     {
@@ -114,18 +112,18 @@
         {
             if (Kind == "vehicle")
             {
-                var request = new CreateVehicleRequest(Input!.ModelId ?? Guid.Empty, Input.AssetCode!, Input.Vin, Input.ConfirmInitialInspection, Input.DuplicateVinReason);
+                var request = new CreateVehicleRequest(Input!.ModelId ?? Guid.Empty, Input.AssetCode!, Input.Vin, Input.ConfirmInitialInspection);
                 CatalogFleetSetupService.Validate(request);
                 var vin = string.IsNullOrWhiteSpace(Input.Vin) ? null : Input.Vin.Trim();
                 var id = Input.ConfirmInitialInspection
-                    ? await Commands.CreateReadyVehicleAsync(new PhysicalVehicle { VehicleModelId = request.ModelId, AssetCode = request.AssetCode.Trim(), VinOrChassisNumber = vin, NormalizedVinOrChassisNumber = vin?.ToUpperInvariant() }, Input.DuplicateVinReason, ct)
+                    ? await Commands.CreateReadyVehicleAsync(new PhysicalVehicle { VehicleModelId = request.ModelId, AssetCode = request.AssetCode.Trim(), VinOrChassisNumber = vin, NormalizedVinOrChassisNumber = vin?.ToUpperInvariant() }, ct)
                     : await Setup.CreateDraftVehicleAsync(request, ct);
                 target = $"/fleet/vehicles/{id}";
             }
             else if (Kind == "profile")
             {
                 await Commands.UpdateVehicleProfileAsync(VehicleId, new(Input!.ModelId ?? Guid.Empty, Input.ColorName,
-                    Input.ManufacturingYear, Input.Vin, Input.Reason!, Input.DuplicateVinReason), Convert.FromBase64String(Input.RowVersion!), ct);
+                    Input.ManufacturingYear, Input.Vin, Input.Reason!), Convert.FromBase64String(Input.RowVersion!), ct);
                 target = $"/fleet/vehicles/{VehicleId}";
             }
             else if (Kind == "registration")
@@ -177,7 +175,7 @@
             var (field, message) = error.Code switch
             {
                 "vehicle.model_unavailable" => (nameof(FleetInput.ModelId), "Mẫu xe không tồn tại hoặc đã ngừng hoạt động."),
-                "vehicle.duplicate_vin_reason_required" => (nameof(FleetInput.DuplicateVinReason), "VIN đã tồn tại. Cần nhập lý do chấp nhận trùng."),
+                "vehicle.duplicate_vin" => (nameof(FleetInput.Vin), "VIN đã tồn tại."),
                 "vehicle.inspection_confirmation_required" => (nameof(FleetInput.ConfirmReview), "Cần xác nhận kiểm tra xe trước khi kích hoạt hoặc khôi phục."),
                 "vehicle.incident_locked" => (nameof(FleetInput.ConfirmReview), "Xe đang khóa do mất hoặc tai nạn. Cần xử lý hồ sơ sự cố trước khi mở lại."),
                 "vehicle.maintenance_open" => (nameof(FleetInput.Reason), "Xe còn đợt bảo trì đang chặn thao tác. Cần xử lý bảo trì trước khi thay đổi hồ sơ."),
@@ -208,7 +206,6 @@
         public Guid? ModelId { get; set; }
         [StringLength(64, ErrorMessage = "Mã tài sản tối đa 64 ký tự.")] public string? AssetCode { get; set; }
         [StringLength(100, ErrorMessage = "VIN tối đa 100 ký tự.")] public string? Vin { get; set; }
-        [StringLength(1000, ErrorMessage = "Lý do tối đa 1000 ký tự.")] public string? DuplicateVinReason { get; set; }
         public bool ConfirmInitialInspection { get; set; }
         [StringLength(80, ErrorMessage = "Màu xe tối đa 80 ký tự.")] public string? ColorName { get; set; }
         [Range(1, short.MaxValue, ErrorMessage = "Năm sản xuất phải là số nguyên dương hợp lệ.")] public short? ManufacturingYear { get; set; }

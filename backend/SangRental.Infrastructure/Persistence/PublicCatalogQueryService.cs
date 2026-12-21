@@ -70,8 +70,7 @@ public sealed class PublicCatalogQueryService(SangRentalDbContext db)
                         && brand.LifecycleStatus == "Active"
                         && modelTranslation.Locale == "vi" && modelTranslation.TranslationStatus == "Reviewed"
                         && modelTranslation.SourceRevision == model.ContentRevision
-                        && categoryTranslation.Locale == "vi" && categoryTranslation.TranslationStatus == "Reviewed"
-                        && categoryTranslation.SourceRevision == category.ContentRevision
+                        && categoryTranslation.Locale == "vi"
                         && db.Set<VehicleModelImage>().Any(image => image.VehicleModelId == model.Id
                             && image.IsVisible && image.RetiredAtUtc == null)
                         && (family == null || category.VehicleFamilyCode == family)

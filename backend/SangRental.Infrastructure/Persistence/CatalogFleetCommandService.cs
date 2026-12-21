@@ -16,7 +16,6 @@ public sealed partial class CatalogFleetCommandService(
 {
     public async Task<Guid> CreateReadyVehicleAsync(
         PhysicalVehicle vehicle,
-        string? duplicateVinReason = null,
         CancellationToken cancellationToken = default)
     {
         var actor = RequireActor(a => a.IsAdmin);
@@ -25,7 +24,7 @@ public sealed partial class CatalogFleetCommandService(
 
         return await InTransactionAsync(async () =>
         {
-            // Serializes VIN warnings across concurrent creates; VIN itself is deliberately not unique.
+            // Serializes VIN checks across concurrent writes.
             await SqlApplicationLock.AcquireAsync(db, "SangRental:Fleet:VehicleCreate", cancellationToken);
             var modelExists = await db.Set<VehicleModel>().AnyAsync(
                 m => m.Id == vehicle.VehicleModelId && m.Status == "Active", cancellationToken);
@@ -36,8 +35,8 @@ public sealed partial class CatalogFleetCommandService(
                 var duplicate = await db.Set<PhysicalVehicle>().AnyAsync(
                     v => v.NormalizedVinOrChassisNumber == vehicle.NormalizedVinOrChassisNumber,
                     cancellationToken);
-                if (duplicate && string.IsNullOrWhiteSpace(duplicateVinReason))
-                    throw new CatalogFleetRuleException("vehicle.duplicate_vin_reason_required");
+                if (duplicate)
+                    throw new CatalogFleetRuleException("vehicle.duplicate_vin");
             }
 
             var now = clock.GetUtcNow().UtcDateTime;
@@ -71,7 +70,7 @@ public sealed partial class CatalogFleetCommandService(
                 CreatedAtUtc = now,
                 CreatedByReference = actor.Reference
             });
-            AddAudit("PhysicalVehicle", vehicle.Id, "CreatedReady", actor, duplicateVinReason);
+            AddAudit("PhysicalVehicle", vehicle.Id, "CreatedReady", actor, null);
             await db.SaveChangesAsync(cancellationToken);
             return vehicle.Id;
         }, cancellationToken);
@@ -99,6 +98,10 @@ public sealed partial class CatalogFleetCommandService(
 
             var upper = scheduledEndUtc ?? DateTime.MaxValue;
             var now = clock.GetUtcNow().UtcDateTime;
+            var bookingOverlap = await db.Set<BookingHold>().AnyAsync(h => h.PhysicalVehicleId == vehicleId
+                && (h.Status == "Confirmed" || h.Status == "Held" && h.ExpiresAtUtc > now)
+                && h.ReservedStartUtc < upper && scheduledStartUtc < h.ReservedEndUtc, cancellationToken);
+            if (bookingOverlap) throw new CatalogFleetRuleException("maintenance.booking_overlap");
             var overlap = await db.Set<MaintenanceEpisode>().AnyAsync(
                 e => e.PhysicalVehicleId == vehicleId && e.StatusCode != "Cancelled"
                      && e.ScheduledStartUtc < upper
@@ -299,8 +302,7 @@ public sealed partial class CatalogFleetCommandService(
             var categoryReady = await db.Set<VehicleCategory>().AnyAsync(c =>
                 c.Id == model.VehicleCategoryId && c.Status == "Active", cancellationToken);
             var categoryVietnameseReady = await db.Set<VehicleCategoryTranslation>().AnyAsync(t =>
-                t.VehicleCategoryId == model.VehicleCategoryId && t.Locale == "vi"
-                && t.TranslationStatus == "Reviewed", cancellationToken);
+                t.VehicleCategoryId == model.VehicleCategoryId && t.Locale == "vi", cancellationToken);
             var brandReady = await db.Set<VehicleBrand>().AnyAsync(b =>
                 b.Id == model.VehicleBrandId && b.LifecycleStatus == "Active", cancellationToken);
             var vietnameseReady = await db.Set<VehicleModelTranslation>().AnyAsync(t =>

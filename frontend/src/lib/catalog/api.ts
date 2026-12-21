@@ -55,3 +55,11 @@ export async function getCatalogModel(code: string) {
   return getJson<CatalogModelDetail>(`/api/catalog/models/${encodeURIComponent(code)}`);
 }
 
+export type PublicArticle = { title: string; slug: string; summary: string | null; topic: string | null; coverMediaId: string | null };
+export type PublicArticleDetail = PublicArticle & { content: string; seoTitle: string | null; seoDescription: string | null };
+export async function getArticles() { return getJson<PublicArticle[]>("/api/articles"); }
+export async function getArticle(slug: string) { return getJson<PublicArticleDetail>(`/api/articles/${encodeURIComponent(slug)}`); }
+
+export type PublicSiteSettings = { companyName: string; logoUrl: string; facebookUrl: string; youtubeUrl: string; instagramUrl: string; hotline: string; zaloUrl: string; email: string; openingHours: string; address: string };
+export async function getSiteSettings() { return getJson<PublicSiteSettings | null>("/api/site-settings"); }
+

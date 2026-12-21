@@ -21,15 +21,26 @@ public sealed class Voucher
     public string EligibilityKind { get; set; } = "Duration";
     public decimal DiscountPercent { get; set; }
     public decimal MinimumChargeableDays { get; set; }
+    public int? UsageLimit { get; set; }
     public Guid? VehicleCategoryId { get; set; }
     public Guid? VehicleModelId { get; set; }
     public bool IsEnabled { get; set; }
     public bool IsVisible { get; set; }
+    public bool IsDeleted { get; set; }
     public DateTime CreatedAtUtc { get; set; }
     public string CreatedByReference { get; set; } = null!;
     public DateTime? UpdatedAtUtc { get; set; }
     public string? UpdatedByReference { get; set; }
     public byte[] RowVersion { get; set; } = null!;
+}
+
+/// <summary>A confirmed booking's use of a voucher. Records are retained with the voucher.</summary>
+public sealed class VoucherUsage
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid VoucherId { get; set; }
+    public Guid BookingId { get; set; }
+    public DateTime ConfirmedAtUtc { get; set; }
 }
 
 public sealed class RentalSurchargePolicy

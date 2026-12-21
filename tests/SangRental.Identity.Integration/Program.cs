@@ -29,6 +29,289 @@ internal static partial class IdentityIntegrationRunner
 
     public static async Task<int> Main(string[] args)
     {
+        if (args.Contains("--notification-outbox-migration-sangtest"))
+        {
+            try
+            {
+                var config = new ConfigurationBuilder().AddUserSecrets("SangRental-Api-development").AddEnvironmentVariables().Build();
+                var connection = new SqlConnectionStringBuilder(config.GetConnectionString("SangRental"));
+                if (connection.DataSource is not ("localhost,1436" or "127.0.0.1,1436" or "tcp:127.0.0.1,1436")) throw new InvalidOperationException("Unexpected database host");
+                connection.DataSource = "tcp:127.0.0.1,1436"; connection.InitialCatalog = "sangtest";
+                var options = new DbContextOptionsBuilder<SangRentalDbContext>().UseSqlServer(connection.ConnectionString).Options;
+                await using var db = new SangRentalDbContext(options);
+                if (!(await db.Database.GetPendingMigrationsAsync()).SequenceEqual(["20261220230000_NotificationOutbox"])) throw new InvalidOperationException("Unexpected pending migrations");
+                await db.Database.MigrateAsync();
+                if ((await db.Database.GetPendingMigrationsAsync()).Any()) throw new InvalidOperationException("Migration remains pending");
+                Console.WriteLine("PASS applied notification outbox migration on sangtest.");
+                return 0;
+            }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL notification outbox migration: {e.GetType().Name}"); return 1; }
+        }
+        if (args.Contains("--notification-outbox-sangtest"))
+        {
+            try { await VerifyNotificationOutboxAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL notification outbox SQL: {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
+        }
+        if (args.Contains("--brevo-adapter-only"))
+        {
+            try { await VerifyBrevoEmailSenderAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL Brevo adapter: {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
+        }
+        if (args.Contains("--brevo-secret-store-only"))
+        {
+            try { await VerifyBrevoSecretStoreAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL Brevo secret store: {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
+        }
+        if (args.Contains("--booking-email-migration-sangtest"))
+        {
+            try
+            {
+                var config = new ConfigurationBuilder().AddUserSecrets("SangRental-Api-development").AddEnvironmentVariables().Build();
+                var connection = new SqlConnectionStringBuilder(config.GetConnectionString("SangRental"));
+                if (connection.DataSource is not ("localhost,1436" or "127.0.0.1,1436" or "tcp:127.0.0.1,1436")) throw new InvalidOperationException("Unexpected database host");
+                connection.DataSource = "tcp:127.0.0.1,1436"; connection.InitialCatalog = "sangtest";
+                var options = new DbContextOptionsBuilder<SangRentalDbContext>().UseSqlServer(connection.ConnectionString).Options;
+                await using var db = new SangRentalDbContext(options);
+                if (!(await db.Database.GetPendingMigrationsAsync()).SequenceEqual(["20261220220000_BookingEmail"])) throw new InvalidOperationException("Unexpected pending migrations");
+                await db.Database.MigrateAsync();
+                if ((await db.Database.GetPendingMigrationsAsync()).Any()) throw new InvalidOperationException("Migration remains pending");
+                Console.WriteLine("PASS applied booking email migration on sangtest.");
+                return 0;
+            }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL booking email migration: {e.GetType().Name}"); return 1; }
+        }
+        if (args.Contains("--payment-reconciliation-sangtest"))
+        {
+            try { await VerifyPaymentReconciliationAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL reconciliation SQL: {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
+        }
+        if (args.Contains("--payment-reconciliation-migration-sangtest"))
+        {
+            try
+            {
+                var config = new ConfigurationBuilder().AddUserSecrets("SangRental-Api-development").AddEnvironmentVariables().Build();
+                var connection = new SqlConnectionStringBuilder(config.GetConnectionString("SangRental"));
+                if (connection.DataSource is not ("localhost,1436" or "127.0.0.1,1436" or "tcp:127.0.0.1,1436")) throw new InvalidOperationException("Unexpected database host");
+                connection.DataSource = "tcp:127.0.0.1,1436"; connection.InitialCatalog = "sangtest";
+                var options = new DbContextOptionsBuilder<SangRentalDbContext>().UseSqlServer(connection.ConnectionString).Options;
+                await using var db = new SangRentalDbContext(options);
+                if (!(await db.Database.GetPendingMigrationsAsync()).SequenceEqual(["20261220135630_PaymentReconciliationHistory"])) throw new InvalidOperationException("Unexpected pending migrations");
+                await db.Database.MigrateAsync();
+                if ((await db.Database.GetPendingMigrationsAsync()).Any()) throw new InvalidOperationException("Migration remains pending");
+                Console.WriteLine("PASS applied reconciliation history migration on sangtest."); return 0;
+            }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL reconciliation migration: {e.GetType().Name}"); return 1; }
+        }
+        if (args.Contains("--booking-reconciliation-migration-sangtest"))
+        {
+            try
+            {
+                var config = new ConfigurationBuilder().AddUserSecrets("SangRental-Api-development").AddEnvironmentVariables().Build();
+                var connection = new SqlConnectionStringBuilder(config.GetConnectionString("SangRental"));
+                if (connection.DataSource is not ("localhost,1436" or "127.0.0.1,1436" or "tcp:127.0.0.1,1436")) throw new InvalidOperationException("Unexpected database host");
+                connection.DataSource = "tcp:127.0.0.1,1436"; connection.InitialCatalog = "sangtest";
+                var options = new DbContextOptionsBuilder<SangRentalDbContext>().UseSqlServer(connection.ConnectionString).Options;
+                await using var db = new SangRentalDbContext(options);
+                var pending = (await db.Database.GetPendingMigrationsAsync()).ToArray();
+                if (!pending.SequenceEqual(["20261220124842_PaymentReconciliationReason"])) throw new InvalidOperationException("Unexpected pending migrations");
+                await db.Database.MigrateAsync();
+                if ((await db.Database.GetPendingMigrationsAsync()).Any()) throw new InvalidOperationException("Migration remains pending");
+                Console.WriteLine("PASS applied reconciliation reason migration on sangtest.");
+                return 0;
+            }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL reconciliation migration: {e.GetType().Name}"); return 1; }
+        }
+        if (args.Contains("--booking-creation-sangtest"))
+        {
+            try { await VerifyBookingCreationAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL booking creation SQL: {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
+        }
+        if (args.Contains("--booking-next-migrations-sangtest"))
+        {
+            try
+            {
+                var config = new ConfigurationBuilder().AddUserSecrets("SangRental-Api-development").AddEnvironmentVariables().Build();
+                var connection = new SqlConnectionStringBuilder(config.GetConnectionString("SangRental"));
+                if (connection.DataSource is not ("localhost,1436" or "127.0.0.1,1436" or "tcp:127.0.0.1,1436")) throw new InvalidOperationException("Unexpected database host");
+                connection.DataSource = "tcp:127.0.0.1,1436"; connection.InitialCatalog = "sangtest";
+                var options = new DbContextOptionsBuilder<SangRentalDbContext>().UseSqlServer(connection.ConnectionString).Options;
+                await using var db = new SangRentalDbContext(options);
+                string[] expected = ["20261220122840_BookingSnapshots", "20261220123843_SePayTransactions",
+                    "20261220123918_BookingRequestIdempotency", "20261220124256_PaymentConfirmationUniqueness", "20261220124452_DeliveryFeeSettings"];
+                var pending = (await db.Database.GetPendingMigrationsAsync()).ToArray();
+                if (!pending.SequenceEqual(expected)) throw new InvalidOperationException("Unexpected pending migrations");
+                await db.Database.MigrateAsync();
+                if ((await db.Database.GetPendingMigrationsAsync()).Any()) throw new InvalidOperationException("Migration remains pending");
+                Console.WriteLine("PASS applied five booking migrations on sangtest.");
+                return 0;
+            }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL booking migrations: {e.GetType().Name}"); return 1; }
+        }
+        if (args.Contains("--sepay-payments-sangtest"))
+        {
+            try { await VerifySePayPaymentsAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL SePay SQL: {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
+        }
+        if (args.Contains("--booking-http-security-only"))
+        {
+            try { await VerifyBookingHttpSecurityAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL booking HTTP security: {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
+        }
+        if (args.Contains("--booking-migrate-sangtest"))
+        {
+            try
+            {
+                var config = new ConfigurationBuilder().AddUserSecrets("SangRental-Api-development").AddEnvironmentVariables().Build();
+                var connection = new SqlConnectionStringBuilder(config.GetConnectionString("SangRental"));
+                if (connection.DataSource is not ("localhost,1436" or "127.0.0.1,1436" or "tcp:127.0.0.1,1436")) throw new InvalidOperationException("Unexpected database host");
+                connection.DataSource = "tcp:127.0.0.1,1436";
+                connection.InitialCatalog = "sangtest";
+                var options = new DbContextOptionsBuilder<SangRentalDbContext>().UseSqlServer(connection.ConnectionString).Options;
+                await using var db = new SangRentalDbContext(options);
+                var pending = (await db.Database.GetPendingMigrationsAsync()).ToArray();
+                if (pending.Length != 1 || pending[0] != "20261220114958_BookingHolds") throw new InvalidOperationException("Unexpected pending migrations");
+                await db.Database.MigrateAsync();
+                if ((await db.Database.GetPendingMigrationsAsync()).Any()) throw new InvalidOperationException("Migration remains pending");
+                Console.WriteLine("PASS applied BookingHolds migration on sangtest.");
+                return 0;
+            }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL booking migration: {e.GetType().Name}"); return 1; }
+        }
+        if (args.Contains("--booking-inventory-sangtest"))
+        {
+            try { await VerifyBookingInventoryAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL booking inventory SQL: {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
+        }
+        if (args.Contains("--booking-schema-read-only"))
+        {
+            try
+            {
+                var config = new ConfigurationBuilder().AddUserSecrets("SangRental-Api-development").AddEnvironmentVariables().Build();
+                var connection = new SqlConnectionStringBuilder(config.GetConnectionString("SangRental"));
+                if (connection.DataSource is not ("localhost,1436" or "127.0.0.1,1436" or "tcp:127.0.0.1,1436")) throw new InvalidOperationException("Unexpected database host");
+                connection.DataSource = "tcp:127.0.0.1,1436";
+                connection.InitialCatalog = "sangtest";
+                await using var sql = new SqlConnection(connection.ConnectionString);
+                await sql.OpenAsync();
+                await using var command = sql.CreateCommand();
+                command.CommandText = "SELECT CASE WHEN OBJECT_ID(N'sangrental.Inquiries', N'U') IS NULL THEN 0 ELSE 1 END, CASE WHEN OBJECT_ID(N'sangrental.BookingHolds', N'U') IS NULL THEN 0 ELSE 1 END";
+                await using var reader = await command.ExecuteReaderAsync();
+                await reader.ReadAsync();
+                Console.WriteLine($"sangtest schema: Inquiries={(reader.GetInt32(0) == 1 ? "present" : "absent")}, BookingHolds={(reader.GetInt32(1) == 1 ? "present" : "absent")}");
+                await reader.DisposeAsync();
+                var options = new DbContextOptionsBuilder<SangRentalDbContext>().UseSqlServer(connection.ConnectionString).Options;
+                await using var db = new SangRentalDbContext(options);
+                Console.WriteLine("Pending migrations: " + string.Join(", ", await db.Database.GetPendingMigrationsAsync()));
+                return 0;
+            }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL booking schema read: {e.GetType().Name}"); return 1; }
+        }
+        if (args.Contains("--booking-payment-decision-only"))
+        {
+            try
+            {
+                var expires = DateTimeOffset.Parse("2026-12-21T10:15:00Z");
+                var now = expires.AddTicks(-1);
+                var valid = SangRental.Domain.Pricing.BookingPaymentDecision.Evaluate;
+                var confirm = SangRental.Domain.Pricing.BookingPaymentDisposition.Confirm;
+                var reconcile = SangRental.Domain.Pricing.BookingPaymentDisposition.Reconcile;
+                Check(valid(true, false, true, 100000, 100000, expires, now, true) == confirm, "Verified payment with active hold and allocation confirms");
+                Check(valid(false, true, true, 100000, 100000, expires, now, true) == SangRental.Domain.Pricing.BookingPaymentDisposition.RejectUnverified, "Unauthenticated notification is rejected before duplicate handling");
+                Check(valid(true, true, true, 100000, 100000, expires, now, true) == SangRental.Domain.Pricing.BookingPaymentDisposition.Duplicate, "Duplicate notification is not applied twice");
+                Check(valid(true, false, true, 100000, 100000, expires, expires, true) == reconcile, "Payment at expiry requires reconciliation");
+                Check(valid(true, false, true, 100000, 100000, expires, now, false) == reconcile, "Paid without allocation requires reconciliation");
+                Check(valid(true, false, false, 100000, 100000, expires, now, true) == reconcile, "Wrong account or reference requires reconciliation");
+                Check(valid(true, false, true, 99999, 100000, expires, now, true) == reconcile, "Wrong amount requires reconciliation");
+                Check(valid(true, false, true, 0, 0, expires, now, true) == reconcile, "Zero obligation cannot confirm");
+                Console.WriteLine("PASS booking payment decisions (no SQL).");
+                return 0;
+            }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL booking payment decisions: {e.GetType().Name}"); return 1; }
+        }
+        if (args.Contains("--google-routes-only"))
+        {
+            try { await GoogleRoutesDistanceTests.RunAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL Google Routes: {e.GetType().Name}"); return 1; }
+        }
+        if (args.Contains("--delivery-fee-only"))
+        {
+            try
+            {
+                SangRental.Domain.Pricing.DeliveryFeeBand[] bands = [new(10000, 0), new(null, 20000)];
+                var calculate = SangRental.Domain.Pricing.DeliveryFeePolicy.Calculate;
+                Check(calculate(0, bands) == 0 && calculate(10000, bands) == 0, "Free delivery includes 10 km");
+                Check(calculate(10001, bands) == 20000 && calculate(20000, bands) == 20000 && calculate(30000, bands) == 20000, "Delivery beyond 10 km costs 20000");
+                SangRental.Domain.Pricing.DeliveryFeeBand[] changed = [new(5000, 0), new(20000, 25000), new(null, 50000)];
+                Check(calculate(5001, changed) == 25000 && calculate(20001, changed) == 50000, "Configurable distance bands");
+                await ExpectAsync<ArgumentOutOfRangeException>(() => Task.Run(() => calculate(-1, bands)));
+                await ExpectAsync<ArgumentException>(() => Task.Run(() => calculate(1, [new(10000, 0)])));
+                await ExpectAsync<ArgumentException>(() => Task.Run(() => calculate(1, [new(10000, 0), new(5000, 1), new(null, 2)])));
+                var advance = SangRental.Domain.Pricing.BookingPaymentPlan.Calculate(300000, 20000, SangRental.Domain.Pricing.BookingPaymentChoice.Advance);
+                Check(advance.Total == 320000 && advance.DueNow == 100000 && advance.DueAtPickup == 220000, "Advance leaves delivery fee in the balance");
+                var full = SangRental.Domain.Pricing.BookingPaymentPlan.Calculate(300000, 20000, SangRental.Domain.Pricing.BookingPaymentChoice.Full);
+                Check(full.DueNow == 320000 && full.DueAtPickup == 0, "Full payment includes delivery");
+                await ExpectAsync<ArgumentOutOfRangeException>(() => Task.Run(() => SangRental.Domain.Pricing.BookingPaymentPlan.Calculate(50000, 0, SangRental.Domain.Pricing.BookingPaymentChoice.Advance)));
+                var pickup = DateTimeOffset.Parse("2026-12-21T10:00:00+07:00");
+                var reserved = RentalTimeWindow.Create(pickup, pickup.AddHours(2), 30, 60);
+                Check(reserved.StartUtc == pickup.ToUniversalTime().AddMinutes(-30) && reserved.EndUtc == pickup.ToUniversalTime().AddHours(3), "Rental window captures both buffers in UTC");
+                var adjacent = RentalTimeWindow.Create(pickup.AddHours(3).AddMinutes(30), pickup.AddHours(4), 30, 60);
+                var conflicting = RentalTimeWindow.Create(pickup.AddHours(3).AddMinutes(29), pickup.AddHours(4), 30, 60);
+                Check(!reserved.Overlaps(adjacent) && reserved.Overlaps(conflicting), "Half-open rental windows allow adjacent reservations only");
+                await ExpectAsync<ArgumentException>(() => Task.Run(() => RentalTimeWindow.Create(pickup, pickup, 30, 60)));
+                Console.WriteLine("PASS delivery fee boundaries and validation (no SQL).");
+                return 0;
+            }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL delivery fee: {e.GetType().Name}"); return 1; }
+        }
+        if (args.Contains("--article-publication-sangtest"))
+        {
+            try { await VerifyArticlePublicationSangtestAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL article publication: {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
+        }
+        if (args.Contains("--articles-http-only"))
+        {
+            try
+            {
+                Check(ApiHost::SangRental.Api.ArticleEndpoints.CreateSlug("bài báo mới An di cư") == "bai-bao-moi-an-di-cu", "Vietnamese article slug");
+                Check(ApiHost::SangRental.Api.ArticleEndpoints.CreateSlug("  Đà Nẵng!  2026  ") == "da-nang-2026", "Slug removes punctuation and repeated separators");
+                await using var app = CreateFactory("Server=127.0.0.1,1436;Database=SangRentalAdminNextTest_20261206;Integrated Security=true;TrustServerCertificate=true");
+                using var client = Client(app);
+                var read = await client.GetAsync("/api/admin/articles/");
+                Check(read.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, "Anonymous article list is forbidden");
+                var settingsRead = await client.GetAsync("/api/admin/system-settings");
+                Check(settingsRead.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, "Anonymous settings read is forbidden");
+                var settingsWrite = await client.PutAsJsonAsync("/api/admin/system-settings", new { companyName = "Test" });
+                Check(settingsWrite.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, "Anonymous settings update is forbidden");
+                using var logoBody = new MultipartFormDataContent(); logoBody.Add(new ByteArrayContent([1, 2, 3]), "upload", "logo.png");
+                var logoUpload = await client.PostAsync("/api/admin/system-settings/logo", logoBody);
+                Check(logoUpload.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, "Anonymous logo upload is forbidden");
+                var create = await client.PostAsJsonAsync("/api/admin/articles/", new { id = Guid.NewGuid(), title = "Test", content = "Test" });
+                Check(create.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, "Anonymous article creation is forbidden");
+                using var mediaBody = new MultipartFormDataContent();
+                mediaBody.Add(new ByteArrayContent([1, 2, 3]), "upload", "image.png");
+                var mediaUpload = await client.PostAsync($"/api/admin/content-media/article/{Guid.NewGuid()}", mediaBody);
+                Check(mediaUpload.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, "Anonymous article media upload is forbidden");
+                var move = await client.PutAsJsonAsync("/api/admin/articles/order", new { id = Guid.NewGuid(), position = 1, items = Array.Empty<object>() });
+                Check(move.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, "Anonymous article reorder is forbidden");
+                var update = await client.PutAsJsonAsync($"/api/admin/articles/{Guid.NewGuid()}", new { title = "Test", content = "Test", version = "AA==" });
+                Check(update.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, "Anonymous article update is forbidden");
+                var publication = await client.PutAsJsonAsync($"/api/admin/articles/{Guid.NewGuid()}/publication", new { isPublished = true, version = "AA==" });
+                Check(publication.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, "Anonymous article publication is forbidden");
+                using var deletion = new HttpRequestMessage(HttpMethod.Delete, $"/api/admin/articles/{Guid.NewGuid()}") { Content = JsonContent.Create(new { version = "AA==" }) };
+                using var deleteResponse = await client.SendAsync(deletion);
+                Check(deleteResponse.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, "Anonymous article deletion is forbidden");
+                var bulkDelete = await client.PostAsJsonAsync("/api/admin/articles/bulk-delete", new { items = Array.Empty<object>() });
+                Check(bulkDelete.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, "Anonymous bulk article deletion is forbidden");
+                Console.WriteLine($"PASS: {checks} article authorization checks (no SQL).");
+                return 0;
+            }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL article HTTP: {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
+        }
+        if (args.Contains("--model-image-retry-only"))
+        {
+            try { await VerifyModelImageRetryAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL image retry at {step}: {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
+        }
         if (args.Contains("--inspect-development-admin"))
         {
             var configuration = new ConfigurationBuilder().AddUserSecrets("SangRental-Api-development").AddEnvironmentVariables().Build();
@@ -93,6 +376,8 @@ internal static partial class IdentityIntegrationRunner
             foreach (var (duration, expected) in new[] { (TimeSpan.Zero, 0m), (TimeSpan.FromTicks(1), 1m), (TimeSpan.FromMinutes(1), 1m), (TimeSpan.FromDays(1), 1m), (TimeSpan.FromDays(1) + TimeSpan.FromTicks(1), 2m), (TimeSpan.FromDays(2), 2m) })
                 Check(SangRental.Domain.Pricing.RentalDurationPricing.ChargeableDaysDefault(duration) == expected, $"default duration {duration}");
             Check(SangRental.Domain.Pricing.LateReturnSurcharge.CalculateDefault(TimeSpan.FromTicks(1), 150000m) == 150000m, "default late return starts immediately");
+            foreach (var (late, expected) in new[] { (TimeSpan.Zero, 0m), (TimeSpan.FromMinutes(1), 100000m), (TimeSpan.FromHours(24), 100000m), (TimeSpan.FromHours(24) + TimeSpan.FromMinutes(1), 200000m) })
+                Check(SangRental.Domain.Pricing.LateReturnSurcharge.CalculateDefault(late, 100000m) == expected, $"late return at rental rate: {late}");
             var cases = new (TimeSpan Duration, decimal Expected)[]
             {
                 (TimeSpan.FromDays(7), 7m),
@@ -119,7 +404,7 @@ internal static partial class IdentityIntegrationRunner
             Check(SangRental.Domain.Pricing.VoucherDiscount.Calculate(123.45m, [10m]) == 12.345m,
                 "decimal discount is not rounded prematurely");
             Check(SangRental.Domain.Pricing.LateReturnSurcharge.Calculate(TimeSpan.FromHours(3), 150000m, 120, 50, 360, 100) == 75000m,
-                "late return uses current daily rate without voucher");
+                "late return uses rental daily rate without voucher");
             Check(SangRental.Domain.Pricing.LateReturnSurcharge.Calculate(TimeSpan.FromHours(27), 150000m, 120, 50, 360, 100) == 225000m,
                 "late return counts full days and remaining hours");
             await ExpectAsync<ArgumentOutOfRangeException>(() => Task.Run(() => SangRental.Domain.Pricing.RentalDurationPricing.RentalChargeableDays(TimeSpan.Zero, 120, 50, 360, 100)));
@@ -152,6 +437,16 @@ internal static partial class IdentityIntegrationRunner
         {
             try { await VerifySessionExpiryAsync(); return 0; }
             catch (Exception e) { Console.Error.WriteLine($"FAIL session expiry at {step}: {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
+        }
+        if (args.Contains("--vehicle-intake-sql-only"))
+        {
+            try { await VerifyVehicleIntakeSqlAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL vehicle intake SQL: {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
+        }
+        if (args.Contains("--vehicle-intake-validation-only"))
+        {
+            try { await VerifyVehicleIntakeValidationAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL vehicle intake validation: {e.GetType().Name}"); return 1; }
         }
         if (args.Contains("--brand-code-only"))
         {
@@ -214,6 +509,12 @@ internal static partial class IdentityIntegrationRunner
             if (formatted is null || !formatted.Contains("image-style-align-left") || !formatted.Contains("width:50%") || !formatted.Contains("image_resized")) return 1;
             var publicFormatted = CatalogRichText.ForPublic(formatted);
             if (publicFormatted is null || !publicFormatted.Contains("width:50%") || !publicFormatted.Contains("image-style-align-left")) return 1;
+            foreach (var alignment in new[] { "left", "center", "right" })
+            {
+                var alignedVideo = CatalogRichText.ForStorage($"<p class=\"content-align-{alignment}\"><video src=\"/media/content/00000000000000000000000000000000\"></video></p>");
+                if (alignedVideo is null || !alignedVideo.Contains($"content-align-{alignment}") || !alignedVideo.Contains("<video")
+                    || CatalogRichText.ForPublic(alignedVideo)?.Contains($"content-align-{alignment}") != true) return 1;
+            }
             foreach (var invalid in new[] { "width:101%", "width:0%", "width:1px", "width:expression(alert(1))" })
                 if (CatalogRichText.ForStorage($"<figure class=\"image\" style=\"{invalid}\"><img src=\"https://example.org/a.png\"></figure>")?.Contains("style=") != false) return 1;
             if (CatalogRichText.ForStorage("<p style=\"width:50%\">text</p>")?.Contains("style=") != false) return 1;

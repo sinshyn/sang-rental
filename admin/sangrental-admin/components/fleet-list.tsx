@@ -1,34 +1,127 @@
 "use client";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+/* eslint-disable @next/next/no-img-element -- Private media requires the authenticated browser request. */
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { Bike, CheckCircle2, FileText, KeyRound, Layers, Plus, Search, Ban, Wrench } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
-import { Button } from "@/components/ui/button";
+import { Pagination } from "@/components/ui/pagination";
+import { HeaderFilter } from "@/components/ui/header-filter";
 import { apiRequest } from "@/services/api-client";
-import { NotificationService } from "@/services/notification-service";
 
-type Vehicle = { id: string; modelId: string; assetCode: string; recordLifecycle: string; operationalStatus: string };
-type Model = { id: string; name: string; status: string };
+type Vehicle = { id: string; modelId: string; assetCode: string; recordLifecycle: string; operationalStatus: string; primaryPhotoId?: string | null; currentPlate?: string | null; colorName?: string | null };
+type Model = { id: string; name: string };
+function vehicleStatus(v: Vehicle) {
+  if (v.recordLifecycle === "Draft") return "Xe nháp";
+  if (v.recordLifecycle === "Retired") return "Ngừng khai thác";
+  return ({ Ready: "Sẵn sàng", Maintenance: "Bảo trì", Rented: "Đang cho thuê", PendingInspection: "Chờ kiểm tra" } as Record<string, string>)[v.operationalStatus] ?? v.operationalStatus;
+}
+const stats = [
+  { label: "Tổng số xe", icon: Layers, color: "text-primary bg-primary/10" },
+  { label: "Sẵn sàng", icon: CheckCircle2, color: "text-green-700 bg-green-500/10" },
+  { label: "Đang cho thuê", icon: KeyRound, color: "text-blue-700 bg-blue-500/10" },
+  { label: "Bảo trì", icon: Wrench, color: "text-orange-700 bg-orange-500/10" },
+  { label: "Xe nháp", icon: FileText, color: "text-slate-600 bg-slate-500/10" },
+  { label: "Ngừng khai thác", icon: Ban, color: "text-red-700 bg-red-500/10" },
+];
+function VehiclePhoto({ vehicle, name }: { vehicle: Vehicle; name: string }) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const [fallback, setFallback] = useState<{ vehicleId: string; photoId: string | null } | null>(null);
+  const vehicleId = vehicle.id;
+  const primaryPhotoId = vehicle.primaryPhotoId;
+  useEffect(() => {
+    if (primaryPhotoId !== undefined) return;
+    let active = true;
+    apiRequest<{ id: string; kind: string; isPrimary: boolean }[]>(`/api/admin/fleet/intake/vehicles/${vehicleId}/media`)
+      .then(items => { if (active) setFallback({ vehicleId, photoId: items.find(item => item.kind === "VehiclePhoto" && item.isPrimary)?.id ?? null }); })
+      .catch(() => { if (active) setFallback({ vehicleId, photoId: null }); });
+    return () => { active = false; };
+  }, [vehicleId, primaryPhotoId]);
+  const photoId = primaryPhotoId === undefined ? (fallback?.vehicleId === vehicleId ? fallback.photoId : null) : primaryPhotoId;
+  const url = photoId ? `/api/admin/fleet/intake/vehicles/${vehicleId}/media/${photoId}` : null;
+  return <span className="flex h-20 w-28 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-primary/10 text-primary">{url && url !== failedUrl ? <img src={url} alt={`Ảnh ${name}`} className="h-full w-full object-cover" onError={() => setFailedUrl(url)} /> : <Bike size={22} aria-hidden="true" />}</span>;
+}
+const plateClass = "inline-block rounded-[6px] border-[1.5px] border-[#E0B000] bg-[#FFD84D] px-3 py-1 text-[15px] font-bold tracking-[1px] text-[#1a1a1a]";
+function VehiclePlate({ vehicle }: { vehicle: Vehicle }) {
+  const [fallback, setFallback] = useState<{ vehicleId: string; plate: string | null; failed: boolean } | null>(null);
+  const { id, currentPlate } = vehicle;
+  useEffect(() => {
+    if (currentPlate !== undefined) return;
+    let active = true;
+    async function load() {
+      for (let page = 1; page <= 100000; page++) {
+        const items = await apiRequest<{ plate: string; validToUtc: string | null }[]>(`/api/admin/fleet/vehicles/${id}/registrations?page=${page}`);
+        const current = items.find(item => item.validToUtc === null);
+        if (current || items.length < 50) return current?.plate ?? null;
+      }
+      throw new Error("Registration history exceeds pagination limit");
+    }
+    load().then(plate => { if (active) setFallback({ vehicleId: id, plate, failed: false }); })
+      .catch(() => { if (active) setFallback({ vehicleId: id, plate: null, failed: true }); });
+    return () => { active = false; };
+  }, [id, currentPlate]);
+  if (currentPlate !== undefined) return <span className={currentPlate ? plateClass : "text-muted-foreground"}>{currentPlate || "Chưa có biển số"}</span>;
+  if (fallback?.vehicleId !== id) return <span className="text-muted-foreground">Đang tải...</span>;
+  return <span className={fallback.plate ? plateClass : "text-muted-foreground"}>{fallback.failed ? "Không tải được biển số" : fallback.plate || "Chưa có biển số"}</span>;
+}
+function VehicleColor({ vehicle }: { vehicle: Vehicle }) {
+  const [fallback, setFallback] = useState<{ vehicleId: string; color: string | null; failed: boolean } | null>(null);
+  const { id, colorName } = vehicle;
+  useEffect(() => {
+    if (colorName !== undefined) return;
+    let active = true;
+    apiRequest<{ colorName: string | null }>(`/api/admin/fleet/vehicles/${id}`)
+      .then(result => { if (active) setFallback({ vehicleId: id, color: result.colorName, failed: false }); })
+      .catch(() => { if (active) setFallback({ vehicleId: id, color: null, failed: true }); });
+    return () => { active = false; };
+  }, [id, colorName]);
+  if (colorName !== undefined) return <span>{colorName || "Chưa cập nhật"}</span>;
+  if (fallback?.vehicleId !== id) return <span className="text-muted-foreground">Đang tải...</span>;
+  return <span>{fallback.failed ? "Không tải được màu sắc" : fallback.color || "Chưa cập nhật"}</span>;
+}
 export function FleetList() {
-  const router = useRouter();
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
   const [vehicles, setVehicles] = useState<Vehicle[] | null>(null);
   const [models, setModels] = useState<Model[]>([]);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const lock = useRef(false);
-  useEffect(() => { let active = true; Promise.all([apiRequest<Vehicle[]>(`/api/admin/fleet/vehicles?page=${page}`), apiRequest<Model[]>("/api/admin/catalog/management/models")]).then(([v, m]) => { if (active) { setVehicles(v); setModels(m); setError(""); } }).catch(() => { if (active) setError("Không thể tải đội xe."); }); return () => { active = false; }; }, [page]);
-  async function create(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); if (lock.current) return; lock.current = true; setBusy(true); setError("");
-    const form = new FormData(event.currentTarget); const val = (key: string) => String(form.get(key) ?? "").trim();
-    try {
-      const result = await apiRequest<{ id: string }>("/api/admin/fleet/vehicles", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ modelId: val("model"), assetCode: val("asset"), vin: val("vin") || null, duplicateVinReason: val("vinReason") || null, confirmInitialInspection: form.has("inspection") }) });
-      router.push(`/fleet/vehicles/${result.id}`);
-    } catch { setError("Không thể tạo xe. Kiểm tra mã tài sản, mẫu xe và lý do VIN trùng; nếu đã gửi trước đó, hãy kiểm tra danh sách trước khi thử lại."); await NotificationService.error("Không thể xác nhận tạo xe."); }
-    finally { lock.current = false; setBusy(false); }
-  }
-  return <div className="space-y-5"><PageHeader title="Kho xe" /><Card><CardContent><h2 className="mb-3 font-semibold">Thêm xe vào kho</h2>{error && <p role="alert" className="text-destructive">{error}</p>}<form onSubmit={create} className="space-y-3"><Select label="Mẫu xe" name="model" required><option value="">Chọn mẫu xe</option>{models.filter(x => x.status === "Active").map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</Select><Input label="Mã tài sản" name="asset" required maxLength={64} /><Input label="VIN / số khung (nếu có)" name="vin" maxLength={100} /><Input label="Lý do chấp nhận VIN trùng (nếu có)" name="vinReason" maxLength={1000} /><label className="flex gap-2 text-sm"><input type="checkbox" name="inspection" />Tôi đã kiểm tra và xác nhận xe đạt điều kiện Ready; bỏ chọn để tạo xe nháp.</label><Button type="submit" isLoading={busy}>Tạo xe</Button></form></CardContent></Card><Card><CardContent>{!vehicles && !error && <p>Đang tải...</p>}{vehicles && <><div className="overflow-x-auto"><table className="data-table w-full text-left text-sm"><thead><tr><th>Mã tài sản</th><th>Mẫu xe</th><th>Hồ sơ</th><th>Vận hành</th><th>Chi tiết</th></tr></thead><tbody>{vehicles.map(v => <tr key={v.id}><td>{v.assetCode}</td><td>{models.find(m => m.id === v.modelId)?.name ?? v.modelId}</td><td>{v.recordLifecycle}</td><td>{v.operationalStatus}</td><td><Link className="text-primary underline" href={`/fleet/vehicles/${v.id}`}>Xem xe</Link></td></tr>)}</tbody></table></div>{vehicles.length === 0 && <p>Chưa có xe trên trang này.</p>}<div className="mt-4 flex items-center gap-3"><Button variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>Trước</Button><span>Trang {page}</span><Button variant="outline" disabled={vehicles.length < 50} onClick={() => setPage(page + 1)}>Tiếp</Button></div></>}</CardContent></Card></div>;
+  const [search, setSearch] = useState("");
+  const [modelIds, setModelIds] = useState<string[]>([]);
+  const [status, setStatus] = useState("");
+  useEffect(() => {
+    let active = true;
+    Promise.all([apiRequest<Vehicle[]>(`/api/admin/fleet/vehicles?page=${page}&pageSize=${pageSize}&includeNext=true${modelIds.length ? `&modelIds=${modelIds.join(",")}` : ""}`), apiRequest<Model[]>("/api/admin/catalog/management/models")])
+      .then(([v, m]) => { if (active) { setVehicles(v); setModels(m); setError(""); } })
+      .catch(() => { if (active) { setVehicles(null); setError("Không thể tải kho xe. Vui lòng thử lại sau."); } });
+    return () => { active = false; };
+  }, [page, pageSize, modelIds]);
+  const current = vehicles?.slice(0, pageSize) ?? [];
+  const filtered = current.filter(v => {
+    const name = models.find(m => m.id === v.modelId)?.name ?? "";
+    return `${v.assetCode} ${name}`.toLocaleLowerCase("vi").includes(search.trim().toLocaleLowerCase("vi")) && (!status || vehicleStatus(v) === status);
+  });
+  const selectClass = "h-11 rounded-lg border border-border bg-card px-3 text-sm text-foreground";
+  return <div className="space-y-5">
+    <PageHeader title="Quản lý kho xe" description="Quản lý danh sách xe vật lý trong kho, theo dõi tình trạng và lịch sử khai thác." actions={<Link href="/fleet/new" className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground"><Plus size={16} aria-hidden="true" />Thêm xe vào kho</Link>} />
+    <div><p className="mb-2 text-xs text-muted-foreground">Thống kê xe trên trang hiện tại</p><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{stats.map(({ label, icon: Icon, color }) => <div key={label} className="flex items-center gap-4 rounded-xl border border-border bg-card p-4 shadow-card"><span className={`flex h-11 w-11 items-center justify-center rounded-xl ${color}`}><Icon size={22} aria-hidden="true" /></span><div><p className="text-sm text-muted-foreground">{label}</p><p className="text-2xl font-semibold">{vehicles ? (label === "Tổng số xe" ? current.length : current.filter(v => vehicleStatus(v) === label).length) : "—"}</p></div></div>)}</div></div>
+    <div className="flex flex-wrap gap-2"><label className="relative min-w-56 flex-1"><span className="sr-only">Tìm mã tài sản hoặc mẫu xe trên trang này</span><Search size={18} aria-hidden="true" className="absolute left-3 top-3 text-muted-foreground" /><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Tìm mã tài sản, mẫu xe..." className="h-11 w-full rounded-lg border border-border bg-card pl-10 pr-3 text-sm" /></label><label><span className="sr-only">Lọc trạng thái trên trang này</span><select className={selectClass} value={status} onChange={e => setStatus(e.target.value)}><option value="">Trạng thái</option>{["Sẵn sàng", "Đang cho thuê", "Bảo trì", "Xe nháp", "Ngừng khai thác", "Chờ kiểm tra"].map(s => <option key={s}>{s}</option>)}</select></label></div>
+    <p className="text-xs text-muted-foreground">Tìm kiếm và lọc trạng thái áp dụng cho trang hiện tại; lọc mẫu xe áp dụng cho toàn bộ kho.</p>
+    <div className="overflow-hidden rounded-xl border border-border bg-card">
+      {error && <p role="alert" className="p-4 text-destructive">{error}</p>}
+      {!vehicles && !error && <p className="p-4">Đang tải...</p>}
+      {vehicles && <>
+        <div className="overflow-x-auto">
+          <table className="data-table w-full min-w-[900px] text-left text-sm">
+            <thead className="border-b border-border bg-muted/40"><tr>
+              <th className="px-4 py-3">Ảnh xe</th><th className="px-4 py-3"><div className="flex items-center gap-2">Mẫu xe <HeaderFilter label="mẫu xe" options={models.map(m => ({ value: m.id, label: m.name }))} value={modelIds} onApply={value => { setPage(1); setModelIds(value); }} /></div></th><th className="px-4 py-3 text-center">Biển số</th><th className="px-4 py-3">Màu sắc</th><th className="px-4 py-3">Trạng thái</th><th className="px-4 py-3">Thao tác</th>
+            </tr></thead>
+            <tbody>
+              {filtered.map(v => <tr key={v.id} className="border-b border-border"><td className="px-4 py-3"><VehiclePhoto vehicle={v} name={models.find(m => m.id === v.modelId)?.name ?? "xe"} /></td><td className="px-4 py-3 font-semibold">{models.find(m => m.id === v.modelId)?.name ?? "Mẫu xe không khả dụng"}</td><td className="px-4 py-3 text-center font-semibold"><VehiclePlate vehicle={v} /></td><td className="px-4 py-3"><VehicleColor vehicle={v} /></td><td className="px-4 py-3"><span className={`inline-flex rounded-full px-3 py-1 text-xs font-medium ${stats.find(s => s.label === vehicleStatus(v))?.color ?? "bg-muted text-muted-foreground"}`}>{vehicleStatus(v)}</span></td><td className="px-4 py-3"><Link className="font-medium text-primary hover:underline" href={`/fleet/vehicles/${v.id}`}>Xem chi tiết</Link></td></tr>)}
+              {filtered.length === 0 && <tr><td colSpan={6} className="px-4 py-12 text-center text-sm text-muted-foreground">Không có xe phù hợp trên trang này.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        <div className="border-t border-border p-4"><Pagination page={page} pageSize={pageSize} hasNext={vehicles.length > pageSize} onPageChange={setPage} onPageSizeChange={size => { setPageSize(size); setPage(1); }} /></div>
+      </>}
+    </div>
+  </div>;
 }

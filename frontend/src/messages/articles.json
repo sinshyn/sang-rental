@@ -1,0 +1,8 @@
+{
+  "vi": { "heading": "Tin tức và bài viết", "readMore": "Đọc bài viết" },
+  "en": { "heading": "News and articles", "readMore": "Read article" },
+  "ko": { "heading": "뉴스 및 소식", "readMore": "자세히 보기" },
+  "zh-CN": { "heading": "新闻与文章", "readMore": "阅读文章" },
+  "ja": { "heading": "ニュースと記事", "readMore": "記事を読む" },
+  "th": { "heading": "ข่าวสารและบทความ", "readMore": "อ่านบทความ" }
+}

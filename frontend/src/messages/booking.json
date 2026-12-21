@@ -1,0 +1,19 @@
+{
+  "vi": {
+    "email": "Email",
+    "title": "Đặt xe", "name": "Họ và tên", "phone": "Số điện thoại", "pickup": "Thời gian nhận xe",
+    "return": "Thời gian trả xe", "pickupLocation": "Địa điểm nhận xe", "returnLocation": "Địa điểm trả xe",
+    "payment": "Phương án thanh toán", "full": "Thanh toán toàn bộ", "advance": "Trả trước 100.000 đồng",
+    "vouchers": "Mã giảm giá (không bắt buộc)", "voucherHelp": "Nhập các mã giảm giá, ngăn cách bằng dấu phẩy. Hệ thống sẽ kiểm tra điều kiện và hạn mức khi tạo đơn.",
+    "showVouchers": "Xem mã giảm giá", "noVouchers": "Hiện không có mã giảm giá phù hợp.", "voucherLoadError": "Không thể tải mã giảm giá. Vui lòng thử lại.",
+    "submit": "Tiếp tục đặt xe", "sending": "Đang xử lý…", "retry": "Thử lại yêu cầu", "refresh": "Cập nhật trạng thái",
+    "invalidDates": "Vui lòng chọn thời gian nhận trong tương lai và thời gian trả sau thời gian nhận.",
+    "pending": "Chưa xác định được kết quả. Hãy thử lại yêu cầu này để tránh tạo đơn trùng.",
+    "unavailable": "Chưa thể tạo đơn hoặc xe không còn trống. Vui lòng kiểm tra thông tin và thử lại.",
+    "held": "Đơn đang chờ thanh toán và chưa được xác nhận.", "confirmed": "Đơn đã được xác nhận.",
+    "expired": "Thời gian giữ xe đã hết. Vui lòng liên hệ nếu bạn đã chuyển khoản.",
+    "rental": "Tiền thuê", "discount": "Giảm giá", "delivery": "Phí giao", "total": "Tổng cộng",
+    "dueNow": "Thanh toán ngay", "dueAtPickup": "Còn lại khi nhận xe", "expires": "Giữ xe đến",
+    "reference": "Nội dung chuyển khoản", "qr": "Mã QR thanh toán", "notice": "Chỉ thanh toán khi thông tin đơn chính xác. Đơn chỉ được xác nhận sau khi hệ thống kiểm tra thanh toán và phân bổ xe."
+  }
+}

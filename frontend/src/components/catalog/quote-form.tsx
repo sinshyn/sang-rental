@@ -37,6 +37,7 @@ export function QuoteForm({ code }: { code: string }) {
     if (!quote) return;
     if (!voucher.eligible) {
       if (voucher.unavailableReason === "minimum_days") setMessage(text.minimumDays.replace("{code}", voucher.code).replace("{min}", String(voucher.minimumDays)).replace("{remaining}", voucher.remainingChargeableDays));
+      else if (voucher.unavailableReason === "usage_limit") setMessage(text.usageLimit);
       else setMessage(voucher.unavailableReason === "customer_unverified" ? text.customerUnverified : text.onlineRequired);
       return;
     }
