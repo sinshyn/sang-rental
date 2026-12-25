@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using System.Globalization;
 using SangRental.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -49,19 +51,62 @@ public static class SePayWebhookEndpoints
             await service.RecordAsync(id, request.RequestId, request.ExpectedSequence, request.Status, request.Note, ct);
             return Results.NoContent();
         }).RequireAuthorization("AdminAccess").AddEndpointFilter<SecureMutationFilter>();
-        app.MapPost("/api/payments/webhooks/sepay", async (Payload payload, HttpContext context,
+        app.MapPost("/api/payments/webhooks/sepay", async (HttpContext context,
             IConfiguration configuration, SePayPaymentService payments, CancellationToken ct) =>
         {
             context.Response.Headers.CacheControl = "no-store";
             var enabled = configuration.GetValue<bool>("SePay:WebhookEnabled");
-            var apiKey = configuration["SePay:WebhookApiKey"];
             var account = configuration["SePay:AccountNumber"];
-            if (!enabled || string.IsNullOrWhiteSpace(apiKey) || string.IsNullOrWhiteSpace(account))
+            var mode = configuration["SePay:WebhookAuthMode"] ?? "ApiKey";
+            var secret = mode switch { "ApiKey" => configuration["SePay:WebhookApiKey"], "HmacSha256" => configuration["SePay:WebhookSecret"], _ => null };
+            if (!enabled || string.IsNullOrWhiteSpace(secret) || string.IsNullOrWhiteSpace(account))
                 return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
-            var authorization = context.Request.Headers.Authorization.ToString();
-            var expected = Encoding.UTF8.GetBytes("Apikey " + apiKey);
-            var actual = Encoding.UTF8.GetBytes(authorization);
-            if (!CryptographicOperations.FixedTimeEquals(expected, actual)) return Results.Unauthorized();
+            if (context.Request.ContentLength > 16384) return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+            using var body = new MemoryStream();
+            var buffer = new byte[4096];
+            int read;
+            while ((read = await context.Request.Body.ReadAsync(buffer, ct)) > 0)
+            {
+                if (body.Length + read > 16384) return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+                body.Write(buffer, 0, read);
+            }
+            var raw = body.ToArray();
+            if (mode == "ApiKey")
+            {
+                var expected = Encoding.UTF8.GetBytes("Apikey " + secret);
+                var actual = Encoding.UTF8.GetBytes(context.Request.Headers.Authorization.ToString());
+                if (!CryptographicOperations.FixedTimeEquals(expected, actual)) return Results.Unauthorized();
+            }
+            else
+            {
+                IResult RejectHmac(string reason)
+                {
+                    context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("SePayWebhook")
+                        .LogWarning("SePay HMAC authentication failed: {Reason}", reason);
+                    return Results.Unauthorized();
+                }
+                var timestampHeader = context.Request.Headers["X-SePay-Timestamp"];
+                var signatureHeader = context.Request.Headers["X-SePay-Signature"];
+                if (timestampHeader.Count != 1 || signatureHeader.Count != 1) return RejectHmac("missing or repeated headers");
+                var timestamp = timestampHeader.ToString();
+                var signature = signatureHeader.ToString();
+                if (!long.TryParse(timestamp, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds)
+                    || seconds < DateTimeOffset.UtcNow.ToUnixTimeSeconds() - 300
+                    || seconds > DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 300
+                    || !signature.StartsWith("sha256=", StringComparison.Ordinal) || signature.Length != 71)
+                    return RejectHmac("invalid timestamp or signature format");
+                byte[] actual;
+                try { actual = Convert.FromHexString(signature[7..]); }
+                catch (FormatException) { return RejectHmac("invalid signature encoding"); }
+                using var hmac = IncrementalHash.CreateHMAC(HashAlgorithmName.SHA256, Encoding.UTF8.GetBytes(secret));
+                hmac.AppendData(Encoding.UTF8.GetBytes(timestamp + "."));
+                hmac.AppendData(raw);
+                if (!CryptographicOperations.FixedTimeEquals(hmac.GetHashAndReset(), actual)) return RejectHmac("signature mismatch");
+            }
+            Payload? payload;
+            try { payload = JsonSerializer.Deserialize<Payload>(raw, new JsonSerializerOptions(JsonSerializerDefaults.Web)); }
+            catch (JsonException) { return Results.BadRequest(); }
+            if (payload is null) return Results.BadRequest();
             if (payload.Id <= 0 || payload.TransferAmount <= 0 || payload.TransferAmount > 9999999999999999.99m
                 || decimal.Round(payload.TransferAmount, 2) != payload.TransferAmount) return Results.BadRequest();
             await payments.ProcessAsync(new SePayIncomingTransaction(payload.Id, payload.AccountNumber,

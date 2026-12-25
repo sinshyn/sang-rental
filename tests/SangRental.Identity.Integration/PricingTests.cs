@@ -1,4 +1,6 @@
+#if LEGACY_BLAZOR
 extern alias AdminHost;
+#endif
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -8,7 +10,9 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using System.Net;
 using SangRental.Infrastructure.Security;
+#if LEGACY_BLAZOR
 using AdminEntryPoint = AdminHost::Program;
+#endif
 using SangRental.Application.CatalogFleet;
 using SangRental.Domain.CatalogFleet;
 using SangRental.Domain.Pricing;
@@ -37,6 +41,8 @@ internal static partial class IdentityIntegrationRunner
         await ExpectAsync<VoucherSelectionException>(() => Task.Run(() => VoucherSelection.Evaluate(vouchers, 6.5m, false, true, ["7NGAY"])));
         await ExpectAsync<VoucherSelectionException>(() => Task.Run(() => VoucherSelection.Evaluate(vouchers, 7m, false, true, ["KHACHCU"])));
         await ExpectAsync<VoucherSelectionException>(() => Task.Run(() => VoucherSelection.Evaluate(vouchers, 15m, true, true, ["7NGAY", "15NGAY"])));
+        var sameKindDifferentGroup = new Voucher { Code = "3NGAY", GroupName = "Giảm giá 3 ngày", EligibilityKind = "Duration", DiscountPercent = 5, MinimumChargeableDays = 3, IsEnabled = true, IsVisible = true };
+        await ExpectAsync<VoucherSelectionException>(() => Task.Run(() => VoucherSelection.Evaluate(vouchers.Append(sameKindDifferentGroup), 15m, true, true, ["3NGAY", "7NGAY"])));
         await ExpectAsync<VoucherSelectionException>(() => Task.Run(() => VoucherSelection.Evaluate(vouchers, 7m, true, true, ["7NGAY", "7ngay"])));
         await ExpectAsync<VoucherSelectionException>(() => Task.Run(() => VoucherSelection.Evaluate(vouchers, 7m, true, true, ["KHONGTONTAI"])));
         var verifiedExample = VoucherSelection.Evaluate(vouchers, 7m, true, true, ["7NGAY", "KHACHCU", "PAYONLINE"]);
@@ -292,10 +298,13 @@ internal static partial class IdentityIntegrationRunner
             await ExpectAsync<CatalogFleetRuleException>(() => service.GetQuoteAsync(model.Code, start, start.AddDays(7), [("OLD" + token).ToUpperInvariant()], "Other", CancellationToken.None));
             await transaction.RollbackAsync();
         }
+#if LEGACY_BLAZOR
         await VerifyPricingSsrAsync(connection.ConnectionString, options, modelId, token);
-        Console.WriteLine($"PASS: {checks} pricing SQL/SSR checks. Test fixtures retained in SangRentalAdminNextTest_20261206.");
+#endif
+        Console.WriteLine($"PASS: {checks} pricing checks. Test fixtures retained in SangRentalAdminNextTest_20261206.");
     }
 
+#if LEGACY_BLAZOR
     private static async Task VerifyPricingSsrAsync(string connection, DbContextOptions<SangRentalDbContext> options, Guid modelId, string suffix)
     {
         step = "pricing SSR identity";
@@ -380,6 +389,7 @@ internal static partial class IdentityIntegrationRunner
         }
     }
 
+#endif
     private sealed class PricingActor(CatalogFleetActor actor) : ICatalogFleetActorSource
     {
         public CatalogFleetActor GetRequiredActor() => actor;

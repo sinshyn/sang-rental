@@ -1,0 +1,23 @@
+{
+  "vi": {
+    "description": "Khám phá các dòng xe máy và ô tô cho hành trình của bạn tại Đà Nẵng.",
+    "categories": "Danh mục xe",
+    "allVehicles": "Tất cả mẫu xe",
+    "motorcycles": "Xe máy",
+    "cars": "Ô tô",
+    "support": "Hỗ trợ & khám phá",
+    "offers": "Ưu đãi thuê xe",
+    "inquiry": "Tư vấn & báo giá",
+    "reviews": "Đánh giá khách hàng",
+    "contact": "Liên hệ SangRental",
+    "address": "Địa chỉ",
+    "hotline": "Hotline",
+    "hours": "Giờ làm việc",
+    "copyright": "Dịch vụ thuê xe máy & ô tô Đà Nẵng"
+  },
+  "en": { "description": "Explore motorbikes and cars for your journey in Da Nang.", "categories": "Vehicles", "allVehicles": "All vehicles", "motorcycles": "Motorbikes", "cars": "Cars", "support": "Help & discover", "offers": "Rental offers", "inquiry": "Advice & quotes", "reviews": "Customer reviews", "contact": "Contact SangRental", "address": "Address", "hotline": "Hotline", "hours": "Opening hours", "copyright": "Motorbike and car rentals in Da Nang" },
+  "ko": { "description": "다낭 여행에 맞는 오토바이와 자동차를 찾아보세요.", "categories": "차량 종류", "allVehicles": "전체 차량", "motorcycles": "오토바이", "cars": "자동차", "support": "도움말 및 안내", "offers": "대여 혜택", "inquiry": "상담 및 견적", "reviews": "고객 후기", "contact": "SangRental 연락처", "address": "주소", "hotline": "전화", "hours": "영업시간", "copyright": "다낭 오토바이 및 자동차 대여" },
+  "zh-CN": { "description": "探索适合岘港之旅的摩托车和汽车。", "categories": "车辆分类", "allVehicles": "全部车型", "motorcycles": "摩托车", "cars": "汽车", "support": "帮助与探索", "offers": "租车优惠", "inquiry": "咨询与报价", "reviews": "客户评价", "contact": "联系 SangRental", "address": "地址", "hotline": "热线", "hours": "营业时间", "copyright": "岘港摩托车与汽车租赁" },
+  "ja": { "description": "ダナンの旅に合うバイクと車を探しましょう。", "categories": "車両カテゴリー", "allVehicles": "すべての車両", "motorcycles": "バイク", "cars": "自動車", "support": "サポート・ご案内", "offers": "レンタル特典", "inquiry": "相談・お見積もり", "reviews": "お客様の声", "contact": "SangRentalへのお問い合わせ", "address": "住所", "hotline": "電話", "hours": "営業時間", "copyright": "ダナンのバイク・自動車レンタル" },
+  "th": { "description": "ค้นหารถจักรยานยนต์และรถยนต์สำหรับการเดินทางในดานัง", "categories": "ประเภทรถ", "allVehicles": "รถทั้งหมด", "motorcycles": "รถจักรยานยนต์", "cars": "รถยนต์", "support": "ช่วยเหลือและข้อมูล", "offers": "ข้อเสนอเช่ารถ", "inquiry": "ปรึกษาและขอใบเสนอราคา", "reviews": "รีวิวจากลูกค้า", "contact": "ติดต่อ SangRental", "address": "ที่อยู่", "hotline": "สายด่วน", "hours": "เวลาทำการ", "copyright": "บริการเช่ารถจักรยานยนต์และรถยนต์ในดานัง" }
+}

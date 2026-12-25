@@ -1,33 +1,90 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faMagnifyingGlass, faFilter, faChevronDown, faChevronRight, faClock, faCircleCheck, faCircleExclamation, faBan, faTruck, faCarSide } from "@fortawesome/free-solid-svg-icons";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Pagination } from "@/components/ui/pagination";
-import { apiRequest } from "@/services/api-client";
+import { apiRequest, ApiError } from "@/services/api-client";
+import { BookingDocuments } from "@/components/booking-documents";
+import { NotificationService } from "@/services/notification-service";
+import { BookingColumnFilter } from "@/components/ui/booking-column-filter";
 
-type Item = { id: string; customerName: string; phone: string; email: string | null; modelName: string; vehicleCode: string; pickupLocation: string;
-  returnLocation: string; pickupUtc: string; returnUtc: string; status: string; totalAmount: number; dueNow: number; dueAtPickup: number; paymentReference: string };
-type Result = { items: Item[]; hasNext: boolean };
-const states: Record<string, string> = { Held: "Chờ thanh toán", Confirmed: "Đã xác nhận", Expired: "Hết giữ chỗ", Cancelled: "Đã hủy" };
+type Item = { id: string; customerName: string; phone: string; email: string | null; modelName: string; modelId?: string; modelImageId?: string | null; licensePlate?: string | null; pickupLocation: string;
+  returnLocation: string; pickupUtc: string; returnUtc: string; status: string; returned: boolean; totalAmount: number; dueNow: number; dueAtPickup: number; paymentReference: string; verifiedOnlineAmount?: number; manuallyPaid?: boolean };
+type Result = { items: Item[]; hasNext: boolean; total?: number; paymentFilterSupported?: boolean; columnFiltersSupported?: boolean; categories?: { id: string; name: string }[]; counts?: { status: string; returned: boolean; count: number }[] };
+const states: Record<string, string> = { Held: "Chờ thanh toán", Confirmed: "Đã thanh toán", Expired: "Đã hủy", Cancelled: "Đã hủy" };
 const date = (value: string) => new Date(value.endsWith("Z") ? value : `${value}Z`).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 const money = (value: number) => new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(value);
+function VehicleThumbnail({ item }: { item: Item }) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const url = item.modelId && item.modelImageId ? `/api/admin/catalog/models/${encodeURIComponent(item.modelId)}/images/${encodeURIComponent(item.modelImageId)}/content` : null;
+  return <span className="relative flex h-14 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100">{url && url !== failedUrl ? <Image src={url} alt={`Ảnh ${item.modelName}`} fill unoptimized sizes="64px" className="object-cover" onError={() => setFailedUrl(url)} /> : <FontAwesomeIcon icon={faCarSide} aria-label="Chưa có ảnh xe" className="text-lg text-slate-400" />}</span>;
+}
+function PaymentTypeBadge({ item }: { item: Item }) {
+  const qr = (item.verifiedOnlineAmount ?? 0) > 0;
+  return <div className="flex flex-col items-start gap-1">{item.manuallyPaid && <span className="rounded-full border border-[#c8aaa0] bg-[#faf6f4] px-2 py-1 text-xs font-semibold text-[#85584a]">Admin duyệt tay</span>}{qr && <span className="rounded-full border border-[#9bbfd6] bg-[#f2f8fc] px-2 py-1 text-xs font-semibold text-[#17527a]">Chuyển khoản QR code</span>}{!item.manuallyPaid && !qr && <span className="text-xs text-slate-500">{item.verifiedOnlineAmount === undefined ? "Chưa tải được" : "Chưa thanh toán"}</span>}</div>;
+}
 
 export function BookingList() {
+  const router = useRouter();
   const [page, setPage] = useState(1); const [pageSize, setPageSize] = useState(15);
   const [result, setResult] = useState<Result | null>(null); const [error, setError] = useState("");
-  useEffect(() => { let active = true; apiRequest<Result>(`/api/admin/bookings?page=${page}&pageSize=${pageSize}`)
+  const [returnsDue, setReturnsDue] = useState<number | null>(null);
+  const [returnBusy, setReturnBusy] = useState(false);
+  const [search, setSearch] = useState(""); const [query, setQuery] = useState("");
+  const [status, setStatus] = useState(""); const [sort, setSort] = useState("newest");
+  const [paymentType, setPaymentType] = useState("");
+  const [orderCode, setOrderCode] = useState(""); const [plate, setPlate] = useState(""); const [categoryId, setCategoryId] = useState("");
+  const [columnQuery, setColumnQuery] = useState({ orderCode: "", plate: "" });
+  useEffect(() => { const timer = window.setTimeout(() => { setPage(1); setColumnQuery({ orderCode: orderCode.trim(), plate: plate.trim() }); }, 300); return () => window.clearTimeout(timer); }, [orderCode, plate]);
+  const [expanded, setExpanded] = useState<string | null>(null);
+  useEffect(() => { const timer = window.setTimeout(() => { setPage(1); setQuery(search.trim()); }, 300); return () => window.clearTimeout(timer); }, [search]);
+  async function confirmReturn(item: Item) {
+    if (returnBusy) return;
+    setReturnBusy(true);
+    try {
+      const confirmed = await NotificationService.confirm(`Xác nhận đã thu hồi xe? Số tiền còn lại theo đơn: ${money(item.dueAtPickup)}. Vui lòng kiểm tra và thu nếu khách chưa thanh toán.`);
+      if (!confirmed) return;
+      await apiRequest(`/api/admin/bookings/${encodeURIComponent(item.id)}/return`, { method: "POST" });
+      setResult(current => current && { ...current, items: current.items.map(row => row.id === item.id ? { ...row, returned: true } : row) });
+      const due = await apiRequest<{ count: number }>("/api/admin/bookings/returns-due").catch(() => null);
+      setReturnsDue(due?.count ?? null);
+      await NotificationService.success("Đã ghi nhận thu hồi xe. Xe cần được kiểm tra trước khi cho thuê lại.");
+    } catch { await NotificationService.error("Chưa xác minh được kết quả. Vui lòng tải lại danh sách để kiểm tra trước khi thử lại."); }
+    finally { setReturnBusy(false); }
+  }
+  useEffect(() => {
+    let active = true;
+    const refresh = () => { void apiRequest<{ count: number }>("/api/admin/bookings/returns-due")
+      .then(data => { if (active) setReturnsDue(data.count); })
+      .catch(() => { if (active) setReturnsDue(null); }); };
+    refresh();
+    const timer = window.setInterval(refresh, 60000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, []);
+  useEffect(() => { let active = true; const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize), sort }); if (query) params.set("search", query); if (status) params.set("status", status); if (paymentType) params.set("paymentType", paymentType); if (columnQuery.orderCode) params.set("orderCode", columnQuery.orderCode); if (columnQuery.plate) params.set("plate", columnQuery.plate); if (categoryId) params.set("categoryId", categoryId); apiRequest<Result>(`/api/admin/bookings?${params}`)
     .then(data => { if (active) { setResult(data); setError(""); } })
-    .catch(() => { if (active) { setResult(null); setError("Không thể tải đơn đặt xe."); } }); return () => { active = false; }; }, [page, pageSize]);
-  return <div className="space-y-5"><PageHeader title="Đơn đặt xe" /><Card><CardContent>
+    .catch((cause: unknown) => { if (active) { setResult(null); setError(cause instanceof ApiError ? cause.status === 401 ? "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại." : cause.status === 403 ? "Tài khoản không có quyền xem đơn đặt xe." : `Không thể tải đơn đặt xe (lỗi máy chủ ${cause.status}). Vui lòng thử lại.` : "Không thể kết nối để tải đơn đặt xe. Vui lòng kiểm tra kết nối và thử lại."); } }); return () => { active = false; }; }, [page, pageSize, query, status, sort, paymentType, columnQuery, categoryId]);
+  const tabs = [{ value: "", label: "Tất cả" }, { value: "Held", label: "Chờ thanh toán" }, { value: "Confirmed", label: "Đã thanh toán" }, { value: "Returned", label: "Đã thu hồi" }, { value: "Cancelled", label: "Đã hủy" }];
+  const count = (value: string) => value === "" ? result?.total : result?.counts?.filter(x => value === "Returned" ? x.returned : !x.returned && (x.status === value || value === "Cancelled" && x.status === "Expired")).reduce((sum, x) => sum + x.count, 0);
+  return <div className="space-y-5"><PageHeader title="Đơn đặt xe" />
+    {returnsDue !== null && returnsDue > 0 && <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">Có {returnsDue} đơn đã xác nhận đến giờ trả xe. Vui lòng kiểm tra việc thu hồi xe.</p>}
+    <Card><CardContent className="px-0 pt-0">
+    {result && !result.counts && <p role="alert" className="mx-5 mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">API đang dùng phiên bản cũ. Hãy khởi động lại backend để sử dụng bộ lọc và tìm kiếm.</p>}
+    {result && !result.paymentFilterSupported && <p role="alert" className="mx-5 mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">API chưa hỗ trợ lọc loại thanh toán. Hãy khởi động lại backend để sử dụng bộ lọc.</p>}
+    {result && !result.columnFiltersSupported && <p role="alert" className="mx-5 mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">API chưa hỗ trợ bộ lọc theo cột. Hãy khởi động lại backend để sử dụng.</p>}
+    <fieldset disabled={!!result && !result.counts}>
+    <div className="border-b border-border px-5 pt-4"><div className="flex flex-wrap gap-1" role="group" aria-label="Lọc trạng thái đơn">{tabs.map(tab => <button key={tab.value} type="button" aria-pressed={status === tab.value} onClick={() => { setStatus(tab.value); setPage(1); setExpanded(null); }} className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${status === tab.value ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}>{tab.label}{count(tab.value) !== undefined && <span className="ml-1.5 text-xs opacity-70">{count(tab.value)}</span>}</button>)}</div><div className="flex flex-wrap items-center justify-between gap-3 py-3"><label className="relative w-full max-w-md"><span className="sr-only">Tìm đơn đặt xe</span><FontAwesomeIcon icon={faMagnifyingGlass} aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={search} onChange={event => setSearch(event.target.value)} maxLength={150} placeholder="Tìm mã đơn, tên khách, SĐT, tên xe..." className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm outline-none focus:border-primary" /></label><label><span className="sr-only">Sắp xếp đơn</span><select value={sort} onChange={event => { setSort(event.target.value); setPage(1); }} className="h-10 min-w-36 rounded-lg border border-slate-200 bg-white px-3 text-sm"><option value="newest">Mới nhất</option><option value="oldest">Cũ nhất</option></select></label></div></div>
+    </fieldset>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    {result && <><div className="overflow-x-auto"><table className="data-table w-full text-left text-sm"><thead><tr>
-      <th>Khách hàng</th><th>Xe</th><th>Nhận xe</th><th>Trả xe</th><th>Thanh toán</th><th>Trạng thái</th>
-    </tr></thead><tbody>{result.items.map(item => <tr key={item.id}><td>{item.customerName}<div><a className="text-primary" href={`tel:${item.phone}`}>{item.phone}</a></div>{item.email && <div>{item.email}</div>}</td>
-      <td>{item.modelName}<div className="text-muted-foreground">{item.vehicleCode}</div></td><td>{date(item.pickupUtc)}<div>{item.pickupLocation}</div></td>
-      <td>{date(item.returnUtc)}<div>{item.returnLocation}</div></td><td>{money(item.totalAmount)}<div>Trả ngay: {money(item.dueNow)}</div><div>Còn lại: {money(item.dueAtPickup)}</div><div>{item.paymentReference}</div></td>
-      <td>{states[item.status] ?? "Cần kiểm tra"}</td></tr>)}</tbody></table></div>
-      {result.items.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">Chưa có đơn đặt xe.</p>}
-      <Pagination page={page} pageSize={pageSize} hasNext={result.hasNext} onPageChange={setPage} onPageSizeChange={size => { setPageSize(size); setPage(1); }} /></>}
+    {result && <><div className="overflow-x-auto"><table className="w-full min-w-[1050px] text-left text-sm"><thead className="border-b border-border bg-slate-50 text-xs font-semibold text-slate-500"><tr><th className="px-5 py-3"><div className="flex items-center gap-2">Mã đơn <BookingColumnFilter label="mã đơn" active={!!orderCode}><label className="block">Tìm mã đơn<input autoFocus disabled={!result.columnFiltersSupported} value={orderCode} onChange={event => { setOrderCode(event.target.value); setExpanded(null); }} maxLength={150} placeholder="Nhập mã đơn" className="mt-1 h-9 w-full rounded border border-border bg-background px-2" /></label><button type="button" onClick={() => setOrderCode("")} className="text-primary">Bỏ lọc</button></BookingColumnFilter></div></th><th className="px-3 py-3">Khách hàng</th><th className="px-3 py-3"><div className="flex items-center gap-2">Xe thuê <BookingColumnFilter label="xe thuê" active={!!categoryId || !!plate}><label className="block">Phân loại xe<select disabled={!result.columnFiltersSupported} value={categoryId} onChange={event => { setCategoryId(event.target.value); setPage(1); setExpanded(null); }} className="mt-1 h-9 w-full rounded border border-border bg-background px-2"><option value="">Tất cả loại xe</option>{result.categories?.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label><label className="block">Biển số<input disabled={!result.columnFiltersSupported} value={plate} onChange={event => { setPlate(event.target.value); setExpanded(null); }} maxLength={32} placeholder="Nhập biển số" className="mt-1 h-9 w-full rounded border border-border bg-background px-2" /></label><button type="button" onClick={() => { setPlate(""); setCategoryId(""); setPage(1); }} className="text-primary">Bỏ lọc</button></BookingColumnFilter></div></th><th className="px-3 py-3">Thời gian nhận → trả</th><th className="px-3 py-3 text-right">Tổng tiền</th><th className="px-3 py-3"><div className="flex items-center gap-2"><span>Loại thanh toán</span><label className={`relative inline-flex items-center ${paymentType ? "text-primary" : "text-slate-500"}`}><span className="sr-only">Lọc loại thanh toán</span><FontAwesomeIcon icon={faFilter} aria-hidden="true" className="h-3 w-3" /><select aria-label="Lọc loại thanh toán" value={paymentType} disabled={!result.paymentFilterSupported} onChange={event => { setPaymentType(event.target.value); setPage(1); setExpanded(null); }} className="absolute inset-0 h-full w-full cursor-pointer opacity-0 focus-visible:outline focus-visible:outline-2 disabled:cursor-not-allowed"><option value="">Tất cả thanh toán</option><option value="Qr">Chuyển khoản QR code</option><option value="Admin">Admin duyệt tay</option></select></label></div></th><th className="px-3 py-3"><div className="flex items-center gap-2">Trạng thái <BookingColumnFilter label="trạng thái" active={!!status}><label className="block">Trạng thái đơn<select value={status} onChange={event => { setStatus(event.target.value); setPage(1); setExpanded(null); }} className="mt-1 h-9 w-full rounded border border-border bg-background px-2">{tabs.map(tab => <option key={tab.value} value={tab.value}>{tab.label}</option>)}</select></label></BookingColumnFilter></div></th><th className="px-3 py-3"><span className="sr-only">Chi tiết</span></th></tr></thead><tbody>{result.items.map(item => { const open = expanded === item.id; const state = item.returned ? "Returned" : item.status; const color = state === "Held" ? "text-amber-700" : state === "Confirmed" ? "text-emerald-700" : state === "Returned" ? "text-emerald-700" : "text-rose-700"; const icon = state === "Held" ? faClock : state === "Confirmed" ? faCircleCheck : state === "Returned" ? faTruck : state === "Cancelled" ? faBan : faCircleExclamation; return <Fragment key={item.id}><tr className="border-b border-slate-100 hover:bg-slate-50/70"><td className="px-5 py-4 font-semibold text-slate-900">{item.paymentReference}</td><td className="px-3 py-4 font-medium text-slate-900">{item.customerName}<div className="mt-1 text-xs font-normal text-slate-500">{item.phone}</div></td><td className="px-3 py-4 text-slate-900"><div className="flex items-center gap-3"><VehicleThumbnail item={item} /><div className="min-w-0"><div className="font-medium">{item.modelName}</div><span className={`mt-1 inline-flex rounded-md border px-2 py-0.5 text-xs font-bold ${item.licensePlate ? "border-amber-300 bg-amber-50 text-amber-900" : "border-slate-200 bg-slate-50 text-slate-600"}`}>{item.licensePlate === undefined ? "Chưa tải được biển số" : item.licensePlate || "Chưa có biển số"}</span></div></div></td><td className="px-3 py-4 text-slate-700"><div className="whitespace-nowrap"><span className="font-medium text-blue-700">{date(item.pickupUtc)}</span> → <span className="font-medium text-pink-700">{date(item.returnUtc)}</span></div><div className="mt-1 max-w-72 text-xs text-slate-500">{item.pickupLocation} → {item.returnLocation}</div></td><td className="whitespace-nowrap px-3 py-4 text-right font-semibold text-slate-900">{money(item.totalAmount)}{item.status !== "Expired" && item.status !== "Cancelled" && <div className={`mt-1 text-xs font-semibold ${item.manuallyPaid || (item.verifiedOnlineAmount !== undefined && item.verifiedOnlineAmount >= item.totalAmount) ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400"}`}>{item.manuallyPaid ? "Đã thanh toán đủ" : item.verifiedOnlineAmount === undefined ? "Chưa tải được thông tin thanh toán" : item.verifiedOnlineAmount >= item.totalAmount ? "Đã thanh toán đủ" : `Cần thu thêm: ${money(Math.max(0, item.totalAmount - item.verifiedOnlineAmount))}`}</div>}</td><td className="whitespace-nowrap px-3 py-4 text-slate-700"><PaymentTypeBadge item={item} /></td><td className={`whitespace-nowrap px-3 py-4 ${color}`}><FontAwesomeIcon icon={icon} aria-hidden="true" className="mr-2" />{item.returned ? "Đã thu hồi" : states[item.status] ?? "Cần kiểm tra"}</td><td className="px-3 py-4"><button type="button" onClick={() => router.push(`/orders/${encodeURIComponent(item.id)}`)} className="whitespace-nowrap text-xs font-medium text-primary hover:underline">Chi tiết <FontAwesomeIcon icon={open ? faChevronDown : faChevronRight} aria-hidden="true" className="ml-1" /></button></td></tr>{open && <tr className="border-b border-slate-100 bg-slate-50/60"><td colSpan={8} className="px-5 py-4"><div className="flex flex-wrap items-start gap-x-8 gap-y-3 text-sm text-slate-600"><div><span className="text-slate-500">Email: </span>{item.email || "—"}</div><div><span className="text-slate-500">Thanh toán ngay theo đơn: </span>{money(item.dueNow)}</div><div><span className="text-slate-500">Còn lại theo đơn: </span>{money(item.dueAtPickup)}</div><div><a href={`tel:${item.phone}`} className="text-primary hover:underline">{item.phone}</a></div></div>
+        {(process.env.NODE_ENV === "development" || process.env.NEXT_PUBLIC_BOOKING_RETURNS_ENABLED === "true") && !item.returned && item.status === "Confirmed" && <button type="button" disabled={returnBusy} onClick={() => void confirmReturn(item)} className="mt-3 rounded-lg bg-primary px-3 py-2 text-sm text-white disabled:opacity-50">Xác nhận thu hồi xe</button>}
+        {process.env.NEXT_PUBLIC_BOOKING_DOCUMENTS_ENABLED === "true" && <BookingDocuments bookingId={item.id} />}</td></tr>}</Fragment>; })}</tbody></table></div>
+      {result.items.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">Không tìm thấy đơn đặt xe.</p>}
+      <div className="px-5 pt-4"><Pagination page={page} pageSize={pageSize} hasNext={result.hasNext} onPageChange={setPage} onPageSizeChange={size => { setPageSize(size); setPage(1); }} /></div></>}
   </CardContent></Card></div>;
 }

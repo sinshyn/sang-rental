@@ -1,4 +1,4 @@
-import { UnavailableFeature } from "@/components/unavailable-feature";
+import { CustomerAccounts } from "@/components/customer-accounts";
 
 export const metadata = { title: "Khách hàng" };
-export default function Page() { return <UnavailableFeature title="Khách hàng" description="Quản lý khách hàng chưa được kết nối backend." />; }
+export default function Page() { return <CustomerAccounts />; }

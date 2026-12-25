@@ -19,8 +19,10 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm --prefix frontend ci
       - run: npm --prefix frontend run lint
-      - run: node scripts/prepare-ui-assets.mjs
-      - run: node --test scripts/notifications.test.mjs scripts/ui-policy.test.mjs scripts/fleet-forms.test.mjs
+      - run: node --test scripts/notifications.test.mjs scripts/ui-policy.test.mjs
+      - run: npm --prefix admin/sangrental-admin ci
+      - run: npm --prefix admin/sangrental-admin run build
+      - run: node --test scripts/admin-next-smoke.test.mjs
       - run: dotnet restore SangRental.slnx --locked-mode
       - run: dotnet tool restore
       - run: dotnet build SangRental.slnx --no-restore

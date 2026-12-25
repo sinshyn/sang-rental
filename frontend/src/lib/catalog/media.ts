@@ -1,6 +1,5 @@
 export function catalogMediaUrl(imageId: string, fileName: string) {
-  const base = process.env.CATALOG_MEDIA_BASE_URL?.replace(/\/$/, "");
-  if (!base) return null;
-  return `${base}/media/catalog/${imageId}/${encodeURIComponent(fileName)}`;
+  if (!/^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i.test(imageId) || !/^[a-z\d][a-z\d._-]{0,127}$/i.test(fileName)) return null;
+  return `/media/catalog/${imageId}/${encodeURIComponent(fileName)}`;
 }
 

@@ -11,7 +11,11 @@
     "authFailed": "Không thể đăng nhập. Kiểm tra thông tin tài khoản hoặc liên hệ quản trị viên.",
     "authUnavailable": "Chưa thể kết nối hệ thống đăng nhập. Vui lòng thử lại sau.",
     "confirmDelete": "Bạn có muốn xóa phân loại xe này không?",
-    "confirmDeleteBrand": "Bạn có muốn xóa hãng xe này không?"
+    "confirmDeleteBrand": "Bạn có muốn xóa hãng xe này không?",
+    "bookingSuccessTitle": "Cảm ơn bạn đã đặt hàng!",
+    "bookingSuccessText": "Thanh toán của bạn đã được ghi nhận thành công.",
+    "bookingView": "Xem đơn hàng",
+    "bookingContinue": "Tiếp tục mua sắm"
   },
   "en": {
     "ready": "The operation is complete.",
@@ -25,7 +29,11 @@
     "authFailed": "Unable to sign in. Check your credentials or contact your administrator.",
     "authUnavailable": "The sign-in service is unavailable. Please try again later.",
     "confirmDelete": "Do you want to delete this vehicle category?",
-    "confirmDeleteBrand": "Do you want to delete this vehicle brand?"
+    "confirmDeleteBrand": "Do you want to delete this vehicle brand?",
+    "bookingSuccessTitle": "Thank you for your booking!",
+    "bookingSuccessText": "Your payment has been recorded successfully.",
+    "bookingView": "View booking",
+    "bookingContinue": "Continue shopping"
   },
   "ko": {
     "ready": "작업이 완료되었습니다.",
@@ -39,7 +47,11 @@
     "authFailed": "로그인할 수 없습니다. 계정 정보를 확인하거나 관리자에게 문의해 주세요.",
     "authUnavailable": "로그인 서비스에 연결할 수 없습니다. 나중에 다시 시도해 주세요.",
     "confirmDelete": "이 차량 분류를 삭제하시겠습니까?",
-    "confirmDeleteBrand": "이 차량 브랜드를 삭제하시겠습니까?"
+    "confirmDeleteBrand": "이 차량 브랜드를 삭제하시겠습니까?",
+    "bookingSuccessTitle": "예약해 주셔서 감사합니다!",
+    "bookingSuccessText": "결제가 정상적으로 기록되었습니다.",
+    "bookingView": "예약 보기",
+    "bookingContinue": "계속 쇼핑하기"
   },
   "zh-CN": {
     "ready": "操作已完成。",
@@ -53,7 +65,11 @@
     "authFailed": "无法登录。请检查账户信息或联系管理员。",
     "authUnavailable": "登录服务暂时不可用，请稍后重试。",
     "confirmDelete": "确定要删除此车辆分类吗？",
-    "confirmDeleteBrand": "确定要删除此车辆品牌吗？"
+    "confirmDeleteBrand": "确定要删除此车辆品牌吗？",
+    "bookingSuccessTitle": "感谢您的预订！",
+    "bookingSuccessText": "您的付款已成功记录。",
+    "bookingView": "查看订单",
+    "bookingContinue": "继续浏览"
   },
   "ja": {
     "ready": "操作が完了しました。",
@@ -67,7 +83,11 @@
     "authFailed": "ログインできません。アカウント情報を確認するか、管理者にお問い合わせください。",
     "authUnavailable": "ログインサービスに接続できません。しばらくしてから再度お試しください。",
     "confirmDelete": "この車両分類を削除しますか？",
-    "confirmDeleteBrand": "この車両ブランドを削除しますか？"
+    "confirmDeleteBrand": "この車両ブランドを削除しますか？",
+    "bookingSuccessTitle": "ご予約ありがとうございます！",
+    "bookingSuccessText": "お支払いを受け付けました。",
+    "bookingView": "予約を見る",
+    "bookingContinue": "買い物を続ける"
   },
   "th": {
     "ready": "ดำเนินการเสร็จสิ้นแล้ว",
@@ -81,6 +101,10 @@
     "authFailed": "เข้าสู่ระบบไม่ได้ โปรดตรวจสอบข้อมูลบัญชีหรือติดต่อผู้ดูแลระบบ",
     "authUnavailable": "ไม่สามารถเชื่อมต่อบริการเข้าสู่ระบบได้ โปรดลองอีกครั้งในภายหลัง",
     "confirmDelete": "ต้องการลบประเภทรถนี้หรือไม่?",
-    "confirmDeleteBrand": "ต้องการลบยี่ห้อรถนี้หรือไม่?"
+    "confirmDeleteBrand": "ต้องการลบยี่ห้อรถนี้หรือไม่?",
+    "bookingSuccessTitle": "ขอบคุณสำหรับการจอง",
+    "bookingSuccessText": "ระบบบันทึกการชำระเงินแล้ว",
+    "bookingView": "ดูการจอง",
+    "bookingContinue": "เลือกชมรถต่อ"
   }
 }

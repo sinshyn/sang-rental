@@ -1,0 +1,10 @@
+{
+    auto_https disable_redirects
+    skip_install_trust
+    admin off
+}
+
+https://localhost:7448 {
+    tls internal
+    reverse_proxy 127.0.0.1:3002
+}

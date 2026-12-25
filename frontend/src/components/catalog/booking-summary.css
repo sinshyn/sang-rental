@@ -1,0 +1,65 @@
+﻿.booking-summary{overflow:hidden;border:1px solid #d9e8ef;border-radius:22px;background:#fff;color:#10243c;box-shadow:0 10px 28px #123c5018}.summary-heading{position:relative;display:flex;align-items:center;gap:12px;overflow:hidden;padding:20px 22px;background:linear-gradient(110deg,#f2fafb 35%,#c3eef1);font-size:20px;font-weight:800}.summary-heading>svg:first-child{color:#087e98;font-size:23px;flex:none}.summary-heading h2{position:relative;z-index:1}.summary-heading-decoration{position:absolute;right:18px;font-size:42px;color:#16b8b0;opacity:.25}.summary-body{display:grid;gap:16px;padding:20px}.summary-vehicle{display:flex;align-items:center;justify-content:space-between;gap:12px}.summary-vehicle-copy{min-width:0}.summary-vehicle h3{font-size:21px;line-height:1.2;font-weight:800;color:#08617e;overflow-wrap:anywhere}.summary-vehicle-image{width:42%;height:100px;object-fit:cover;border-radius:15px}.summary-vehicle-meta{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;padding:7px 10px;border-radius:20px;background:#eaf4f8;font-size:12px}.summary-vehicle-meta span{display:flex;align-items:center;gap:5px}.summary-vehicle-meta span+span{border-left:1px solid #bed4dc;padding-left:7px}.summary-vehicle-meta svg{color:#087ea4}.summary-duration{display:flex;align-items:stretch;justify-content:space-between;gap:8px;overflow:hidden;border:1px solid #dfebf1;border-radius:16px;background:#f5f9fb}.summary-duration-copy{display:flex;align-items:center;gap:10px;min-width:0;padding:12px}.summary-duration-copy strong,.summary-subtotal strong,.summary-location strong{font-size:14px;font-weight:800}.summary-duration-copy p,.summary-subtotal p,.summary-location p{margin-top:3px;font-size:12px;color:#42566a}.summary-icon{display:flex;align-items:center;justify-content:center;flex:none;width:42px;height:42px;border-radius:13px;font-size:19px}.summary-icon-calendar{background:#0793a5;color:white}.summary-days{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:83px;padding:9px;background:#dbf3f8;color:#08617e;text-align:center}.summary-days strong{font-size:26px;line-height:1;font-weight:800}.summary-days span{font-size:11px;font-weight:700}.summary-subtotal{display:flex;align-items:center;gap:10px;padding:15px;border-radius:16px;background:#e8f7f7}.summary-subtotal>svg{flex:none;color:#009394;font-size:23px}.summary-subtotal>div{min-width:0;flex:1}.summary-subtotal>b{max-width:48%;border-left:1px solid #bcdfe3;padding-left:10px;color:#08617e;font-size:16px;text-align:right;overflow-wrap:anywhere}.summary-trip-row{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #e4edf1;border-radius:16px}.summary-trip-pickup .summary-icon{background:#e8f8f4;color:#00a28d}.summary-trip-return .summary-icon{background:#fcecf0;color:#dc1745}.summary-trip-date{min-width:0;flex:1}.summary-trip-date strong{font-size:14px;color:#008d7e}.summary-trip-return .summary-trip-date strong{color:#bf1642}.summary-trip-date p{font-size:12px;overflow-wrap:anywhere}.summary-trip-date p span{text-transform:capitalize;color:#43566b}.summary-trip-time{display:flex;align-items:center;gap:6px;border-radius:18px;background:#e4f6f3;padding:8px;color:#008b80;font-size:13px;font-weight:800}.summary-trip-return .summary-trip-time{background:#fcecf0;color:#bd1743}.summary-trip-connector{position:relative;display:flex;justify-content:center;height:14px}.summary-trip-connector:before{position:absolute;top:50%;left:8%;right:8%;border-top:1px dashed #d5e7ed;content:""}.summary-trip-connector span{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;width:25px;height:25px;margin-top:-5px;border:1px solid #d5e7ed;border-radius:50%;background:#f7fcfc;color:#009b94;font-size:11px}.summary-location{display:flex;gap:15px;padding:15px;border-radius:16px;background:#eef6f9}.summary-location>svg{flex:none;margin-top:3px;color:#00a28d;font-size:23px}.summary-location strong:not(:first-child){display:block;margin-top:8px}.summary-location p{overflow-wrap:anywhere}.summary-notice{display:flex;align-items:flex-start;gap:12px;padding:15px;border:1px solid #d9edf8;border-radius:16px;background:#eaf6fd;font-size:12px;line-height:1.5}.summary-notice svg{flex:none;margin-top:2px;color:#087ea4;font-size:20px}.summary-submit{display:flex;min-height:52px;align-items:center;justify-content:center;gap:12px;border-radius:16px;background:linear-gradient(110deg,#0895a3,#00506b);padding:10px;color:#fff;font-size:15px;font-weight:800;box-shadow:0 6px 14px #087e9a30}.summary-submit:hover{filter:brightness(.95)}.summary-submit:disabled{opacity:.6}.summary-price-notice{display:flex;align-items:center;justify-content:center;gap:8px;color:#51667b;font-size:12px;text-align:center}.summary-price-notice svg{flex:none;font-size:17px}@media(max-width:380px){.summary-body{padding:14px}.summary-trip-row{gap:7px}.summary-trip-time{padding:7px 6px}.summary-vehicle-image{height:80px}.summary-subtotal{flex-wrap:wrap}.summary-subtotal>b{max-width:100%;margin-left:auto}}
+
+.summary-return-location{position:relative;margin-top:8px}.summary-return-location>svg{position:absolute;top:3px;left:-38px;color:#dc1745;font-size:20px}
+
+/* Booking form summary, matching the compact checkout layout. */
+.booking-page-shell{font-family:Inter,Arial,Helvetica,sans-serif;background:#f8fafc;color:#1e293b}
+.booking-summary{border:1px solid #e2e8f0;border-radius:16px;color:#1e293b;box-shadow:0 1px 3px #0f172a0d}
+.summary-body{display:block;padding:24px}
+.summary-body>div+div{border-top:1px solid #f1f5f9}
+.summary-vehicle{justify-content:flex-start;gap:16px;padding-bottom:20px}
+.summary-vehicle-image{order:0;width:96px;height:80px;flex:none;border:1px solid #e2e8f0;border-radius:12px;object-fit:cover}
+.summary-vehicle-copy{flex:1}
+.summary-vehicle-meta{display:block;margin:0;padding:0;background:transparent;color:#94a3b8;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+.summary-vehicle h2{margin-top:3px;color:#0f172a;font-size:18px;line-height:1.3;font-weight:700;overflow-wrap:anywhere}
+.summary-vehicle-copy>p{margin-top:4px;color:#14532d;font-size:14px;font-weight:700}
+.summary-vehicle-copy>p span{color:#94a3b8;font-size:12px;font-weight:400}
+.summary-schedule{padding:20px 0}
+.summary-trip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.summary-trip-item+ .summary-trip-item{border-left:1px solid #f1f5f9;padding-left:16px}
+.summary-trip-item strong{color:#94a3b8;font-size:11px;letter-spacing:.05em;text-transform:uppercase}
+.summary-trip-item:first-child strong{color:#0f766e}
+.summary-trip-item:nth-child(2) strong{color:#b91c1c}
+.summary-trip-item p{margin-top:4px;color:#0f172a;font-size:14px;font-weight:700;overflow-wrap:anywhere}
+.summary-trip-item>span{display:block;color:#0f766e;font-size:12px;font-weight:600;text-transform:capitalize}
+.summary-trip-item small{display:block;margin-top:6px;color:#64748b;font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+.summary-duration{align-items:center;gap:8px;margin-top:16px;padding:0;border:0;border-radius:0;background:none;color:#64748b;font-size:12px}
+.summary-duration strong{flex:none;border-radius:6px;background:#f1f5f9;padding:5px 8px;color:#1e293b;font-size:12px}
+.summary-pricing{padding:20px 0;color:#64748b;font-size:14px}
+.summary-pricing>div{display:flex;justify-content:space-between;gap:12px}
+.summary-pricing strong{color:#0f172a;text-align:right}
+.summary-pricing>p{margin-top:8px;color:#94a3b8;font-size:12px}
+.summary-actions{display:grid;gap:14px;padding-top:20px}
+.summary-notice{gap:10px;padding:12px;border-color:#cce9ed;border-radius:12px;background:#f1fafb;color:#315568}
+.summary-notice svg{font-size:16px}
+.summary-submit{min-height:50px;border-radius:12px;background:#0f766e;box-shadow:none;font-size:14px}
+.summary-price-notice{font-size:11px;color:#94a3b8}
+.summary-price-notice svg{font-size:13px}
+@media(max-width:380px){.summary-body{padding:18px}.summary-duration{flex-wrap:wrap}.summary-vehicle-image{width:80px;height:72px}}
+
+.summary-pricing strong{color:#dc2626}
+
+/* Summary card layout from the provided design. */
+.summary-body{padding:0}
+.summary-vehicle,.summary-schedule,.summary-pricing,.summary-actions{padding:20px}
+.summary-schedule{display:grid;gap:16px}
+.summary-duration{display:flex;align-items:center;gap:8px;margin:0;padding:10px 14px;border:1px solid #fde68a;border-radius:12px;background:#fffbeb;color:#d97706}
+.summary-duration>svg{width:16px;height:16px;flex:none}
+.summary-duration>div{display:grid;min-width:0;flex:1;gap:2px}
+.summary-duration b{color:#1e293b;font-size:12px;font-weight:600}
+.summary-duration>div span{color:#64748b;font-size:11px;line-height:1.4}
+.summary-duration strong{flex:none;border:1px solid #fde68a;border-radius:8px;background:#fff;padding:4px 12px;color:#b45309;font-size:16px;font-weight:800;box-shadow:0 1px 2px #0f172a0d}
+.summary-trip-item:nth-child(2)>span{color:#475569}
+.summary-pricing{display:grid;gap:12px}
+.summary-rental,.summary-discount{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#475569;font-size:14px}
+.summary-rental>span{min-width:0}
+.summary-rental strong{color:#1e293b;font-weight:600}
+.summary-discount,.summary-discount strong{color:#059669}
+.summary-pricing .summary-total{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc}
+.summary-total>div{display:grid;gap:2px}
+.summary-total b{color:#0f172a;font-size:14px}
+.summary-total small{color:#64748b;font-size:11px}
+.summary-total>strong{color:#dc2626;font-size:24px;font-weight:800;letter-spacing:-.025em;overflow-wrap:anywhere}
+.summary-actions{padding-top:0;border-top:0!important}
+.summary-notice{display:block;padding:8px 12px;border:1px solid #f1f5f9;border-radius:8px;background:#f8fafc;color:#64748b;font-size:12px}
+@media(max-width:380px){.summary-body{padding:0}.summary-vehicle,.summary-schedule,.summary-pricing,.summary-actions{padding-left:16px;padding-right:16px}.summary-duration{flex-wrap:nowrap}.summary-duration strong{padding:4px 8px;font-size:14px}.summary-total>strong{font-size:20px}}

@@ -1,0 +1,142 @@
+[
+  {
+    "route": "/dat-xe/[code]",
+    "firstLoadUncompressedJsBytes": 656110,
+    "firstLoadChunkPaths": [
+      ".next-mobile-check\\static\\chunks\\09mowmkph341s.js",
+      ".next-mobile-check\\static\\chunks\\0_qnds9jtbsoy.js",
+      ".next-mobile-check\\static\\chunks\\3y_xw9zaz7tx_.js",
+      ".next-mobile-check\\static\\chunks\\424kwqzmkvbzq.js",
+      ".next-mobile-check\\static\\chunks\\3be5ypa669k_3.js",
+      ".next-mobile-check\\static\\chunks\\1k2w3nq2-wg_-.js",
+      ".next-mobile-check\\static\\chunks\\3jn_x8ihwq16e.js",
+      ".next-mobile-check\\static\\chunks\\1r4tpu9kyu516.js",
+      ".next-mobile-check\\static\\chunks\\turbopack-2u1d16houkiyo.js"
+    ]
+  },
+  {
+    "route": "/",
+    "firstLoadUncompressedJsBytes": 651229,
+    "firstLoadChunkPaths": [
+      ".next-mobile-check\\static\\chunks\\09mowmkph341s.js",
+      ".next-mobile-check\\static\\chunks\\0_qnds9jtbsoy.js",
+      ".next-mobile-check\\static\\chunks\\2tdvpfiy2qn0i.js",
+      ".next-mobile-check\\static\\chunks\\3ik-gya7j2yrm.js",
+      ".next-mobile-check\\static\\chunks\\3be5ypa669k_3.js",
+      ".next-mobile-check\\static\\chunks\\1k2w3nq2-wg_-.js",
+      ".next-mobile-check\\static\\chunks\\3jn_x8ihwq16e.js",
+      ".next-mobile-check\\static\\chunks\\1r4tpu9kyu516.js",
+      ".next-mobile-check\\static\\chunks\\turbopack-2u1d16houkiyo.js"
+    ]
+  },
+  {
+    "route": "/xe",
+    "firstLoadUncompressedJsBytes": 618419,
+    "firstLoadChunkPaths": [
+      ".next-mobile-check\\static\\chunks\\09mowmkph341s.js",
+      ".next-mobile-check\\static\\chunks\\0_qnds9jtbsoy.js",
+      ".next-mobile-check\\static\\chunks\\37nneyqfsygse.js",
+      ".next-mobile-check\\static\\chunks\\3be5ypa669k_3.js",
+      ".next-mobile-check\\static\\chunks\\1k2w3nq2-wg_-.js",
+      ".next-mobile-check\\static\\chunks\\3jn_x8ihwq16e.js",
+      ".next-mobile-check\\static\\chunks\\1r4tpu9kyu516.js",
+      ".next-mobile-check\\static\\chunks\\turbopack-2u1d16houkiyo.js"
+    ]
+  },
+  {
+    "route": "/xe/[code]",
+    "firstLoadUncompressedJsBytes": 607880,
+    "firstLoadChunkPaths": [
+      ".next-mobile-check\\static\\chunks\\09mowmkph341s.js",
+      ".next-mobile-check\\static\\chunks\\0_qnds9jtbsoy.js",
+      ".next-mobile-check\\static\\chunks\\26x-4nqan8_un.js",
+      ".next-mobile-check\\static\\chunks\\3be5ypa669k_3.js",
+      ".next-mobile-check\\static\\chunks\\1k2w3nq2-wg_-.js",
+      ".next-mobile-check\\static\\chunks\\3jn_x8ihwq16e.js",
+      ".next-mobile-check\\static\\chunks\\1r4tpu9kyu516.js",
+      ".next-mobile-check\\static\\chunks\\turbopack-2u1d16houkiyo.js"
+    ]
+  },
+  {
+    "route": "/bao-gia/[code]",
+    "firstLoadUncompressedJsBytes": 606837,
+    "firstLoadChunkPaths": [
+      ".next-mobile-check\\static\\chunks\\09mowmkph341s.js",
+      ".next-mobile-check\\static\\chunks\\0_qnds9jtbsoy.js",
+      ".next-mobile-check\\static\\chunks\\0tvccps3h4fh1.js",
+      ".next-mobile-check\\static\\chunks\\3be5ypa669k_3.js",
+      ".next-mobile-check\\static\\chunks\\1k2w3nq2-wg_-.js",
+      ".next-mobile-check\\static\\chunks\\3jn_x8ihwq16e.js",
+      ".next-mobile-check\\static\\chunks\\1r4tpu9kyu516.js",
+      ".next-mobile-check\\static\\chunks\\turbopack-2u1d16houkiyo.js"
+    ]
+  },
+  {
+    "route": "/tai-khoan/xac-nhan",
+    "firstLoadUncompressedJsBytes": 604464,
+    "firstLoadChunkPaths": [
+      ".next-mobile-check\\static\\chunks\\09mowmkph341s.js",
+      ".next-mobile-check\\static\\chunks\\0_qnds9jtbsoy.js",
+      ".next-mobile-check\\static\\chunks\\1s2kp3byw-389.js",
+      ".next-mobile-check\\static\\chunks\\3be5ypa669k_3.js",
+      ".next-mobile-check\\static\\chunks\\1k2w3nq2-wg_-.js",
+      ".next-mobile-check\\static\\chunks\\3jn_x8ihwq16e.js",
+      ".next-mobile-check\\static\\chunks\\1r4tpu9kyu516.js",
+      ".next-mobile-check\\static\\chunks\\turbopack-2u1d16houkiyo.js"
+    ]
+  },
+  {
+    "route": "/tai-khoan",
+    "firstLoadUncompressedJsBytes": 603380,
+    "firstLoadChunkPaths": [
+      ".next-mobile-check\\static\\chunks\\09mowmkph341s.js",
+      ".next-mobile-check\\static\\chunks\\0_qnds9jtbsoy.js",
+      ".next-mobile-check\\static\\chunks\\1o-fghtxsgeb3.js",
+      ".next-mobile-check\\static\\chunks\\3be5ypa669k_3.js",
+      ".next-mobile-check\\static\\chunks\\1k2w3nq2-wg_-.js",
+      ".next-mobile-check\\static\\chunks\\3jn_x8ihwq16e.js",
+      ".next-mobile-check\\static\\chunks\\1r4tpu9kyu516.js",
+      ".next-mobile-check\\static\\chunks\\turbopack-2u1d16houkiyo.js"
+    ]
+  },
+  {
+    "route": "/tai-khoan/don-dat-xe",
+    "firstLoadUncompressedJsBytes": 598186,
+    "firstLoadChunkPaths": [
+      ".next-mobile-check\\static\\chunks\\09mowmkph341s.js",
+      ".next-mobile-check\\static\\chunks\\0_qnds9jtbsoy.js",
+      ".next-mobile-check\\static\\chunks\\2yw06nv294p8o.js",
+      ".next-mobile-check\\static\\chunks\\3be5ypa669k_3.js",
+      ".next-mobile-check\\static\\chunks\\1k2w3nq2-wg_-.js",
+      ".next-mobile-check\\static\\chunks\\3jn_x8ihwq16e.js",
+      ".next-mobile-check\\static\\chunks\\1r4tpu9kyu516.js",
+      ".next-mobile-check\\static\\chunks\\turbopack-2u1d16houkiyo.js"
+    ]
+  },
+  {
+    "route": "/_not-found",
+    "firstLoadUncompressedJsBytes": 592921,
+    "firstLoadChunkPaths": [
+      ".next-mobile-check\\static\\chunks\\09mowmkph341s.js",
+      ".next-mobile-check\\static\\chunks\\0_qnds9jtbsoy.js",
+      ".next-mobile-check\\static\\chunks\\3be5ypa669k_3.js",
+      ".next-mobile-check\\static\\chunks\\1k2w3nq2-wg_-.js",
+      ".next-mobile-check\\static\\chunks\\3jn_x8ihwq16e.js",
+      ".next-mobile-check\\static\\chunks\\1r4tpu9kyu516.js",
+      ".next-mobile-check\\static\\chunks\\turbopack-2u1d16houkiyo.js"
+    ]
+  },
+  {
+    "route": "/bai-viet/[slug]",
+    "firstLoadUncompressedJsBytes": 592921,
+    "firstLoadChunkPaths": [
+      ".next-mobile-check\\static\\chunks\\09mowmkph341s.js",
+      ".next-mobile-check\\static\\chunks\\0_qnds9jtbsoy.js",
+      ".next-mobile-check\\static\\chunks\\3be5ypa669k_3.js",
+      ".next-mobile-check\\static\\chunks\\1k2w3nq2-wg_-.js",
+      ".next-mobile-check\\static\\chunks\\3jn_x8ihwq16e.js",
+      ".next-mobile-check\\static\\chunks\\1r4tpu9kyu516.js",
+      ".next-mobile-check\\static\\chunks\\turbopack-2u1d16houkiyo.js"
+    ]
+  }
+]

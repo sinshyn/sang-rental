@@ -356,6 +356,39 @@ public sealed partial class CatalogFleetCommandService(
         }, cancellationToken);
     }
 
+    public async Task DeleteVehicleAsync(Guid vehicleId, byte[] expectedVersion, CancellationToken ct = default)
+    {
+        var actor = RequireActor(a => a.IsAdmin);
+        if (vehicleId == Guid.Empty || expectedVersion is not { Length: 8 })
+            throw new System.ComponentModel.DataAnnotations.ValidationException("vehicle.invalid_version");
+        var modelId = await db.Set<PhysicalVehicle>().AsNoTracking().Where(v => v.Id == vehicleId)
+            .Select(v => (Guid?)v.VehicleModelId).SingleOrDefaultAsync(ct)
+            ?? throw new CatalogFleetRuleException("vehicle.not_found");
+        await InTransactionAsync(async () =>
+        {
+            // Allocation acquires the model lock before the vehicle lock.
+            await SqlApplicationLock.AcquireAsync(db, $"SangRental:Booking:Model:{modelId}", ct);
+            await LockVehicleMaintenanceAsync(vehicleId, ct);
+            var vehicle = await db.Set<PhysicalVehicle>().SingleOrDefaultAsync(v => v.Id == vehicleId, ct)
+                ?? throw new CatalogFleetRuleException("vehicle.not_found");
+            await db.Entry(vehicle).ReloadAsync(ct);
+            CheckVersion(vehicle.RowVersion, expectedVersion);
+            if (vehicle.VehicleModelId != modelId) throw new CatalogFleetRuleException("vehicle.changed");
+            var referenced = await db.Set<BookingHold>().AnyAsync(x => x.PhysicalVehicleId == vehicleId, ct)
+                || await db.Set<VehicleRegistration>().AnyAsync(x => x.PhysicalVehicleId == vehicleId, ct)
+                || await db.Set<VehicleOperationalStatusHistory>().AnyAsync(x => x.PhysicalVehicleId == vehicleId, ct)
+                || await db.Set<VehicleInspection>().AnyAsync(x => x.PhysicalVehicleId == vehicleId, ct)
+                || await db.Set<MaintenanceEpisode>().AnyAsync(x => x.PhysicalVehicleId == vehicleId, ct)
+                || await db.Set<PhysicalVehicleMedia>().AnyAsync(x => x.PhysicalVehicleId == vehicleId, ct)
+                || await db.Set<CatalogFleetAuditEvent>().AnyAsync(x => x.EntityType == "PhysicalVehicle" && x.EntityId == vehicleId, ct);
+            if (referenced) throw new CatalogFleetRuleException("vehicle.has_history");
+            db.Set<PhysicalVehicle>().Remove(vehicle);
+            AddAudit("PhysicalVehicle", vehicleId, "Deleted", actor, vehicle.AssetCode);
+            await db.SaveChangesAsync(ct);
+            return true;
+        }, ct);
+    }
+
     public async Task DeleteDraftModelAsync(Guid modelId, CancellationToken cancellationToken = default)
     {
         var actor = RequireActor(a => a.IsAdmin);

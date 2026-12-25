@@ -21,6 +21,6 @@ export async function getAdminSession(): Promise<AdminSession | "forbidden" | nu
   if (response.status === 403) return "forbidden";
   if (!response.ok) throw new Error("Unable to verify the admin session");
   const session: AdminSession = await response.json();
-  if (!Array.isArray(session.roles) || !session.roles.includes("Admin")) return "forbidden";
+  if (!Array.isArray(session.roles) || !Array.isArray(session.permissions) || !session.roles.some(role => ["Admin", "Manager", "Staff"].includes(role))) return "forbidden";
   return session;
 }

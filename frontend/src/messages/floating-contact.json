@@ -1,0 +1,8 @@
+{
+  "vi": { "zalo": "Liên hệ qua Zalo", "phone": "Gọi điện thoại", "backToTop": "Về đầu trang" },
+  "en": { "zalo": "Contact via Zalo", "phone": "Call", "backToTop": "Back to top" },
+  "ko": { "zalo": "Zalo로 문의", "phone": "전화하기", "backToTop": "맨 위로" },
+  "zh-CN": { "zalo": "通过 Zalo 联系", "phone": "拨打电话", "backToTop": "返回顶部" },
+  "ja": { "zalo": "Zaloで問い合わせ", "phone": "電話する", "backToTop": "トップへ戻る" },
+  "th": { "zalo": "ติดต่อผ่าน Zalo", "phone": "โทรศัพท์", "backToTop": "กลับด้านบน" }
+}

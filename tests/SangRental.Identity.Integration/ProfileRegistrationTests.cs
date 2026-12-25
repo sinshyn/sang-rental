@@ -91,6 +91,15 @@ internal static partial class IdentityIntegrationRunner
             { jurisdictionCode = "VN", plate = replacement, reason = "Already used" }, loser.RowVersion), HttpStatusCode.Conflict, "Duplicate change rejected before closing existing registration");
         var afterFailure = (await admin.GetFromJsonAsync<List<VehicleRegistrationSummary>>(loserPath + "/registrations"))!;
         Check(beforeFailure.SequenceEqual(afterFailure) && (await Details(loserPath)).RowVersion == loser.RowVersion, "Rejected plate change preserves history and version");
+        var combinedPlate = "QC" + suffix.ToUpperInvariant();
+        var combined = new { modelId = loser.ModelId, colorName = "Combined profile", reason = "Profile and plate update", registration = new { jurisdictionCode = "VN", plate = combinedPlate, reason = "Profile and plate update" } };
+        Status(await SendAsync(admin, HttpMethod.Put, loserPath + "/profile-with-registration", combined, loser.RowVersion), HttpStatusCode.NoContent, "Profile and registration update together");
+        var combinedVehicle = await Details(loserPath);
+        var combinedHistory = (await admin.GetFromJsonAsync<List<VehicleRegistrationSummary>>(loserPath + "/registrations"))!;
+        Check(combinedVehicle.ColorName == "Combined profile" && combinedHistory.Any(x => x.Plate == combinedPlate && x.ValidToUtc == null) && combinedHistory.Count == beforeFailure.Count + 1, "Combined update preserves history and saves profile");
+        Status(await SendAsync(admin, HttpMethod.Put, loserPath + "/profile-with-registration", combined, loser.RowVersion), HttpStatusCode.PreconditionFailed, "Combined update rejects stale version");
+        Status(await SendAsync(admin, HttpMethod.Put, loserPath + "/profile-with-registration", new { modelId = loser.ModelId, colorName = "Must roll back", reason = "Duplicate", registration = new { jurisdictionCode = "VN", plate = replacement, reason = "Duplicate" } }, combinedVehicle.RowVersion), HttpStatusCode.Conflict, "Combined update rejects duplicate plate");
+        Check((await Details(loserPath)).ColorName == "Combined profile" && (await admin.GetFromJsonAsync<List<VehicleRegistrationSummary>>(loserPath + "/registrations"))!.SequenceEqual(combinedHistory), "Rejected combined update leaves profile and plate unchanged");
         await using (var db = new SangRentalDbContext(options))
         {
             var historical = await db.Set<VehicleRegistration>().SingleAsync(x => x.Id == closed.Id);
@@ -110,6 +119,7 @@ internal static partial class IdentityIntegrationRunner
             await ExpectAsync<InvalidOperationException>(() => db.SaveChangesAsync());
         }
 
+#if LEGACY_BLAZOR
         var uiPath = $"/fleet/vehicles/{first}";
         var uiInput = await Details(path);
         var uiHtml = await blazor.GetStringAsync(uiPath);
@@ -133,5 +143,6 @@ internal static partial class IdentityIntegrationRunner
         var uiStale = await SubmitSsrAsync(blazor, uiPath, "fleet-profile", new()
             { ["Input.ModelId"] = model.ToString(), ["Input.Reason"] = "Stale UI", ["Input.RowVersion"] = uiUpdated.RowVersion });
         Check(WebUtility.HtmlDecode(await uiStale.Content.ReadAsStringAsync()).Contains("Dữ liệu đã thay đổi"), "SSR profile and registration share concurrency token");
+#endif
     }
 }

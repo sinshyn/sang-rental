@@ -1,15 +1,19 @@
+import { icon } from "@fortawesome/fontawesome-svg-core";
+import { faTruckFast, faCartShopping } from "@fortawesome/free-solid-svg-icons";
+
 export type Locale = "vi" | "en" | "ko" | "zh-CN" | "ja" | "th";
-export type MessageKey = "ready" | "error" | "warning" | "info" | "confirm" | "confirmDelete" | "confirmDeleteBrand" | "loading" | "authFailed" | "authUnavailable";
+export type MessageKey = "ready" | "error" | "warning" | "info" | "confirm" | "confirmDelete" | "confirmDeleteBrand" | "loading" | "authFailed" | "authUnavailable" | "bookingSuccessTitle" | "bookingSuccessText" | "bookingView" | "bookingContinue";
 type Kind = "success" | "error" | "warning" | "info";
 type Dictionary = Record<Locale, Record<MessageKey | "ok" | "cancel", string>>;
+export type BookingErrorKey = "inventoryUnavailable" | "deliveryUnavailable" | "deliveryChanged" | "modelUnavailable" | "requestConflict" | "invalidRequest" | "unavailable" | "pending";
 export interface PopupEngine {
-  fire(options: Record<string, unknown>): Promise<{ isConfirmed?: boolean }>;
+  fire(options: Record<string, unknown>): Promise<{ isConfirmed?: boolean; isDenied?: boolean }>;
   close(): void;
   showLoading(): void;
 }
 
 // Shared by Next.js and the Blazor JS adapter. Only translation keys reach the UI.
-export function createNotifications(load: () => Promise<PopupEngine>, messages: Dictionary) {
+export function createNotifications(load: () => Promise<PopupEngine>, messages: Dictionary, bookingMessages?: Record<BookingErrorKey, string>) {
   let locale: Locale = "vi";
   let active: "popup" | "loading" | null = null;
   let owner = 0;
@@ -34,6 +38,23 @@ export function createNotifications(load: () => Promise<PopupEngine>, messages: 
     warning: (key: MessageKey) => show(key, "warning"),
     info: (key: MessageKey) => show(key, "info"),
     toast: (key: MessageKey, kind: Kind = "info") => show(key, kind, true),
+    async bookingError(key: BookingErrorKey) {
+      if (active) return;
+      active = "popup";
+      try {
+        engine = await load();
+        await engine.fire({ ...defaults(), text: bookingMessages?.[key] ?? text("error"), icon: key === "pending" ? "warning" : "error" });
+      } finally { active = null; }
+    },
+    async bookingConfirmed(): Promise<"order" | "browse" | "dismiss"> {
+      if (active) return "dismiss";
+      active = "popup";
+      try {
+        engine = await load();
+        const result = await engine.fire({ ...defaults(), titleText: text("bookingSuccessTitle"), text: text("bookingSuccessText"), icon: "success", showCloseButton: true, showDenyButton: true, confirmButtonText: `${icon(faTruckFast).html.join("")} ${text("bookingView")}`, denyButtonText: `${icon(faCartShopping).html.join("")} ${text("bookingContinue")}`, customClass: { popup: "booking-success-popup", actions: "booking-success-actions", confirmButton: "booking-success-view", denyButton: "booking-success-continue" } });
+        return result.isConfirmed ? "order" : result.isDenied ? "browse" : "dismiss";
+      } finally { active = null; }
+    },
     async confirm(options: { message: MessageKey }) {
       if (active) return false;
       active = "popup";

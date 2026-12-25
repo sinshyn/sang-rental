@@ -1,4 +1,53 @@
-﻿# Checkpoint — API xóa hãng xe
+## Kiểm tra lỗi lưu đánh giá — 25/12/2026
+
+- Trạng thái: BLOCKED chờ đăng nhập lại để kiểm tra kết quả lần lưu của người dùng. Đã kiểm tra nút tải lại danh sách qua browser: API trả HTTP 401; trang vẫn giữ nội dung và ảnh người dùng chọn. API công khai vẫn trả HTTP 200.
+- Thông báo hiện tại gộp nhiều lỗi nên không nêu rõ phiên đăng nhập không còn hợp lệ; không xác định được trạng thái của lần POST trước đó từ dữ liệu đã quan sát. Chưa gửi lại nội dung khách hàng, chưa sửa code hoặc database; không thêm package.
+- Bước tiếp theo: người dùng đăng nhập lại trong tab khác, giữ tab biểu mẫu, tải lại danh sách và kiểm tra đánh giá trước khi thử lưu. Có thể cải thiện thông báo 401 sau khi nội dung đang nhập đã được bảo toàn.
+
+## Khôi phục lưới ảnh khách hàng — 25/12/2026
+
+- Trạng thái: COMPLETED. Khôi phục cách căn đáy và khoảng cách ban đầu của lưới album khách hàng theo yêu cầu; giữ nguyên dữ liệu ảnh và các thay đổi khác.
+- File: frontend/src/components/home/customer-album.tsx và checkpoint. Không thêm package.
+- Kiểm thử: ESLint mục tiêu PASS; chưa kiểm tra trực quan trên trình duyệt. Không còn bước bắt buộc.
+
+## Công bố đánh giá ngay khi lưu — 25/12/2026
+
+- Trạng thái: COMPLETED. Đánh giá mới được tạo ở trạng thái công bố trong cùng transaction lưu và ghi audit tạo/công bố; trang chủ hiển thị tối đa 5 đánh giá mới nhất. Các đánh giá cũ đang ẩn giữ nguyên trạng thái.
+- Giao diện đổi nút thành “Lưu đánh giá”, thông báo thành công đúng trạng thái và nêu rõ nếu ảnh tải lên chưa xác minh được; vẫn có thể ẩn hoặc công bố lại đánh giá cũ. Không migration hoặc package mới.
+- File: backend/SangRental.Api/CustomerReviewEndpoints.cs; admin/sangrental-admin/components/customer-reviews.tsx; tests/SangRental.Identity.Integration/CustomerReviewTests.cs; checkpoint.
+- Kiểm thử: build API/integration, ESLint và TypeScript admin PASS; HTTP/SQL sangtest PASS cho công bố ngay, audit, ảnh, ẩn/công bố lại, quyền, CSRF, validation và phiên bản cũ; fixture giả còn 0. API cục bộ đã khởi động lại và trả HTTP 200; browser xác nhận nút “Lưu đánh giá”. Chưa kiểm tra gửi một đánh giá thực qua browser để tránh tạo dữ liệu khách hàng giả trong danh sách.
+- Không còn bước bắt buộc.
+
+## Bỏ hai trường xác minh đánh giá — 25/12/2026
+
+- Trạng thái: COMPLETED. Người dùng đã yêu cầu rõ bỏ cả điều kiện nguồn xác minh và xác nhận, thay thế yêu cầu trước trong đặc tả cho chức năng này.
+- Đã bỏ hai trường khỏi form, nguồn khỏi danh sách và xác nhận tính xác thực khi công bố; API cho phép tạo và công bố không có hai thông tin. Giữ dữ liệu nguồn cũ, validation nội dung/điểm, quyền, CSRF, kiểm tra phiên bản và audit; không migration hay thêm package.
+- File: admin/sangrental-admin/components/customer-reviews.tsx; backend/SangRental.Api/CustomerReviewEndpoints.cs; tests/SangRental.Identity.Integration/CustomerReviewTests.cs, Program.cs; checkpoint.
+- Kiểm thử: build API/integration, ESLint và TypeScript admin PASS; HTTP/SQL sangtest PASS cho tạo/công bố không cần trường, validation, quyền, CSRF, ảnh và concurrency; dữ liệu giả còn 0. API phát triển đã khởi động lại, endpoint trả HTTP 200. Kiểm tra trang admin trên browser thấy chỉ còn tên, điểm, nội dung, ảnh và nút lưu.
+- Không còn bước bắt buộc. Tab cũ của người dùng có nội dung chưa lưu nên đã giữ nguyên; nếu trang chưa cập nhật, sao chép nội dung trước khi tải lại.
+
+## Đổi nhãn nút trang chủ — 25/12/2026
+
+- Trạng thái: COMPLETED. Đã đổi nhãn nút thành “Xem các xe” trong frontend/src/messages/home-hero.json; liên kết giữ nguyên. Không thêm package.
+- Kiểm tra: xác nhận JSON hợp lệ và giá trị nhãn; chưa kiểm tra trực quan trên trình duyệt. Không còn bước bắt buộc.
+
+## Responsive trang chủ mobile và tablet — 25/12/2026
+
+- Trạng thái: COMPLETED. Mục tiêu: chỉnh trang chủ theo bố cục mobile.html, tránh tràn và vỡ nút từ 320px đến tablet.
+- Đã làm: menu thu gọn mobile/tablet; điều chỉnh hero, nút và form tính giá; thẻ xe một cột trên điện thoại, lưới phù hợp tablet, nút đủ kích thước; điều chỉnh ưu đãi, danh mục, album, đánh giá và tư vấn/liên hệ; sửa chữ tiếng Việt bị lỗi trong nhãn album; giữ nguyên dữ liệu và luồng nghiệp vụ.
+- File: frontend/src/app/page.tsx; frontend/src/components/home/home-mobile.css, home-header.tsx, home-hero.tsx, home-fleet.tsx, home-offers.tsx, home-contact.tsx, customer-reviews.tsx, customer-album.tsx; frontend/src/components/catalog/catalog-card.tsx, inquiry-link.tsx, inquiry-form.tsx; frontend/src/messages/album.json; checkpoint. Không thêm package.
+- Kiểm thử: ESLint mục tiêu, TypeScript và production build frontend PASS. Kiểm tra trực quan Chrome responsive tại 320, 375, 390, 640, 768 và 1024px; kiểm tra menu đóng/mở, chọn loại xe, thẻ xe, form và album. Chưa kiểm tra trên thiết bị vật lý hoặc trình duyệt khác.
+- Không còn bước bắt buộc; có thể kiểm tra thêm trên thiết bị thật khi có sẵn.
+
+## Ảnh đại diện đánh giá khách hàng — 25/12/2026
+
+- Trạng thái: COMPLETED. Mục tiêu: cho phép thêm, thay ảnh đại diện đánh giá và hiển thị ảnh đã công bố trên trang chủ.
+- Đã triển khai: chọn ảnh khi tạo nháp, tải hoặc thay ảnh cho đánh giá có sẵn; xử lý ảnh bằng dịch vụ media, kiểm quyền, CSRF, phiên bản và audit; chỉ công khai ảnh của đánh giá đã công bố. Đã áp dụng migration hai cột nullable vào sangtest theo cho phép của người dùng.
+- File: admin/sangrental-admin/components/customer-reviews.tsx; frontend/src/components/home/customer-reviews.tsx, frontend/src/lib/catalog/api.ts, frontend/src/app/media/customer-review/[id]/route.ts; backend/SangRental.Api/CustomerReviewEndpoints.cs, backend/SangRental.Domain/CatalogFleet/CustomerReview.cs, backend/SangRental.Infrastructure/Persistence/SangRentalDbContext.cs và Migrations/SangRentalDbContextModelSnapshot.cs, Migrations/20261227000000_CustomerReviewAvatar.cs; checkpoint. Không thêm package.
+- Kiểm thử: build API và integration thành công; ESLint mục tiêu và TypeScript admin/frontend thành công. HTTP/SQL sangtest PASS: quyền, CSRF, ảnh không hợp lệ, tải ảnh, phiên bản cũ, ảnh nháp, công bố và ẩn; fixture giả còn 0. Đã khởi động lại API phát triển, cổng 7261 lắng nghe và API đánh giá trả HTTP 200. Chưa kiểm tra trực quan trên browser do công cụ không truy cập được browser.
+- File kiểm thử bổ sung: tests/SangRental.Identity.Integration/Program.cs và CustomerReviewTests.cs. Không cập nhật database khác; không còn bước bắt buộc trong phạm vi sangtest.
+
+# Checkpoint — API xóa hãng xe
 
 - Trạng thái: IN_PROGRESS — chức năng và kiểm thử SQL mục tiêu đã đạt; browser thực chưa xác minh.
 - Mục tiêu: thêm HTTP DELETE xóa hãng và chuyển nút Admin gọi API.
@@ -809,3 +858,1408 @@
 - IN_PROGRESS: thêm design-time factory và migration EF CustomerIdentityInitial cho CustomerIdentityDbContext, schema customer_identity, không áp database. Build API cô lập PASS 0 lỗi/cảnh báo; EF has-pending-model-changes sau build PASS. Lệnh kiểm tra đầu chạy trước khi build migration báo có thay đổi; build lại rồi kiểm tra PASS. Chưa đăng ký context hoặc API/cookie, chưa có đăng ký, gửi xác nhận, Google hay kiểm thử SQL/HTTP/security. Tiếp theo nối context và tài khoản khách với giao dịch outbox an toàn, kiểm thử trước khi đề nghị áp migration.
 - IN_PROGRESS: thêm CustomerRegistrationService chưa đăng ký hoặc public: tạo user và bản ghi outbox chứa thư mã hóa trong cùng transaction; tạo và kiểm tra token xác nhận email bằng Identity. Build API cô lập PASS 0 lỗi/cảnh báo; EF sinh SQL migration thành công và kiểm tra sơ bộ chỉ tạo schema/tables customer_identity cùng unique indexes. Chưa test SQL, rollback, concurrency, quyền, token/replay hay gửi mail; không coi service sẵn sàng sử dụng. Không áp migration/database, không thêm package. Cần thiết kế DI Identity tách tùy chọn/token provider Admin, cấu hình URL xác nhận tin cậy, cookie/CSRF, giới hạn tốc độ và triển khai API/UI; sau đó kiểm thử SQL và security trước khi bật.
 - IN_PROGRESS: thêm CustomerIdentityServices tách UserManager options, provider xác nhận email, cookie và authorization scheme khách; kiểm tra trạng thái email, lockout và security stamp khi xác thực cookie. Chưa gọi đăng ký DI nên không thay đổi runtime. Build API cô lập PASS 0 lỗi/cảnh báo sau sửa lỗi biên dịch Options bị che khuất. Chưa kiểm thử DI runtime, xác thực cookie/token, admin regression hoặc SQL; cần kiểm thử và hoàn thiện API/UI, đăng nhập và hạn chế lạm dụng trước khi bật. Không áp migration hoặc thay database.
+- IN_PROGRESS: đã đăng ký DI khách và thêm endpoint register/confirm/login/logout/session sau cờ CustomerIdentity:Enabled mặc định tắt; login kiểm tra mật khẩu, xác nhận email, lockout và cookie tách Admin; logout đổi security stamp. Thêm kiểm thử DI tách options/scheme PASS và HTTP không SQL PASS: mặc định tắt, phiên ẩn danh bị chặn, thiếu CSRF bị chặn; regression booking/webhook HTTP PASS. TestServer không hỗ trợ kiểm tra body size thực. Build integration cô lập PASS 0 lỗi/cảnh báo. Chưa áp migration hay test SQL, concurrency, idempotency, token/replay, cookie thực, browser, Google hoặc provider; chưa có UI/lịch sử/ghép booking; không bật tính năng. Cần xử lý chống lộ thông tin và giới hạn quyền lịch sử đơn ẩn danh trước khi triển khai lịch sử.
+- IN_PROGRESS: thêm UI đăng ký/đăng nhập/xác nhận email và proxy API cùng origin có kiểm tra origin HTTPS, giới hạn body, cookie allowlist và CSRF; mặc định tắt qua CUSTOMER_IDENTITY_UI_ENABLED. Sửa trường hợp hai đăng ký đồng thời gặp unique constraint để không công khai tài khoản trùng. Frontend typecheck và ESLint mục tiêu PASS; build backend integration cô lập PASS 0 lỗi/cảnh báo. Chưa test browser, proxy/cookie thực, SQL, token, concurrency và chưa có lịch sử/ghép đơn; không bật tính năng. Đã đề nghị người dùng cho phép áp migration CustomerIdentityInitial và test dữ liệu giả trên 127.0.0.1:1436/sangtest; chờ trả lời trước khi ghi database.
+- Kiểm thử node frontend/tests/customer-proxy.test.mjs PASS cờ tắt, origin sai, giới hạn kích thước, route và lọc cookie; typecheck và ESLint mục tiêu PASS sau chỉnh proxy. Chưa kiểm thử browser/cookie/TLS thực hoặc proxy end-to-end.
+- IN_PROGRESS: người dùng cho phép áp riêng CustomerIdentityInitial và test dữ liệu giả trên 127.0.0.1:1436/sangtest. Kiểm tra đúng endpoint, database và duy nhất migration này pending; áp thành công. SQL test PASS hai yêu cầu đăng ký đồng thời, outbox mã hóa, từ chối token sai và replay, chặn đăng nhập chưa xác nhận, login, cookie khách không cấp quyền Admin, logout thu hồi cookie; dọn fixture giả PASS. Giữ SQL application lock outbox khi test để không gửi thư. Sửa xác nhận email chạy trong transaction và đổi security stamp nhằm từ chối token replay. Hai lần thử cookie đầu thất bại do test dùng chung DI scope cho nhiều request; đổi sang scope riêng và PASS. Build integration cô lập PASS 0 lỗi/cảnh báo. Chưa test HTTP/browser/proxy/TLS đầu cuối, gửi xác nhận thật, lockout đồng thời, Google, gắn đơn/lịch sử, booking/payment toàn luồng; tính năng vẫn tắt. Không áp migration khác.
+- IN_PROGRESS: thêm CustomerId nullable cho Booking, gắn từ cookie khách đã xác thực kèm CSRF, ràng buộc fingerprint với chủ tài khoản; API và giao diện lịch sử chỉ hiển thị đơn gắn ID đó. Đơn ẩn danh cũ chưa ghép theo email/điện thoại vì chưa xác minh được quyền sở hữu. Thêm migration 20261221020635_BookingCustomerOwnership gồm cột nullable, index và FK sang customer_identity.Users; Down xóa cột, không chạy Down. Kiểm tra chỉ đọc đã xác nhận đúng sangtest và duy nhất migration này pending; đã hỏi riêng quyền áp và test fixture booking giả, chờ trả lời. Không khởi động lại API bằng code mới trước khi migration được áp vì query Booking cần cột mới.
+- Build integration cô lập PASS 0 lỗi/cảnh báo; EF model khớp snapshot; frontend typecheck, ESLint mục tiêu, proxy node test PASS; booking/webhook HTTP security không SQL PASS, TestServer không xác minh giới hạn body. Đã chuẩn bị SQL test cho retry đổi chủ, hai tài khoản, chặn CSRF và lịch sử cách ly nhưng chưa chạy do migration chưa áp. Chưa test browser/HTTPS thực, SePay thật, tài khoản Google hoặc ghép đơn cũ; không bật booking/identity.
+- IN_PROGRESS: người dùng cho phép áp riêng BookingCustomerOwnership lên 127.0.0.1:1436/sangtest và yêu cầu xóa dữ liệu giả sau test. Đã kiểm tra đúng endpoint/database và duy nhất migration đó pending, áp thành công. --booking-creation-sangtest PASS: tạo/giữ xe đồng thời, retry đổi chủ, CSRF, quyền lịch sử hai tài khoản và đơn ẩn danh, thanh toán/webhook giả, voucher và idempotency. Test xác minh xóa fixture booking, xe, giá, voucher, thanh toán và hai tài khoản giả PASS. TestServer cảnh báo không kiểm tra giới hạn body thực. Chưa xác minh browser/HTTPS thật, nhà cung cấp SePay/Google thật, ghép đơn cũ hoặc bật chức năng.
+- IN_PROGRESS: kiểm thử Chromium qua HTTPS cục bộ với Next/proxy thật và API hoàn toàn giả PASS: đăng ký, xác nhận, login, đặt xe, lịch sử, mobile, logout và xóa cookie; không truy cập DB/provider. Phát hiện token trong query bị ghi log Next; chuyển liên kết xác nhận sang fragment, client xóa fragment sau khi đọc. Đã sửa lỗi React Strict Mode trong kiểm thử đầu, chạy lại browser PASS và xác minh access log không chứa token. Thêm UI đăng xuất. SQL customer registration sangtest PASS sau sửa fragment và cleanup fixture PASS; frontend typecheck/ESLint mục tiêu và proxy unit PASS; build integration cô lập PASS 0 lỗi/cảnh báo. Dừng proxy/mock/Next tạm và xóa thư mục test cùng CA tạm, không cài chứng chỉ vào hệ thống. Chưa kiểm thử browser với API/DB thật, Brevo xác nhận tài khoản thật, SePay thật, Google hoặc ghép đơn ẩn danh; các cờ vẫn tắt.
+
+### Chuẩn bị kiểm thử đặt xe từ trang chủ
+- IN_PROGRESS: chạy lại binary integration cô lập với --booking-creation-sangtest trên database thử đã được phép: PASS, xác minh dọn fixture giả PASS. Lần chạy sandbox đầu thất bại do không truy cập được cấu hình kết nối; chạy có quyền truy cập cấu hình thành công. TestServer không kiểm tra giới hạn body HTTP thực.
+- Đã xác minh trang chủ chỉ bật nút khi BOOKING_UI_ENABLED=true; API tạo đơn yêu cầu bật booking, webhook và cấu hình tài khoản SePay, đồng thời trả URL QR. Chưa bật các cờ hoặc tạo phiên bản thử có thể nhầm với tài khoản thanh toán thật. Chưa có URL thử tương tác và chưa kiểm tra browser với backend/database thật. Tiếp theo cần dựng môi trường thử cô lập, dữ liệu giả và cấu hình thanh toán giả có nhận diện rõ, kiểm thử từ trang chủ đến backend và dọn dữ liệu theo phạm vi được duyệt.
+
+### Đường hầm SePay tạm thời
+- IN_PROGRESS: người dùng yêu cầu đường hầm HTTPS tới backend đang chạy. Tải cloudflared chính thức vào artifacts, chữ ký Authenticode hợp lệ; chạy Cloudflare Quick Tunnel và Caddy chỉ chuyển tiếp POST /api/payments/webhooks/sepay tới 127.0.0.1:7261. URL tạm https://read-enhancement-sim-pork.trycloudflare.com/api/payments/webhooks/sepay; kiểm tra công khai đường dẫn khác 404, webhook 503 do backend chưa cấu hình hoặc chưa bật SePay. Đường hầm phụ thuộc tiến trình và URL có thể đổi khi khởi động lại; chưa kết nối tài khoản SePay hoặc bật đặt xe, chưa kiểm thử giao dịch. Không ghi secrets/database. File tạm artifacts/sepay-tunnel.Caddyfile và logs.
+- Tiếp theo: người dùng tạo webhook SePay và cấu hình key an toàn trên máy, xác minh API đang dùng database nào và đã chạy code mới, thiết lập account/bank/key và bật webhook/booking theo phạm vi được phép; kiểm thử gửi thử SePay rồi mở frontend và kiểm thử đơn.
+
+### HMAC webhook SePay
+- IN_PROGRESS: triển khai lựa chọn SePay:WebhookAuthMode=HmacSha256 và SePay:WebhookSecret, xác thực timestamp ±5 phút và chữ ký trên raw body theo tài liệu SePay; giới hạn body 16 KiB, giữ chế độ ApiKey cũ. Điều kiện tạo booking nhận secret tương ứng theo phương thức. Chưa cấu hình secret hoặc khởi động lại backend hiện chạy; webhook thực qua tunnel vẫn dùng phiên bản cũ.
+- Build integration vào artifacts/sepay-hmac-build PASS 0 cảnh báo/lỗi; HTTP security PASS chữ ký hợp lệ/sai, nội dung thay đổi, timestamp cũ/tương lai, thiếu chữ ký và API Key cũ. SQL sangtest PASS xác nhận booking bằng HMAC, webhook gửi lặp và cleanup fixture giả. TestServer không kiểm tra giới hạn body của server thực. Build mặc định thất bại do API đang chạy khóa DLL; build tách thư mục thành công. Chưa kiểm thử webhook SePay thật hoặc hành vi ký lại khi retry, chưa kiểm chứng nhận diện payment reference, chưa mở nút. Không migration/package.
+- File: SePayWebhookEndpoints.cs, BookingEndpoints.cs, BookingHttpSecurityTests.cs, BookingCreationTests.cs, checkpoint. Tiếp theo lưu secret qua user-secrets, cấu hình tài khoản/phương thức, xác minh database và khởi động phiên bản mới; kiểm thử SePay trước khi bật booking.
+
+### Kiểm tra cấu hình SePay sau tạo webhook
+- IN_PROGRESS: user-secrets đã có WebhookSecret và WebhookAuthMode=HmacSha256; chưa có AccountNumber, BankCode, WebhookEnabled hoặc Booking:Enabled. Không đọc hay ghi secret ra log. Đường hầm hoạt động, đường dẫn khác trả 404. Backend hiện đang chạy phiên bản cũ, kết nối cấu hình localhost:1436/SangRentalDb; kiểm tra SQL chỉ đọc thấy chưa có Bookings, BookingHolds hoặc customer_identity.Users, lịch sử EF chỉ có InitialCreate; còn 23 migration SangRentalDbContext và một migration CustomerIdentity. Chưa áp migration, chưa restart backend, chưa bật booking hay webhook. Cần rà soát migration và xung đột schema/dữ liệu hiện tại trước khi đề nghị quyền cập nhật database cụ thể; cần xác định chế độ SePay và tài khoản/ngân hàng người dùng chọn.
+- Người dùng xác nhận SePay chế độ tài khoản thật. Rà soát chỉ đọc SangRentalDb: 2 mẫu xe, 0 xe vật lý và 0 giá ngày; SystemSettings chưa có bảng. Đã sinh SQL review 23 migration tại artifacts/sepay-pending-migrations-review.sql (có thay index và thêm bảng/cột, cần CustomerIdentityInitial trước FK cuối); chưa xác minh toàn bộ xung đột schema, backup hoặc áp migration. Đang chờ tên ngân hàng; không yêu cầu số tài khoản hay secret qua chat.
+
+### Đính chính database ứng dụng đang chạy
+- Người dùng phản hồi admin có 5 mẫu và 2 mẫu có xe vật lý. Đã xác minh chuỗi tiến trình: PowerShell chạy scripts/run-api-sangtest.ps1, script ghi đè ConnectionStrings__SangRental sang 127.0.0.1:1436/sangtest trước khi chạy API 7261. Nhận định trước rằng API đang dùng SangRentalDb là sai: đó chỉ là database trong user-secrets khi không có biến môi trường ghi đè.
+- SQL chỉ đọc trực tiếp sangtest xác nhận 5 mẫu đang hoạt động, mỗi mẫu có 1 bản ghi giá; Vision 110 và Vario 150 mỗi mẫu có 1 xe vật lý, 3 mẫu còn lại chưa có. Bảng Bookings có 0 bản ghi, migration mới nhất BookingCustomerOwnership đã áp. Chưa sửa dữ liệu, migration, cấu hình hay tiến trình. Tiếp theo tiếp tục cấu hình SePay và kiểm tra tài khoản/ngân hàng, không áp migration sang SangRentalDb theo kết luận sai trước đó.
+
+### SePay TPBank
+- Người dùng xác nhận ngân hàng TPBank. Đã lưu SePay:BankCode=TPBank vào user-secrets, không bật webhook/booking hoặc restart. Tài liệu SePay xác nhận bank=TPBank và một số cách liên kết sử dụng mã TKP; cần biết tài khoản người dùng có yêu cầu TKP hay không. Mã đặt xe đang là tiền tố SR và 20 ký tự chữ-số; SePay cần cấu trúc nhận diện tương ứng để gửi trường code cho backend. Chưa kiểm thử SePay, chưa lưu số tài khoản; người dùng tự nhập vào user-secrets, không gửi qua chat.
+- Đã kiểm tra user-secrets có AccountNumber, BankCode, WebhookSecret và WebhookAuthMode, không in giá trị tài khoản/key. Chưa xác minh số tài khoản trùng webhook, cấu hình mã SR trên SePay hoặc yêu cầu TKP; backend hiện vẫn chưa cập nhật/bật. Theo tài liệu SePay, cấu hình nhận diện mã áp dụng toàn tài khoản; hướng dẫn thêm mẫu SR riêng (20 ký tự số và chữ), giữ mẫu sẵn có, và kiểm thử trước giao dịch thật.
+
+### Mã đơn XE theo ngày Việt Nam
+- COMPLETED cho thay đổi mã: booking mới dùng XE + yyMMdd theo UTC+7 + số thứ tự tối thiểu 3 chữ số, sau 999 là 1000; khóa ứng dụng SQL theo ngày trong transaction, giữ unique index và idempotency. Mã được dùng làm tham chiếu thanh toán, hiển thị kết quả và lịch sử tài khoản; SePay tiếp tục hỗ trợ mã SR cũ. Không migration/package, không sửa đơn cũ.
+- Build integration tách thư mục PASS 0 cảnh báo/lỗi; --booking-creation-sangtest PASS gồm 2 yêu cầu khác nhau đồng thời, đổi ngày 00:00 Việt Nam, 999→1000, webhook HMAC, retry và xác minh cleanup dữ liệu giả; --sepay-payments-sangtest PASS mã SR cũ/cleanup. Frontend typecheck và ESLint mục tiêu PASS, git diff --check PASS (cảnh báo CRLF). Chưa kiểm thử trực quan trình duyệt, SePay thật hoặc giới hạn body trên Kestrel. Sau kiểm thử đã restart API 7261 bằng scripts/run-api-sangtest.ps1, xác minh catalog trả HTTP 200 với 5 mẫu; tunnel root 404, webhook 503 vì chưa bật, booking chưa bật.
+- File: BookingCreationService.cs, SePayPaymentService.cs, BookingEndpoints.cs, BookingCreationTests.cs, Program.cs kiểm thử, booking-form.tsx, booking-history.tsx, booking.json, customer-auth.json. Cần cấu hình SePay nhận diện tiền tố XE (hậu tố tối thiểu 9 số gồm ngày 6 + thứ tự 3, tối đa 25 số), xác minh TKP, webhook và luồng thật trước bật thanh toán.
+
+### Tiếp tục kết nối webhook SePay
+- IN_PROGRESS: người dùng cho biết đã lưu cấu trúc mã XE trên SePay, chưa tự xác minh trên SePay. Đã bật SePay:WebhookEnabled trong user-secrets và khởi động lại API qua scripts/run-api-sangtest.ps1, vẫn dùng sangtest; API catalog HTTP 200. Tunnel root 404, webhook không chữ ký 401, yêu cầu thử có chữ ký HMAC đúng và id=0 trả 400 xác nhận đi qua xác thực rồi bị chặn trước database. Chưa xác minh chữ ký do SePay thực gửi, code được nhận diện, tài khoản TPBank/TKP hoặc giao dịch thật; booking và nút UI vẫn tắt. Webhook đang công khai và bật, có thể ghi giao dịch SePay thật phù hợp vào sangtest; cần theo dõi đối soát, không tự nhận tiền. SePay Gửi thử thường dùng id=0 nên API trả 400 theo validation và không có nghĩa kết nối hỏng.
+
+### Chẩn đoán SePay gửi thử 401
+- IN_PROGRESS: SePay gửi thử trả 401; giờ UTC máy khớp đồng hồ phiên, API hoạt động và mode HMAC có cấu hình. Thêm log phân loại nguyên nhân từ chối HMAC chỉ gồm lý do tổng quát, không ghi secret, chữ ký, header hoặc nội dung; build cô lập PASS 0 lỗi/cảnh báo, HTTP security PASS sau cố định chế độ ApiKey trong fixture để không phụ thuộc user-secrets. Đã restart API sangtest và kiểm tra 401 không header tạo log phân loại. Cần người dùng bấm Gửi thử lần nữa rồi xem log phân loại mới; chưa xác định được nguyên nhân SePay 401, chưa xác minh provider thật hoặc bật booking.
+- Người dùng gửi lại: backend ghi nhận sai chữ ký, các header hiện diện và đúng khuôn dạng. Secret trong user-secrets có độ dài 91, khác độ dài 64 của key đã hướng dẫn tạo; khả năng clipboard đã bị thay trước khi lưu. Không ghi giá trị secret, nội dung hay chữ ký. Cần tạo key mới, lưu trên máy rồi dán cùng key vào cấu hình SePay, restart API và gửi thử; chưa kết luận chắc chắn trước kiểm tra.
+- Người dùng đã lưu key mới trên SePay và gửi thử trước khi backend được restart. Kiểm tra user-secrets có key đúng dạng 64 ký tự hex (không in key); đã restart API qua script sangtest, catalog HTTP 200, webhook không chữ ký 401 như mong đợi. Chờ người dùng gửi thử lại sau restart; chưa xác minh key SePay trùng hoặc xử lý thành công.
+- Người dùng gửi thử sau restart nhận HTTP 400; endpoint chỉ trả 400 sau khi HMAC được xác thực hoặc dữ liệu JSON/transaction không hợp lệ, không có log HMAC reject mới. Theo SePay, payload thử thường id=0 và endpoint từ chối id<=0; chưa quan sát payload nên chưa khẳng định chính xác nguyên nhân 400. Đã mở giao diện bằng frontend/.env.local BOOKING_UI_ENABLED=true; trang chủ hiện link, trang form Vision HTTP 200. Backend Booking:Enabled vẫn tắt: chỉ xem/nhập form, gửi đơn chưa hoạt động; chưa thanh toán thật. SQL sangtest chỉ đọc có địa chỉ cửa hàng và 2 xe sẵn sàng. Cần xác minh tài khoản TPBank/TKP, payload provider, cho phép tạo đơn khi đủ điều kiện và kiểm thử toàn luồng.
+
+### Bật đặt xe Development theo yêu cầu
+- IN_PROGRESS: người dùng yêu cầu mở backend đặt xe. Đã đặt Booking:Enabled=true trong user-secrets Development và restart API 7261 bằng scripts/run-api-sangtest.ps1; database là sangtest, SePay live TPBank và webhook HMAC vẫn bật. Catalog HTTP 200; POST qua proxy frontend với phương án thanh toán giả không hợp lệ trả HTTP 400 (không còn 503), không tạo đơn hoặc chuyển tiền. Giao diện đã bật từ trước. Lần kiểm tra đầu dùng tham số PowerShell 7 không có trong Windows PowerShell thất bại, đã sửa lệnh kiểm tra và nhận 400.
+- Chưa kiểm thử tạo booking thật qua browser/backend, SePay với giao dịch thực, tài khoản TPBank/TKP, Google Routes thật hoặc code từ provider. Mã QR khi tạo đơn sử dụng tài khoản thật; cần người dùng tự kiểm tra, chưa chuyển tiền trong bước này. Không migration/package hoặc tạo dữ liệu mới trong database. Tiếp theo người dùng thử tạo đơn trên trang chủ, quan sát lỗi/giá/mã; xác minh luồng chuyển tiền trước khi coi là sẵn sàng.
+ 
+### Xem trước ảnh giấy đăng ký xe — 21/12/2026
+- COMPLETED trong phạm vi giao diện: vùng chọn ảnh có ảnh thu nhỏ, tên tệp, nút thay và bỏ ảnh; giữ cách gửi tệp hiện có và giải phóng URL xem trước. File: admin/sangrental-admin/components/vehicle-intake.tsx; không thêm package.
+- Kiểm thử: ESLint file mục tiêu PASS; admin typecheck PASS. Chưa kiểm thử trực quan trên trình duyệt hoặc gửi ảnh tới backend. Không thay đổi database.
+ 
+### Bộ chọn thời gian nhận xe — 21/12/2026
+- IN_PROGRESS: đã thay trường nhận xe bằng lịch tiếng Việt, chọn giờ/phút theo GMT+7, vô hiệu hóa ngày giờ đã qua; kiểm tra lại khi gửi và xem voucher. Backend đã có kiểm tra thời gian nhận mới trong tương lai. File: frontend/src/components/catalog/pickup-picker.tsx, booking-form.tsx, messages/booking.json. Không thêm package.
+- Kiểm thử: frontend typecheck và ESLint mục tiêu PASS trước bổ sung đồng hồ cập nhật; chưa kiểm thử trình duyệt hoặc gửi booking thật. Bước tiếp theo: kiểm thử giao diện và các trường hợp qua phút/ngày trên browser.
+ 
+### Xác thực thông tin liên hệ đặt xe — 21/12/2026
+- IN_PROGRESS: bổ sung kiểm tra và lỗi inline cho số điện thoại/email trong biểu mẫu đặt xe, chặn gửi khi không hợp lệ; số điện thoại theo quy tắc backend hiện có, email theo kiểm tra của trình duyệt và backend. File: frontend/src/components/catalog/booking-form.tsx, frontend/src/messages/booking.json. Không thêm package.
+- Kiểm thử: frontend typecheck, ESLint mục tiêu và git diff --check PASS. Chưa kiểm thử tương tác trình duyệt hoặc gửi đơn thật. Bước tiếp theo: xác minh nhập sai/sửa lại và gửi biểu mẫu trên browser.
+ 
+### Sắp xếp trường đặt xe — 21/12/2026
+- COMPLETED: đưa địa điểm nhận xe sau email, đặt thời gian nhận và trả cạnh nhau trên màn hình từ kích thước sm; màn hình nhỏ vẫn xếp dọc. File: frontend/src/components/catalog/booking-form.tsx; không thêm package.
+- Kiểm thử: ESLint mục tiêu và git diff --check PASS. Chưa kiểm tra trực quan trên trình duyệt.
+ 
+### Bộ chọn thời gian trả xe — 21/12/2026
+- IN_PROGRESS: dùng cùng giao diện lịch và giờ cho thời gian trả xe, vô hiệu hóa thời điểm trước hoặc bằng thời gian nhận; thay đổi giờ nhận sẽ xóa lựa chọn trả cũ. File: frontend/src/components/catalog/pickup-picker.tsx, booking-form.tsx, messages/booking.json. Không thêm package.
+- Kiểm thử: frontend typecheck, ESLint mục tiêu và git diff --check PASS. Chưa kiểm thử trực quan hoặc qua browser; cần kiểm tra chọn ngày, giờ và thay đổi thời gian nhận.
+### Ngày sinh và bố cục địa điểm đặt xe — 21/12/2026
+- IN_PROGRESS: thêm ngày sinh tùy chọn vào form, API, booking và migration bổ sung cột nullable; giữ fingerprint cũ khi không có ngày sinh. Địa điểm nhận/trả cạnh nhau trên màn hình đủ rộng. Đã thêm kiểm tra tích hợp ngày sinh và xung đột yêu cầu. Không thêm package.
+- Frontend typecheck và ESLint mục tiêu PASS. Backend build Release ngoài sandbox PASS 0 lỗi/cảnh báo sau khi sandbox từ chối ghi obj. Migration chưa áp dụng, không ghi database; chưa kiểm thử SQL hoặc browser. Cần kiểm thử tích hợp trên database được phép sau khi migration được duyệt và kiểm tra giao diện.
+- File: Booking.cs, BookingEndpoints.cs, BookingCreationService.cs, snapshot, migration BookingDateOfBirth, BookingCreationTests.cs, booking-form.tsx, booking.json, checkpoint.
+
+### Giờ nhận xe từ 07:00 — 21/12/2026
+- IN_PROGRESS: bộ chọn và backend chặn giờ nhận trước 07:00 giờ Việt Nam; kiểm tra khi xem voucher/gửi đơn, giữ khả năng thử lại đơn đã tạo. Không giới hạn thêm giờ trả. File: pickup-picker.tsx, booking-form.tsx, booking.json, BookingCreationService.cs, BookingCreationTests.cs. Không thêm package hoặc migration.
+- Build integration Release PASS 0 lỗi/cảnh báo; frontend typecheck và ESLint mục tiêu PASS. Đã thêm kiểm thử biên 06:59/07:00 nhưng chưa chạy SQL do migration ngày sinh trước đó chưa được phép áp dụng; chưa kiểm thử browser hoặc restart backend đang chạy. Cần kiểm thử sau khi database được cập nhật có phép.
+
+### Giao diện chọn giờ — 21/12/2026
+- IN_PROGRESS: thay danh sách mặc định bằng hai bảng nút chọn giờ/phút có cuộn, trạng thái chọn và vô hiệu hóa; giữ giới hạn giờ hiện có cho nhận/trả. File: frontend/src/components/catalog/pickup-picker.tsx; không thêm package.
+- Kiểm thử: frontend typecheck, ESLint mục tiêu và git diff --check PASS. Chưa kiểm thử trực quan, bàn phím hoặc thiết bị di động trên browser.
+
+### Giao diện form đặt xe theo mẫu — 21/12/2026
+- IN_PROGRESS: dựa trên docs/form-booking, bố trí form thành các nhóm lịch trình, thông tin liên hệ và thanh toán, kèm tóm tắt xe/lịch trình cập nhật theo nhập liệu; giữ luồng API, validation và kết quả hiện có. Không đưa giá, phụ phí, chính sách hay xác nhận giả từ mẫu vào sản phẩm. File: frontend/src/components/catalog/booking-form.tsx, frontend/src/app/dat-xe/[code]/page.tsx, frontend/src/messages/booking.json. Không thêm package.
+- Kiểm thử: frontend typecheck, ESLint mục tiêu và git diff --check PASS. Chưa kiểm thử trực quan, responsive, bàn phím hoặc gửi đơn trên browser. Migration ngày sinh trước đó vẫn chưa áp dụng; cần kiểm thử tích hợp trên database được phép.
+
+### Sửa lỗi trang đặt xe đọc ảnh — 21/12/2026
+- COMPLETED: API chi tiết trả images thay vì primaryImage; trang lấy ảnh đầu tiên an toàn và sửa kiểu dữ liệu chi tiết, tránh crash khi thiếu ảnh. File: frontend/src/app/dat-xe/[code]/page.tsx, frontend/src/lib/catalog/types.ts; không thêm package.
+- Kiểm thử: frontend typecheck, ESLint mục tiêu, git diff --check PASS; trang đặt xe một mẫu hiện có trên localhost:3000 HTTP 200, HTML có form và tóm tắt. Chưa kiểm thử gửi đơn hoặc trực quan trên browser. Migration ngày sinh vẫn chưa áp dụng.
+
+### Lịch chọn nhận và trả theo mẫu — 21/12/2026
+- IN_PROGRESS: thiết kế lịch hai cột với giờ nhanh, giờ/phút, phút tùy chọn, xác nhận/hủy và bố cục di động; giữ giờ nhận từ 07:00 và trả sau nhận. File: frontend/src/components/catalog/pickup-picker.tsx, frontend/src/messages/booking.json; không thêm package.
+- Kiểm thử: frontend typecheck, ESLint mục tiêu, git diff --check PASS; trang localhost HTTP 200. Chưa kiểm thử tương tác browser, bàn phím và di động; cần xác minh trước hoàn tất.
+
+### Giờ nhận xe từ 06:00 — 21/12/2026
+- IN_PROGRESS: đổi giới hạn giờ nhận sang 06:00 trên UI và backend; bảng giờ nhận ẩn 00–05, giờ trả giữ nguyên; cập nhật kiểm thử biên 05:59/06:00. File: pickup-picker.tsx, booking-form.tsx, booking.json, BookingCreationService.cs, BookingCreationTests.cs. Không thêm package/migration.
+- Kiểm thử: backend integration build Release PASS 0 lỗi/cảnh báo; frontend typecheck và ESLint mục tiêu PASS. Chưa chạy test SQL vì migration ngày sinh chưa được phép áp dụng; chưa kiểm thử browser hoặc khởi động lại backend đang chạy.
+
+### Làm nổi bật ngày giờ đã chọn — 21/12/2026
+- IN_PROGRESS: trình bày ngày, giờ đã xác nhận nổi bật cùng biểu tượng lịch, đồng hồ và múi giờ Việt Nam cho cả nhận và trả xe. File: frontend/src/components/catalog/pickup-picker.tsx; không thêm package.
+- Kiểm thử: frontend typecheck, ESLint mục tiêu và git diff --check PASS. Chưa kiểm thử trực quan hoặc tương tác browser.
+
+### Chẩn đoán thông báo đặt xe — 21/12/2026
+- IN_PROGRESS: thông báo cũ gộp mọi lỗi 4xx thành hết xe; chưa có mã lỗi lần người dùng gặp trong log. Proxy nay chỉ chuyển tiếp mã lỗi cho phép, giao diện phân biệt xe không trống, lỗi tính phí giao, dữ liệu, mẫu và xung đột. File: frontend/src/app/api/booking-submit/route.ts, booking-form.tsx, booking.json, frontend/tests/booking-errors.test.mjs, next-server-loader.mjs. Không package/migration.
+- Kiểm thử: typecheck, ESLint mục tiêu PASS; kiểm thử proxy lỗi/không lộ nội dung PASS (Node cảnh báo experimental loader). Chưa xác định nguyên nhân yêu cầu cụ thể, chưa thử tạo đơn hoặc truy cập/sửa database; cần người dùng thử lại và đọc thông báo mới. Lỗi phí giao có thể xảy ra khi địa chỉ nhận khác địa chỉ cửa hàng và không tính được khoảng cách; không khẳng định đây là lỗi thực tế.
+
+### Hiển thị mã ưu đãi tự động — 21/12/2026
+- IN_PROGRESS: API chỉ đọc danh sách mã công khai theo mẫu, form tự tải và khóa chọn trước khi có lịch; sau khi có lịch tự tải điều kiện qua quote, vô hiệu mã không hợp lệ và bỏ lựa chọn khi đổi lịch. Mỗi nhóm chỉ chọn một mã; backend vẫn kiểm tra lại khi tạo đơn. File: PublicPricingQueryService.cs, PublicPricingEndpoints.cs, frontend/src/app/api/catalog/[code]/vouchers/route.ts, booking-form.tsx, booking.json, BookingCreationTests.cs. Không thêm package/migration.
+- Kiểm thử: backend integration build Release PASS 0 lỗi/cảnh báo, frontend typecheck, ESLint mục tiêu và git diff --check PASS. Đã thêm test danh sách/điều kiện nhưng chưa chạy SQL vì migration ngày sinh còn chờ duyệt; chưa kiểm thử browser hoặc restart backend. API đang chạy cũ chưa có endpoint mới; restart phiên bản mới trước khi xử lý migration có thể làm lỗi booking do thiếu cột DateOfBirth. Quote chỉ kiểm tra sơ bộ lượt đã dùng, đặt đơn kiểm tra thêm lượt đang giữ và đồng thời; không cam kết mã còn lượt khi gửi.
+
+### Sửa lỗi tải mã ưu đãi trên backend hiện tại — 21/12/2026
+- IN_PROGRESS: xác định endpoint danh sách mới trả 404 do backend đang chạy bản cũ; proxy dùng quote hiện có để lấy danh sách khi gặp 404, luôn vô hiệu các mã đến khi kiểm tra lịch thực. File: frontend/src/app/api/catalog/[code]/vouchers/route.ts, frontend/tests/voucher-list.test.mjs. Không restart backend, không thay DB/package.
+- Kiểm thử: endpoint localhost danh sách HTTP 200, trả 2 mã và đều khóa trước chọn lịch; quote lịch giả lập HTTP 200 trả 2 mã; test fallback/không lộ eligibility PASS, frontend typecheck và ESLint mục tiêu PASS. Chưa kiểm thử tương tác browser hoặc gửi đơn; migration ngày sinh vẫn chưa áp dụng.
+
+
+### Gi? l?m vi?c nh?n v? tr? xe ? 21/12/2026
+- IN_PROGRESS: gi?i h?n c? nh?n v? tr? t? 06:00 ??n 20:00 gi? Vi?t Nam, bao g?m 20:00; UI kh?a l?a ch?n ngo?i khung, backend ki?m tra y?u c?u m?i v? gi? retry ??n c?. ?? b? sung test bi?n SQL nh?ng ch?a ch?y. Kh?ng th?m package ho?c migration.
+- Typecheck v? ESLint frontend PASS; build integration Release PASS v?i 7 c?nh b?o sao ch?p file ??ng th?i. Ch?a ki?m th? browser ho?c SQL; backend hi?n ch?y b?n c?, ch?a restart v? migration ng?y sinh ch?a ?p d?ng. git diff --check to?n repo b?o whitespace c? s?n trong checkpoint. B??c ti?p theo: x? l? migration ?? ch? duy?t, kh?i ??ng backend m?i v? ki?m th? SQL/browser.
+- File: pickup-picker.tsx, booking-form.tsx, booking.json, BookingCreationService.cs, BookingCreationTests.cs, checkpoint.
+
+### Lịch chọn ngày sinh — 21/12/2026
+- IN_PROGRESS: thay ô ngày mặc định bằng lịch chọn tháng/năm và ngày, hiển thị định dạng ngày/tháng/năm, cho phép xóa và chặn ngày tương lai; ngày sinh vẫn không bắt buộc. Không thay đổi database hay package.
+- Kiểm thử: frontend TypeScript và ESLint mục tiêu PASS. Chưa kiểm thử trực quan, bàn phím hoặc trình duyệt di động; cần xác minh các tương tác này. Migration ngày sinh vẫn chưa áp dụng.
+- File: frontend/src/components/catalog/birth-date-picker.tsx, booking-form.tsx, frontend/src/messages/booking.json, checkpoint.
+
+### Giao diện thẻ voucher — 21/12/2026
+- IN_PROGRESS: trình bày voucher dạng vé có phần trăm giảm giá, mã, nhóm, điều kiện và dấu chọn; giữ nguyên điều kiện chọn và xử lý mã. Không thêm package hoặc thay đổi database.
+- Kiểm thử: frontend TypeScript và ESLint mục tiêu PASS. Chưa kiểm tra trực quan, tương tác trình duyệt hoặc thiết bị di động.
+- File: frontend/src/components/catalog/booking-form.tsx, checkpoint. Bước tiếp theo: kiểm tra giao diện và trạng thái chọn trên browser.
+
+### Voucher theo ảnh tham khảo — 21/12/2026
+- IN_PROGRESS: đổi thẻ sang bố cục vé với nền chuyển màu, mức giảm lớn, viền răng cưa, thông tin và biểu tượng; giữ nguyên dữ liệu, điều kiện và trạng thái chọn, không thêm nhãn quảng bá giả. Không thêm package hoặc sửa database.
+- TypeScript và ESLint mục tiêu PASS. Chưa kiểm thử trực quan hoặc tương tác trên browser và di động. Tiếp theo kiểm tra hiển thị, chọn và trạng thái không khả dụng.
+- File: frontend/src/components/catalog/booking-form.tsx, frontend/src/messages/booking.json, checkpoint.
+
+### Sửa mép và chữ trên thẻ voucher — 21/12/2026
+- IN_PROGRESS: bỏ chi tiết mép tròn chồng lên mức giảm, tăng vùng hiển thị và sửa đường răng cưa ở ranh giới hai phần thẻ. Giữ nguyên điều kiện và xử lý voucher; không thêm package.
+- TypeScript và ESLint mục tiêu PASS; chưa kiểm tra trực quan hoặc tương tác browser, di động. Tiếp theo kiểm tra hiển thị với các mức giảm và độ rộng màn hình khác nhau.
+- File: frontend/src/components/catalog/booking-form.tsx, checkpoint.
+
+### Ảnh CCCD và giấy phép lái xe khi đặt — 21/12/2026
+- BLOCKED: người dùng yêu cầu hai ảnh tùy chọn hoặc bổ sung khi nhận xe. OPEN-07 tại docs/decisions/OPEN_QUESTIONS.md vẫn chặn module giấy tờ do chưa chốt cơ sở pháp lý và thời hạn lưu; API booking chưa có upload hồ sơ khách. Không thêm ô tải giả hoặc thu thập ảnh, không đổi database/package.
+- Cần chốt chính sách OPEN-07 và thông báo xử lý dữ liệu; sau đó triển khai lưu private mã hóa, phân quyền, audit, chống gửi trùng và luồng bổ sung lúc bàn giao, kèm kiểm thử bảo mật/SQL/browser. Chưa chạy kiểm thử vì chưa sửa code.
+- Người dùng xác nhận lưu 60 ngày tính từ ngày khách trả xe. Chưa thể thực thi chính xác vì chưa có luồng ghi nhận trả xe thực tế và xử lý tài liệu khách; các trường hợp đơn hủy/không trả xe và căn cứ xử lý dữ liệu vẫn chưa được chốt. Chưa thu thập ảnh hoặc thay đổi database.
+- Người dùng xác nhận thêm: đơn hủy lưu 60 ngày từ ngày hủy. Đã kiểm tra storage có primitive ảnh private mã hóa, nhưng booking chưa có upload hồ sơ, truy xuất được phân quyền/audit, ngày trả/hủy thực tế hay cơ chế xóa file đã cam kết; storage hiện chỉ có DeleteUncommittedAsync. Cần triển khai và kiểm thử toàn bộ trước khi thu thập, không coi xác nhận thời hạn là đã hoàn thành. Chưa sửa code hay database.
+- Người dùng bổ sung: đơn hết hạn giữ chỗ/không đến nhận lưu 60 ngày từ ngày hết hạn. IN_PROGRESS: thêm quy tắc tính 60 ngày theo sự kiện trả thực tế, hủy hoặc hết hạn, từ chối các mốc xung đột; thêm primitive xóa idempotent chỉ dành cho ảnh CCCD/GPLX vào cả storage local và R2, không được gọi tự động hoặc tiếp nhận giấy tờ hiện tại.
+- Kiểm thử: build integration Release PASS 0 cảnh báo/lỗi; test quy tắc lưu PASS; 65 kiểm tra media không SQL PASS (local và R2 giả lập, có kiểm tra phạm vi xóa và lặp lại). Chưa tạo bảng, migration, API upload/xem, audit, worker hết hạn, sự kiện trả/hủy thực tế, UI hay kiểm thử SQL/browser; chưa thay đổi database. Tiếp theo triển khai metadata gắn booking và hợp đồng upload/an toàn truy cập, tạo worker đối soát xóa, gắn mốc trả/hủy thực tế và kiểm thử trước khi bật.
+- File mới: backend/SangRental.Domain/CatalogFleet/BookingDocumentRetention.cs, tests/SangRental.Identity.Integration/BookingDocumentRetentionTests.cs. File sửa: MediaContracts.cs, LocalMediaStorage.cs, R2MediaStorage.cs, MediaTests.cs, R2MediaTests.cs, Program.cs kiểm thử, checkpoint. Không thêm package.
+
+### Gợi ý địa điểm nhận và trả — 21/12/2026
+- IN_PROGRESS: thêm gợi ý cố định các địa danh Đà Nẵng cho hai ô, lọc từ một ký tự có hoặc không dấu, hỗ trợ bàn phím và cho phép nhập địa chỉ khác. Giá trị gửi API giữ dạng chuỗi, không đổi logic phí. Các địa danh rộng vẫn cần khách ghi rõ điểm hẹn.
+- TypeScript và ESLint mục tiêu PASS. Chưa kiểm thử tương tác browser, cảm ứng, trình đọc màn hình, Google Routes hay tính phí thực tế; chưa xác minh từng điểm hẹn trên bản đồ. Không thêm package hoặc thay đổi database.
+- File: frontend/src/components/catalog/location-input.tsx, booking-form.tsx, frontend/src/messages/booking.json, checkpoint. Tiếp theo kiểm thử chọn/nhập tự do và tính phí thực tế.
+
+### Không chọn hai voucher cùng loại — 21/12/2026
+- IN_PROGRESS: chọn 3NGAY rồi 7NGAY sẽ thay mã cũ vì cùng EligibilityKind; vẫn loại trừ cùng GroupName và cho chọn loại khác. Backend cũng từ chối gửi đồng thời hai mã cùng loại dù tên nhóm khác nhau; không đổi database/package.
+- Test voucher backend 25 checks PASS, gồm hai mã Duration khác nhóm; test frontend thay mã cùng loại/nhóm, bỏ chọn và giữ loại khác PASS. Build integration/API, TypeScript và ESLint PASS. Đã restart API Development sangtest, HTTP anonymous 401 xác nhận API lắng nghe; chưa kiểm thử browser hoặc tạo booking SQL sau thay đổi.
+- File: VoucherSelection.cs, PricingTests.cs, booking-form.tsx, voucher-selection.ts, voucher-selection.test.mjs, booking.json, checkpoint.
+
+### Màu voucher theo loại điều kiện — 21/12/2026
+- IN_PROGRESS: API danh sách và báo giá trả EligibilityKind; frontend dùng màu cố định theo loại Duration, ReturningCustomer, OnlinePayment, không dựa vào thứ tự hoặc số ngày. Proxy fallback giữ tương thích API cũ. Không thêm package hoặc migration.
+- TypeScript, ESLint, test fallback proxy PASS; build integration Release PASS 0 lỗi/cảnh báo. Chưa chạy SQL hoặc browser. Backend đang chạy phiên bản cũ chưa trả loại điều kiện, nên màu theo loại chưa có hiệu lực cho đến khi cập nhật backend; migration ngày sinh trước đó vẫn chưa áp dụng, không restart tùy tiện.
+- File: PublicPricingContracts.cs, PublicPricingQueryService.cs, frontend/src/app/api/catalog/[code]/vouchers/route.ts, frontend/src/components/catalog/booking-form.tsx, checkpoint. Tiếp theo xử lý migration chờ duyệt, chạy API mới và kiểm thử các loại voucher thực tế.
+
+### Kích hoạt màu voucher theo loại — 21/12/2026
+- IN_PROGRESS: theo phê duyệt, kiểm tra 127.0.0.1:1436/sangtest, áp riêng BookingDateOfBirth bằng SQL tương đương migration trong transaction và ghi EF history; xác minh cột nullable và history. Khởi động lại API Development bằng scripts/run-api-sangtest.ps1.
+- Kiểm tra HTTP thực tế: catalog thành công, API và proxy danh sách trả 3NGAY/7NGAY là Duration, KHACHCU là ReturningCustomer; quote 9 ngày cũng trả loại chính xác. Frontend quy định Duration màu cam, ReturningCustomer màu xanh. Chưa kiểm tra trực quan hoặc tương tác browser; chưa kiểm thử thanh toán hay tạo đơn. Không thêm package.
+- File: checkpoint; database sangtest thay đổi schema theo phê duyệt. Tiếp theo tải lại trang và kiểm tra màu trong trình duyệt.
+
+### Ảnh minh họa GPLX — 21/12/2026
+- IN_PROGRESS: dùng GPLX.jpg người dùng cung cấp làm ảnh mặc định; ảnh khách chọn thay hình minh họa để xem trước cục bộ, không gửi ảnh minh họa. Hai trường dùng cùng logic xem trước.
+- TypeScript và ESLint mục tiêu PASS; SHA-256 ảnh sao chép khớp nguồn, HTTP localhost trả 200. Chưa kiểm tra trực quan browser hoặc upload thật. Không thêm package/database.
+- File: frontend/public/images/driving-license-placeholder.jpg, frontend/src/components/catalog/booking-document-fields.tsx, frontend/src/messages/booking.json, checkpoint.
+
+### Ảnh minh họa CCCD — 21/12/2026
+- IN_PROGRESS: dùng ảnh frontid.jpg do người dùng cung cấp làm hình minh họa khi chưa chọn CCCD; khi chọn ảnh hiển thị xem trước ngay trong trình duyệt, không gửi ảnh minh họa như giấy tờ. FileReader được hủy khi đổi ảnh/thoát.
+- TypeScript, ESLint mục tiêu PASS; ảnh trong public có SHA-256 khớp ảnh nguồn và HTTP localhost trả 200. Chưa kiểm tra tương tác trực quan browser hoặc upload thật. Không thêm package/database.
+- File: frontend/public/images/identity-card-placeholder.jpg, frontend/src/components/catalog/booking-document-fields.tsx, frontend/src/messages/booking.json, checkpoint.
+
+### Bật hai trường giấy tờ trên sangtest — 21/12/2026
+- IN_PROGRESS: theo yêu cầu bật lại của người dùng sau khi đã nêu sangtest/Development, bật NEXT_PUBLIC_BOOKING_DOCUMENTS_ENABLED cho frontend và Admin, BookingDocuments:Enabled và RetentionEnabled trong scripts/run-api-sangtest.ps1; đã restart API. Không thay production hoặc database.
+- Kiểm tra thực tế: API upload thiếu token trả 401 (thay vì 503); proxy frontend gửi token giả tới API và nhận 401; chưa tải giấy tờ thật, chưa xác minh trực quan browser hoặc toàn luồng trên runtime. Test SQL/HTTP với ảnh giả trước đó PASS.
+- Cảnh báo: đang dùng database test sangtest và lưu local Development; chưa xác minh khóa/backup vận hành hoặc chốt OPEN-07, không coi đây là production-ready. Đơn hủy thủ công chưa có luồng, chỉ đã kiểm thử hết hold và trả xe. Không thêm package hoặc migration.
+- File: scripts/run-api-sangtest.ps1, frontend/.env.local, admin/sangrental-admin/.env.local, checkpoint. Tiếp theo xác minh browser với ảnh giả, storage và legal trước production.
+
+### Yêu cầu bật upload giấy tờ thật — 21/12/2026
+- BLOCKED: người dùng yêu cầu bật thu thập thật; API đang chạy qua scripts/run-api-sangtest.ps1, script ép database sangtest và Development dùng LocalMediaStorage. Đây là môi trường test, chưa xác minh nơi lưu và khóa cho dữ liệu thật, chưa hoàn tất duyệt pháp lý OPEN-07 hoặc kiểm thử end-to-end browser trên cấu hình vận hành. Không bật upload thật trên test; không đổi config/database trong bước này.
+- Cần xác định môi trường/database vận hành và hoàn tất các điều kiện lưu trữ/khóa, pháp lý; kiểm thử end-to-end ảnh giả trước bật. Hai field giao diện đã có sẵn sau feature flag.
+
+### Kiểm thử upload CCCD/GPLX — 21/12/2026
+- IN_PROGRESS: SQL sangtest với hai ảnh giả PASS tải đồng thời/lặp, đọc nguyên bản, xóa sau 60 ngày hết hold và xóa lặp; HTTP TestServer + SQL + storage local giả PASS upload hai ảnh, chặn anonymous xem danh sách, Admin xem từng ảnh, audit hai lần xem. Fixture SQL và các file ảnh giả đã xóa theo phạm vi. Runner --booking-documents-sangtest PASS; build integration, proxy test, HTTP security và 70 media checks không SQL PASS.
+- Chưa kiểm thử xuyên suốt browser → Next proxy → API thật → storage cấu hình thực; chưa xác minh Kestrel/proxy giới hạn request (TestServer cảnh báo không hỗ trợ); chưa xác minh R2/provider và khóa lưu trữ vận hành, OPEN-07 vẫn yêu cầu rà soát pháp lý. Chưa bật thu thập ảnh thật và chưa thay đổi cấu hình runtime.
+- File: BookingDocumentHttpSqlTests.cs, BookingDocumentSqlTests.cs, BookingCreationTests.cs, Program.cs, checkpoint; không thêm package hoặc migration. Tiếp theo hoàn tất test browser với dữ liệu giả, xác minh storage/keys và pháp lý trước bật.
+
+### Kiểm thử và bật thu hồi xe trên sangtest — 21/12/2026
+- IN_PROGRESS: đã bật BookingReturns chỉ trong scripts/run-api-sangtest.ps1; nút hiển thị trong Admin development (production vẫn cần NEXT_PUBLIC_BOOKING_RETURNS_ENABLED). Đã khởi động lại API Development qua script, port 7261 lắng nghe, endpoint Admin không đăng nhập trả 401; Admin dev port 3001 trả redirect. Không deploy production, không thay database thật.
+- Bộ test --booking-return-sangtest PASS: từ chối Staff, từ chối thiếu CSRF, 2 yêu cầu đồng thời thành công idempotent, đúng 1 audit và 1 history, xe ReturnInspection, hạn xóa giấy tờ 60 ngày từ thời điểm xác nhận; cleanup fixture xác nhận PASS. Booking HTTP security không SQL trước đó PASS anonymous, build integration PASS. ESLint mục tiêu PASS trước chỉnh điều kiện hiển thị cuối cùng; chưa kiểm tra browser thực hoặc end-to-end với đăng nhập thật.
+- Đã thêm BookingReturnTests.cs và chế độ runner riêng, fixture chỉ scoped dữ liệu giả; scripts/run-api-sangtest.ps1, booking-list.tsx và checkpoint. Chưa xác minh trạng thái tiền thực tế; thông báo nói rõ số tiền theo đơn và chỉ nhắc kiểm tra/thu. Chưa bật upload giấy tờ thật.
+- Tiếp theo: kiểm tra Admin đăng nhập thật và SweetAlert2 trên đơn phù hợp; kiểm tra allocation và các ca ngoại lệ trước production. Fixture giả cũ từ runner tổng hợp trước đó có thể còn trong sangtest, không tự xóa khi chưa kiểm kê.
+
+### Xác nhận thu hồi xe — 21/12/2026
+- IN_PROGRESS: đã thêm nút Admin và SweetAlert2 nhắc khoản còn lại theo đơn; endpoint Admin yêu cầu HTTPS/CSRF, ghi audit dưới khóa SQL, trả kết quả idempotent, chuyển xe sang ReturnInspection, tính hạn xóa giấy tờ 60 ngày; không xác nhận đã thu tiền. Banner không đếm đơn đã ghi nhận thu hồi.
+- Chức năng chưa bật: API cần BookingReturns:Enabled, nút cần NEXT_PUBLIC_BOOKING_RETURNS_ENABLED. Cần migration BookingDocuments trên database đích; sangtest đã có, không áp vào database khác. Chưa kiểm thử SQL/concurrency/idempotency/CSRF quyền Admin hoặc browser; còn fixture giả từ runner trước cần kiểm tra. Không dùng vận hành trước khi hoàn thành kiểm thử và kiểm tra ảnh hưởng allocation.
+- Build API và integration PASS; TypeScript, ESLint PASS; HTTP security không SQL PASS có kiểm tra chặn anonymous. Chưa kiểm thử nút trên browser. Không thêm package hoặc migration.
+- File: BookingEndpoints.cs, booking-list.tsx, BookingHttpSecurityTests.cs, checkpoint. Tiếp theo bổ sung SQL/HTTP tests kiểm tra đồng thời, phân quyền, CSRF, audit, trạng thái xe, hạn xóa và số tiền; giải quyết fixture test, xác minh browser trước bật.
+
+### Nhắc thu hồi xe và xác nhận trả — 21/12/2026
+- IN_PROGRESS: theo yêu cầu mới, thêm API Admin đếm đơn Confirmed đến giờ trả và banner trong danh sách đơn, cập nhật 60 giây. Đây là cảnh báo trong trang, chưa phải thông báo toàn Admin; hiện đếm theo giờ dự kiến, chưa loại xe đã trả vì chưa có mốc xác nhận.
+- Build API, TypeScript và ESLint mục tiêu PASS; chưa kiểm thử HTTP authorization/browser. Chưa có nút SweetAlert2, endpoint xác nhận, lưu/audit/idempotency/concurrency, cập nhật mốc xóa giấy tờ hoặc số dư thu thực tế. DueAtPickup là số tiền dự kiến, không chứng minh còn nợ; không báo đã thu tiền. Chưa áp migration hoặc bật ảnh thật.
+- File: BookingEndpoints.cs, admin/sangrental-admin/components/booking-list.tsx, checkpoint. Tiếp theo xây dựng xác nhận thu hồi theo yêu cầu, bảo đảm khóa đồng thời/audit và không nhầm khoản dự kiến với số dư đối soát, nối hạn xóa giấy tờ và kiểm thử.
+
+### Mốc trả xe — 21/12/2026
+- IN_PROGRESS: bổ sung quy tắc domain phân biệt nhận xe thực tế (Active → ReturnInspection) và hoàn tất kiểm tra (ReturnInspection → UsageCompleted), từ chối thời điểm tương lai và trường hợp thiếu kiểm tra/bằng chứng/xác nhận hoặc ngoại lệ xử lý. Đây mới là quy tắc độc lập, chưa lưu mốc, chưa có API/UI, chưa gắn xóa giấy tờ, không thay đổi database.
+- Build integration PASS; kiểm thử quy tắc và retention không SQL PASS. Chưa có luồng bàn giao Active, biên bản, chứng cứ/xác nhận hai bên, authorization/audit/idempotency hoặc kiểm thử SQL/concurrency; chưa được dùng vận hành và upload giấy tờ vẫn khóa.
+- File: VehicleReturnMilestones.cs, BookingDocumentRetentionTests.cs, checkpoint; không thêm package. Tiếp theo xây dựng bàn giao/biên bản và hồ sơ trả xe theo đặc tả, ghi mốc thực tế có kiểm quyền/audit rồi gắn retention; xử lý fixture test còn lại từ lần trước.
+
+### Tiếp tục kiểm thử giấy tờ trên sangtest — 21/12/2026
+- BLOCKED: đã áp migration BookingDocuments trên sangtest theo yêu cầu, không bật upload thật. SQL test ảnh giả PASS upload đồng thời, xung đột, lưu/đọc byte và xóa sau hết hạn; phát hiện và sửa lỗi EF dùng entity cũ giữa hai transaction bằng cách reload trong khóa.
+- Runner tổng hợp FAIL SqlException trong cleanup BookingCreationTests.cs dòng 291, transaction cleanup rollback; có thể còn fixture giả trong sangtest. Không tiếp tục xóa khi chưa xác định chính xác; cần điều tra lỗi và kiểm kê fixture trước khi xử lý. Build PASS trước khi bỏ in stack tạm; chưa kiểm thử HTTP upload, phân quyền, R2 thật hoặc browser.
+- Chưa có luồng trả xe/hủy đáp ứng biên bản và xác nhận theo đặc tả, nên chưa thể gắn sự kiện hoặc bảo đảm hạn xóa với đơn hoàn tất/hủy; không giả lập hoàn tất. OPEN-07 vẫn yêu cầu chủ dự án và tư vấn pháp lý rà soát cơ sở xử lý, thông báo và lưu/chuyển dữ liệu; Luật 91/2025/QH15 và Nghị định 356/2025/NĐ-CP cần được đối chiếu.
+- File: BookingDocumentUploadService.cs, tests/SangRental.Identity.Integration/Program.cs, docs/CURRENT_TASK.md; không thêm package. Tiếp theo sửa runner/cleanup an toàn, hoàn thiện luồng trả/hủy theo đặc tả và xét duyệt pháp lý trước bật thu thập.
+
+### Xác minh backend giấy tờ — 21/12/2026
+- BLOCKED: đã xác minh `sangtest` chỉ đọc, migration `20261221124755_BookingDocuments` đang chờ; chưa áp dụng migration hoặc bật upload. Không có sự kiện trả xe/hủy để thiết lập DeleteAfterUtc; worker chỉ tự tính hạn cho hold hết hạn. Do đó không thể cam kết xóa ảnh sau 60 ngày đối với đơn hoàn tất/hủy. OPEN-07 vẫn yêu cầu rà soát cơ sở pháp lý.
+- Build integration PASS 0 lỗi/cảnh báo sau khi được cấp quyền ghi; retention/token PASS; 70 kiểm tra media không SQL PASS; proxy upload PASS. Kiểm tra test DB thất bại InvalidOperationException; chưa chạy SQL upload/concurrency, authorization và end-to-end/browser. Kiểm tra SQL chỉ đọc ban đầu trong sandbox thất bại SqlException, chạy ngoài sandbox PASS.
+- Tiếp theo: hoàn thiện luồng ghi nhận trả xe/hủy đã được phê duyệt và gắn hạn xóa, xử lý điều kiện pháp lý, xác minh database test và quyền cập nhật migration trước kiểm thử SQL; kiểm thử toàn luồng trước khi bật.
+- File: docs/CURRENT_TASK.md; không thay code, package hoặc database trong bước xác minh này.
+
+### Hai trường ảnh giấy tờ khi đặt xe — 21/12/2026
+- IN_PROGRESS: đổi giao diện thành hai ô chọn ảnh CCCD và GPLX trực tiếp, tùy chọn; có thể bổ sung khi nhận xe. Không thêm package hoặc thay database.
+- Cấu hình `NEXT_PUBLIC_BOOKING_DOCUMENTS_ENABLED` vẫn chặn hiển thị; API còn yêu cầu bật lưu trữ và retention. Chưa xác minh migration, cấu hình thực tế, bảo mật/vòng đời hoặc upload end-to-end nên chưa bật thu thập ảnh thật.
+- TypeScript và ESLint mục tiêu PASS; chưa kiểm thử browser và upload thực. Tiếp theo xác minh điều kiện backend, migration trên database được phép và toàn luồng trước khi bật.
+- File: frontend/src/components/catalog/booking-document-fields.tsx, docs/CURRENT_TASK.md.
+
+### Hiển thị số voucher — 21/12/2026
+- IN_PROGRESS: form thêm/sửa voucher loại bỏ số 0 thập phân dư khi mở và khi rời ô giảm giá hoặc số ngày; giữ phần thập phân có giá trị. Danh sách đã định dạng không có số 0 dư. Không thay đổi API, database hoặc package.
+- Kiểm thử: admin TypeScript, ESLint file mục tiêu và git diff --check file mục tiêu PASS. Chưa kiểm thử trực quan hoặc thao tác lưu trên browser; tiếp theo xác minh thêm, sửa và giá trị thập phân.
+- File: admin/sangrental-admin/components/voucher-manager.tsx, checkpoint.
+
+### Bỏ dấu trừ trên thẻ voucher — 21/12/2026
+- COMPLETED: thẻ hiển thị “Giảm 20%” thay cho “Giảm −20%”, chỉ thay đổi giao diện. ESLint file mục tiêu PASS; chưa kiểm tra trực quan trên browser. Không thêm package hoặc thay đổi database.
+- File: frontend/src/components/catalog/booking-form.tsx, checkpoint.
+### Icon bỏ địa điểm — 22/12/2026
+- COMPLETED: thay chữ “Bỏ” bằng icon thùng rác Font Awesome trên trang booking-locations, giữ thao tác hiện tại và nhãn truy cập cho từng địa điểm.
+- File: admin/sangrental-admin/components/booking-locations.tsx; không thêm package.
+- Kiểm thử: ESLint file mục tiêu PASS; chưa kiểm tra trực quan trên browser.
+
+### Thống nhất icon thùng rác — 22/12/2026
+- COMPLETED: icon xóa trong giao diện nghiệp vụ Admin tại booking-locations dùng Font Awesome faTrash màu đỏ; giữ nguyên hành vi và nhãn truy cập. Các trang demo bị chặn vẫn chứa icon mẫu.
+- Kiểm thử: ESLint file mục tiêu PASS; chưa kiểm tra trực quan trên browser. Không thêm package.
+- File: admin/sangrental-admin/components/booking-locations.tsx, docs/CURRENT_TASK.md.
+
+### Thu gọn nút chọn ảnh giấy tờ — 22/12/2026
+- COMPLETED: ẩn giao diện input file mặc định và bỏ dòng bổ sung khi nhận xe trong từng ô; giữ một nút chọn ảnh, ảnh xem trước và thông báo lưu trữ.
+- Kiểm thử: ESLint file mục tiêu PASS; chưa kiểm tra trực quan trên browser. Không thêm package.
+- File: frontend/src/components/catalog/booking-document-fields.tsx, docs/CURRENT_TASK.md.
+
+### Phí giao theo địa điểm gợi ý — 22/12/2026
+- IN_PROGRESS: admin thêm địa điểm với phí VND, trống/0 là miễn phí và có thể sửa phí trong danh sách. Backend dùng phí cấu hình tại nơi nhận, giữ phí theo khoảng cách với địa chỉ khác, không tính nơi trả; snapshot và kiểm tra phiên bản cấu hình khi tạo đơn. Dữ liệu địa điểm cũ đọc thành phí 0, không đổi schema hoặc thêm package.
+- Đã build API PASS 0 cảnh báo; build runner PASS 6 cảnh báo do copy file bị khóa tạm; test đọc cấu hình cũ/mới PASS; ESLint và TypeScript admin PASS. Chưa kiểm thử SQL, đồng thời, authorization/CSRF, idempotency hoặc browser; chưa xác minh việc hiển thị phí trước khi tạo đơn. Không chạy cập nhật database.
+- File: BookingLocationPolicy.cs, BookingLocationEndpoints.cs, BookingDeliveryQuoteProvider.cs, BookingCreationService.cs, booking-locations.tsx, BookingLocationTests.cs, tests/SangRental.Identity.Integration/Program.cs, checkpoint.
+- Tiếp theo: kiểm thử SQL/HTTP và tạo đơn đồng thời trên database test được phép; xác minh hiển thị phí trước khi tạo đơn và browser trước khi sử dụng.
+
+### Khôi phục hiển thị danh sách địa điểm — 22/12/2026
+- IN_PROGRESS: giao diện nhận cả dữ liệu API cũ dạng chuỗi và API mới dạng đối tượng; hiển thị địa điểm cũ với phí 0 và khóa lưu kèm thông báo khởi động lại backend để tránh lưu phí vào API chưa hỗ trợ. Chưa xác minh phiên bản backend đang chạy hoặc browser.
+- Kiểm thử: ESLint và TypeScript admin PASS. Không thay package hoặc database.
+- File: admin/sangrental-admin/components/booking-locations.tsx, checkpoint. Tiếp theo khởi động backend mới, tải lại trang và kiểm tra lưu phí, báo giá và tạo đơn.
+
+### Bố cục danh sách địa điểm — 22/12/2026
+- COMPLETED: chuyển danh sách sang bảng ba cột Địa điểm, Phí giao xe và Thao tác; giữ hành vi chỉnh phí và bỏ địa điểm.
+- ESLint file mục tiêu PASS; chưa kiểm tra trực quan trên browser. Không thêm package.
+- File: admin/sangrental-admin/components/booking-locations.tsx, checkpoint.
+
+### Hiển thị phí giao xe trong danh sách — 22/12/2026
+- COMPLETED: đưa cột phí gần địa điểm, hiển thị tiền dạng chỉ đọc; vẫn nhập phí khi thêm địa điểm. ESLint file mục tiêu PASS; chưa kiểm tra browser. Không thêm package.
+- File: admin/sangrental-admin/components/booking-locations.tsx, checkpoint.
+
+### Kiểm tra migration sangtest — 22/12/2026
+- Đã kiểm tra chỉ đọc database sangtest trên SQL Server cục bộ bằng runner `--booking-schema-read-only`: không có migration đang chờ theo bản build hiện tại. Không áp dụng migration hay sửa database. Chưa kiểm tra database khác.
+
+### Giao diện kết quả đặt xe — 22/12/2026
+- IN_PROGRESS: dựa trên checkout-result.php, bố trí thẻ thanh toán QR và số tiền bên trái, mã đơn và thông tin khách/lịch trình/tổng tiền bên phải; trạng thái theo backend, không báo thanh toán thành công khi chưa xác minh. Giữ nút cập nhật trạng thái và xử lý lỗi ảnh giấy tờ.
+- Kiểm thử: frontend production build, TypeScript, ESLint mục tiêu PASS; test booking-errors PASS với loader Next (lần chạy thiếu loader lỗi module). Chưa kiểm tra trực quan desktop/mobile, QR thực tế, luồng backend/thanh toán hoặc trạng thái hết hạn trên browser; chưa xác nhận giống hoàn toàn mẫu. Không thêm package, không sửa database.
+- File: frontend/src/components/catalog/booking-form.tsx, frontend/src/messages/booking.json, checkpoint. Tiếp theo kiểm thử trực quan với dữ liệu giả và xác minh luồng thanh toán qua backend được phép.
+
+### Đồng hồ đếm ngược kết quả đặt xe — 22/12/2026
+- IN_PROGRESS: bổ sung đếm ngược theo expiresAtUtc backend, cảnh báo khi gần/đến hạn, hiệu ứng đồng hồ cát lắc và kiểu thẻ thanh toán gần mẫu; không tự xác nhận/hủy đơn khi đồng hồ về 0, cảnh báo không chuyển lại nếu đã thanh toán. Hỗ trợ giảm chuyển động.
+- Kiểm thử: frontend production build, TypeScript, ESLint mục tiêu PASS; chưa kiểm tra trực quan hoặc đồng hồ/QR trên browser, chưa kiểm thử backend thanh toán. Không package/database.
+- File: frontend/src/components/catalog/booking-form.tsx, frontend/src/messages/booking.json, checkpoint. Tiếp theo xác minh desktop/mobile, đếm ngược và trạng thái backend bằng dữ liệu giả.
+
+### Áp dụng CSS gốc kết quả đặt xe — 22/12/2026
+- IN_PROGRESS: sao chép CSS các thẻ và đồng hồ từ docs/design/checkout-result.php, sử dụng lớp/markup tương ứng, bổ sung lưới responsive và hiệu ứng đồng hồ cát; hiển thị dữ liệu đơn xe thực và giữ kiểm tra trạng thái thanh toán của backend.
+- Build frontend, TypeScript và ESLint mục tiêu PASS. Chưa kiểm tra trực quan browser hoặc đối chiếu pixel; API không trả thông tin ngân hàng, ngày tạo hay số tiền bằng chữ nên các phần này chưa thể khớp mẫu. Không thêm package hoặc sửa database.
+- File: frontend/src/components/catalog/checkout-result.css, booking-form.tsx, checkpoint. Tiếp theo đối chiếu desktop/mobile với dữ liệu giả và xác minh dữ liệu ngân hàng từ nguồn backend được phép.
+
+### Nền toàn chiều ngang trang kết quả — 22/12/2026
+- COMPLETED: nền trang kết quả phủ toàn chiều ngang và vùng chính, hai khung giữ căn giữa; CSS trong checkout-result.css. Frontend production build PASS; chưa kiểm tra trực quan trên browser. Không thêm package.
+
+### Sửa tràn ngang trang kết quả — 22/12/2026
+- COMPLETED: bỏ chiều rộng 100vw gây tràn khi có thanh cuộn, nền toàn trang vẫn áp dụng trên main; cho phép hai cột co theo vùng hiển thị. Frontend production build PASS; chưa xác minh trực quan browser. Không thêm package.
+
+### Thu gọn thông tin đơn đặt xe — 22/12/2026
+- COMPLETED: nhóm thông tin khách vào khung riêng, rút gọn thông tin mẫu xe và tách lịch nhận/trả thành hai thẻ; giữ dữ liệu và tổng tiền. Build frontend, TypeScript và ESLint PASS; chưa kiểm tra trực quan trên browser. Không thêm package.
+- File: frontend/src/components/catalog/booking-form.tsx, checkout-result.css, checkpoint.
+
+### Ẩn tiêu đề trang đặt xe — 22/12/2026
+- COMPLETED: bỏ tiêu đề và mô tả hiển thị trên trang đặt xe, giữ tiêu đề ẩn cho trình đọc màn hình. ESLint file mục tiêu PASS; chưa kiểm tra browser. Không thêm package.
+- File: frontend/src/app/dat-xe/[code]/page.tsx, checkpoint.
+
+### Thông tin tài khoản trên bill — 22/12/2026
+- IN_PROGRESS: bill hiển thị ngân hàng, tên tài khoản, số tài khoản và nội dung với icon; API trả mã ngân hàng/số tài khoản từ cấu hình QR và tên từ SePay:AccountName, thiếu thông tin hiển thị rõ; số còn lại chuyển sang tóm tắt đơn. Không đổi dữ liệu thanh toán, schema hoặc package.
+- Build frontend và API, ESLint file mục tiêu PASS; chưa kiểm thử HTTP/thực tế, chưa kiểm tra browser hay cấu hình SePay:AccountName. Cần khởi động lại API mới và xác minh thông tin cùng QR trước khi dùng.
+- File: BookingEndpoints.cs, booking-form.tsx, booking.json, checkpoint.
+
+### Bố cục và bộ lọc đơn đặt xe — 22/12/2026
+- IN_PROGRESS: đổi danh sách Admin theo mẫu, thêm tìm kiếm/trạng thái/sắp xếp phía API trước phân trang, số lượng theo tìm kiếm và chi tiết mở rộng; giữ thu hồi và giấy tờ. Dùng trạng thái thực và ghi rõ số tiền còn lại theo đơn, không khẳng định đã thu tiền hoặc tự suy đoán trạng thái thuê.
+- Build API, build Admin, TypeScript và ESLint mục tiêu PASS; build Admin trong sandbox thất bại tải Google Fonts, chạy lại ngoài sandbox PASS. Chưa kiểm thử truy vấn SQL, phân quyền HTTP hoặc browser, chưa xác minh cùng dữ liệu thực. Không thêm package/migration hoặc thay đổi database.
+- File: backend/SangRental.Api/BookingEndpoints.cs, admin/sangrental-admin/components/booking-list.tsx, checkpoint. Tiếp theo kiểm thử API tìm kiếm/lọc/đếm trên database được phép và kiểm tra giao diện; cần khởi động lại API để bật bộ lọc.
+
+### Thu nhỏ QR thanh toán — 22/12/2026
+- COMPLETED: thu nhỏ khung QR tối đa 240px và ảnh tối đa 210px, giữ tỷ lệ vuông. Frontend build PASS; chưa kiểm tra trực quan hoặc quét QR trên thiết bị. Không thêm package.
+- File: frontend/src/components/catalog/checkout-result.css, checkpoint.
+
+### Trang chi tiết và in đơn đặt xe — 22/12/2026
+- BLOCKED MỘT PHẦN: đã thêm trang /orders/[id], API Admin lấy đơn, thông tin khách/xe/lịch/chi phí, hai ô CCCD/GPLX, xem ảnh qua API riêng tư khi feature bật, in trình duyệt và giữ nút thu hồi. Chưa có tải ảnh từ Admin; API hiện chỉ hỗ trợ khách bằng token, OPEN-07 và vòng đời giấy tờ chưa được phê duyệt/xác minh đầy đủ.
+- Kiểm thử: build API, runner, Admin PASS; TypeScript và ESLint PASS; HTTP security không SQL PASS gồm từ chối truy cập chi tiết ẩn danh (lần đầu lỗi do fixture CSRF địa điểm theo định dạng cũ, đã sửa). Chưa kiểm tra SQL, Admin thực, ảnh/print browser hay phân quyền ảnh thực tế. Không thêm package, migration hoặc cập nhật database.
+- File: BookingEndpoints.cs, BookingHttpSecurityTests.cs, booking-list.tsx, booking-detail.tsx, booking-detail-print.css, app/(admin)/orders/[id]/page.tsx, checkpoint. Tiếp theo hoàn thiện API upload Admin có authorization/CSRF/audit/idempotency/retention và kiểm thử an toàn, giải quyết OPEN-07 trước bật ảnh thật; kiểm thử trực quan in.
+
+### Tóm tắt lịch thuê — 22/12/2026
+- IN_PROGRESS: thiết kế lại bảng tóm tắt để làm nổi bật thời gian thực tế, ngày tính phí và tạm tính từ API báo giá, hai thẻ ngày/giờ và địa điểm nhận/trả; trạng thái chưa chọn và lỗi báo giá được hiển thị riêng. Không tự tính tiền hoặc số ngày tính phí.
+- Frontend build, TypeScript và ESLint file mục tiêu PASS. Chưa kiểm tra browser responsive hoặc báo giá backend thực tế. Không thêm package hay thay database.
+- File: frontend/src/components/catalog/booking-form.tsx, frontend/src/messages/booking.json, checkpoint.
+
+### Điều tra trang chi tiết không tải — 22/12/2026
+- IN_PROGRESS: API đang chạy khởi động 14:01, DLL lúc 14:00, trước lần sửa BookingEndpoints.cs lúc 14:07 có endpoint chi tiết; backend nhiều khả năng chưa cập nhật. Chưa quan sát được phản hồi HTTP có đăng nhập hoặc SQL nên chưa khẳng định đây là nguyên nhân duy nhất. Giao diện nay phân biệt 404, lỗi quyền và lỗi kết nối; ESLint PASS. Cần khởi động lại backend và kiểm tra thực tế.
+
+### Admin bổ sung CCCD / GPLX — 22/12/2026
+- BLOCKED MỘT PHẦN: đã xây dựng API upload Admin có HTTPS, AdminAccess, CSRF, xử lý ảnh riêng tư, giới hạn file, ghi audit và khóa đồng thời; cho bổ sung ảnh thiếu khi giữ chỗ còn hạn hoặc đơn xác nhận chưa thu hồi, không thay ảnh khác và không tự hoàn thành đơn. Giao diện có nút theo feature flag riêng. Cả hai cờ AdminUploadEnabled và NEXT_PUBLIC_BOOKING_DOCUMENT_ADMIN_UPLOAD_ENABLED mặc định tắt, chưa bật cấu hình runtime.
+- Build API/integration và Admin PASS; TypeScript, ESLint PASS; HTTP security không SQL PASS kiểm tra chặn ẩn danh, Staff và thiếu CSRF. TestServer cảnh báo không hỗ trợ giới hạn request body. Chưa kiểm thử SQL, idempotency/concurrency upload Admin, storage/R2 thực tế, browser hoặc retention khi hủy. OPEN-07 còn chặn giấy tờ production và sangtest dùng lưu trữ Development; không dùng ảnh thật trước rà soát.
+- File: BookingDocumentEndpoints.cs, BookingDocumentUploadService.cs, BookingHttpSecurityTests.cs, booking-detail.tsx, checkpoint. Không thêm package/migration. Tiếp theo kiểm thử dữ liệu giả trên môi trường test được phép, rà soát pháp lý và lưu trữ trước bật tính năng.
+
+### Yêu cầu bật ngay tải CCCD/GPLX Admin — 22/12/2026
+- BLOCKED: người dùng yêu cầu bật ngay. Cấu hình hiện tại chạy API Development với database sangtest và lưu trữ local; OPEN-07 còn yêu cầu chủ dự án và tư vấn pháp lý rà soát giấy tờ, thời hạn lưu và cơ sở xử lý. Upload Admin chưa được kiểm thử SQL/concurrency/retention/browser. Không bật các cờ và không lưu giấy tờ thật vào môi trường test.
+- Kiểm tra: đọc script và cấu hình cờ hiển thị; không sửa cấu hình, database hoặc dữ liệu. Tiếp theo xác nhận môi trường lưu trữ thật và hoàn tất OPEN-07, kiểm thử bằng dữ liệu giả được phép trước khi bật.
+
+### Bật cấu hình upload Admin trên sangtest — 22/12/2026
+- IN_PROGRESS: theo yêu cầu bật ngay của người dùng, đặt BookingDocuments__AdminUploadEnabled=true trong scripts/run-api-sangtest.ps1 và NEXT_PUBLIC_BOOKING_DOCUMENT_ADMIN_UPLOAD_ENABLED=true trong Admin .env.local. Các tiến trình API/Admin đang chạy từ trước, chưa khởi động lại nên cấu hình mới chưa có hiệu lực. Không thay database hoặc production.
+- Kiểm tra cú pháp PowerShell và git diff --check PASS. Chưa kiểm thử upload đầu-cuối, SQL/concurrency, storage/retention hoặc browser; OPEN-07 chưa được rà soát và sangtest dùng lưu trữ local Development. Tiếp theo khởi động lại API/Admin và chỉ thử ảnh giả trong sangtest; rà soát quyền riêng tư trước dùng dữ liệu thật.
+
+### Biển số trên đơn đặt xe — 22/12/2026
+- IN_PROGRESS: API danh sách và chi tiết trả biển số đăng ký đang hiệu lực của xe được gán; Admin hiển thị biển số thay mã nội bộ, có trạng thái chưa có/chưa tải được. Đây là biển số hiện tại, không phải snapshot lịch sử.
+- Build API, TypeScript và ESLint mục tiêu PASS; chưa kiểm tra SQL/API/browser với dữ liệu thực. Không thêm package, migration hoặc sửa database; cần khởi động lại API để nhận trường mới.
+- File: backend/SangRental.Api/BookingEndpoints.cs, admin/sangrental-admin/components/booking-list.tsx, booking-detail.tsx, checkpoint.
+
+### Điều chỉnh ảnh và thời gian thuê — 22/12/2026
+- COMPLETED: tăng kích thước ảnh trong bảng tóm tắt; tách số ngày tính phí, thời gian thực tế và tạm tính thành các dòng rõ ràng. ESLint file mục tiêu PASS; chưa kiểm tra trực quan trên browser. Không thêm package.
+- File: frontend/src/components/catalog/booking-form.tsx, checkpoint.
+
+### Màu khoản còn lại trên đơn — 22/12/2026
+- COMPLETED: khoản còn lại theo đơn bằng 0 hiển thị xanh, lớn hơn 0 hiển thị vàng; giữ nhãn theo đơn vì chưa chứng minh tiền thực thu. ESLint file mục tiêu PASS; chưa kiểm tra browser. Không thêm package hoặc sửa database.
+- File: admin/sangrental-admin/components/booking-list.tsx, checkpoint.
+
+### Trạng thái thanh toán trên danh sách đơn — 22/12/2026
+- IN_PROGRESS: API trả tổng giao dịch SePay disposition Confirmed; danh sách chỉ hiển thị xanh “Đã thanh toán đủ” khi đơn Confirmed và số tiền SePay xác minh đạt tổng đơn. Trường hợp khác hiển thị vàng “Chưa xác nhận” hoặc “Cần đối soát”; không coi khoản tiền mặt chưa ghi nhận là còn thiếu chắc chắn. Backend cũ không trả dữ liệu thì báo chưa tải được thông tin.
+- Build API, TypeScript, ESLint PASS; chưa test truy vấn SQL, thanh toán/concurrency/idempotency, phân quyền HTTP hoặc browser. Chưa có luồng xác nhận thu tiền mặt nên không thể tính đầy đủ số tiền thực thu khi giao xe; chưa đủ điều kiện COMPLETED. Không thay schema/database hoặc thêm package.
+- File: backend/SangRental.Api/BookingEndpoints.cs, admin/sangrental-admin/components/booking-list.tsx, checkpoint. Tiếp theo kiểm thử SQL với dữ liệu giả được phép, xây dựng luồng xác nhận tiền mặt BR-24/29/35 và đối soát trước dùng để thu tiền.
+
+
+### Giao di?n t?m t?t ??n theo ?nh m?u ? 22/12/2026
+- IN_PROGRESS: b? tr? l?i th? t?m t?t, ?nh xe, th?i gian, t?m t?nh, l?ch nh?n/tr?, ??a ?i?m, th?ng b?o v? n?t ??t; d?ng Font Awesome hi?n c?, gi? b?o gi? API v? ??a ?i?m nh?n/tr? ri?ng khi kh?c nhau. Kh?ng th?m package.
+- Ki?m th?: frontend production build, TypeScript, ESLint file m?c ti?u v? git diff --check PASS. Ch?a ki?m tra tr?c quan desktop/mobile v? ??i chi?u ?nh m?u tr?n browser.
+- File: frontend/src/components/catalog/booking-form.tsx, booking-summary.css, checkpoint. B??c ti?p theo: ki?m tra tr?c quan v?i d? li?u gi? v? b?o gi? th?c t?.
+
+### Hi?n th? s? ti?n thanh to?n ? 22/12/2026
+- IN_PROGRESS: danh s?ch Admin hi?n th? xanh khi t?ng giao d?ch SePay x?c minh ??t t?ng ??n; tr??ng h?p c?n l?i hi?n th? v?ng s? ti?n ch?nh l?ch, kh?ng ph? thu?c tr?ng th?i ??n. Thi?u d? li?u API v?n b?o ch?a t?i.
+- ESLint file m?c ti?u PASS. Ch?a ki?m tra browser ho?c thanh to?n th?c t?; h? th?ng ch?a ghi nh?n ti?n m?t n?n ch?nh l?ch kh?ng ph?n ?nh kho?n ti?n m?t ?? thu. Kh?ng th?m package.
+- File: admin/sangrental-admin/components/booking-list.tsx, checkpoint. Ti?p theo x?c minh v?i d? li?u giao d?ch v? ho?n thi?n ghi nh?n ti?n m?t.
+
+### Icon ??a ?i?m tr? xe ? 22/12/2026
+- COMPLETED: th?m icon l? c? Font Awesome m?u ?? c?nh ??a ?i?m tr? xe trong t?m t?t ??n; kh?ng th?m package.
+- ESLint booking-form.tsx PASS; ch?a ki?m tra tr?c quan tr?n browser.
+- File: frontend/src/components/catalog/booking-form.tsx, booking-summary.css, checkpoint.
+
+### S?a nh?n thanh to?n c?n hi?n th? c? ? 22/12/2026
+- IN_PROGRESS: s?a nh?nh n?i dung c?n s?t ?? hi?n th? ?? thanh to?n ?? ho?c C?n thu th?m theo giao d?ch x?c minh; l?i tr??c ch? ??i m?u, ch?a ??i n?i dung.
+- ESLint v? git diff --check file booking-list.tsx PASS; ?? x?c nh?n m? kh?ng c?n nh?n C?n ??i so?t thanh to?n. Ch?a ki?m tra browser ho?c ti?n tr?nh Admin; ch?a ghi nh?n ti?n m?t. Kh?ng th?m package.
+- File: admin/sangrental-admin/components/booking-list.tsx, checkpoint. Ti?p theo t?i l?i Admin v? ki?m tra d? li?u thanh to?n.
+
+### X?c nh?n thanh to?n v? ??n h?t h?n ? 22/12/2026
+- BLOCKED M?T PH?N: ?? ??i nh?n ??n h?t h?n th?nh ?? h?y do h?t gi? ch? v? ?n s? c?n thu trong danh s?ch v?i ??n h?t h?n/?? h?y; kh?ng ??i tr?ng th?i hay d? li?u backend. Ch?a x?y d?ng n?t x?c nh?n thanh to?n ho?c t? ??ng b?.
+- C?n ng??i d?ng x?c ??nh x?c nh?n ti?n m?t ?? thu hay chuy?n kho?n ???c ??i so?t; quy ??nh y?u c?u x?c minh chuy?n kho?n ph?a backend, ti?n m?t do Admin x?c nh?n. C?n thi?t k? audit, idempotency, kh?a ??ng th?i, allocation v? ki?m th? b?o m?t tr??c s? d?ng.
+- ESLint hai file Admin, TypeScript Admin v? git diff --check PASS. Ch?a ki?m th? browser, API, SQL, thanh to?n, concurrency ho?c authorization.
+- File: admin/sangrental-admin/components/booking-list.tsx, booking-detail.tsx; frontend/src/messages/booking.json; checkpoint. Ti?p theo x?c ??nh ph??ng th?c thanh to?n r?i tri?n khai v? ki?m th? ??y ??.
+
+### Y?u c?u Admin x?c nh?n thanh to?n th? c?ng ? 22/12/2026
+- BLOCKED: ng??i d?ng x?c ??nh Admin b?m x?c nh?n th? coi ??n ?? thanh to?n. Ch?a c? ledger thanh to?n th? c?ng ho?c d?ch v? x?c nh?n d?ng chung v?i webhook; hi?n SePay ghi giao d?ch, ki?m tra hold, xe, b?o tr? v? voucher trong transaction. Ch?a tri?n khai n?t hay thay ??i tr?ng th?i thanh to?n, tr?nh ghi nh?n gi? ho?c x? l? tr?ng.
+- C?n x?y d?ng ghi nh?n thanh to?n th? c?ng c? actor v? s? ti?n, ??ng b? kh?a v?i webhook, h?n hold, ph?n b?, audit, idempotency; th?m API ??c tr?ng th?i an to?n cho kh?ch v? polling. Ki?m th? SQL ??ng th?i, webhook, authorization/CSRF v? h?t h?n tr?n database test ???c ph?p tr??c khi b?t. Kh?ng th?m package, migration ho?c c?p nh?t database.
+- ?? ki?m tra code SePayPaymentService, BookingEndpoints, PaymentReconciliationService v? booking-detail; ch?a ch?y ki?m th? thanh to?n.
+
+### Tri?n khai x?c nh?n thanh to?n th? c?ng ? 22/12/2026
+- IN_PROGRESS: th?m endpoint Admin x?c nh?n ?? t?ng ??n, x?c th?c quy?n, HTTPS/CSRF, audit ng??i x?c nh?n v? s? ti?n, kh?a voucher/reference c?ng webhook, ki?m tra hold c?n h?n v? xe/b?o tr?, ghi voucher m?t l?n; l?p y?u c?u ?? ghi audit tr? no-content. UI chi ti?t c? n?t x?c nh?n; danh s?ch ??c x?c nh?n th? c?ng. Hai c? ManualPayments:Enabled v? NEXT_PUBLIC_MANUAL_PAYMENTS_ENABLED m?c ??nh t?t, ch?a b?t. Kh?ng thay schema/database ho?c th?m package.
+- Build API PASS sau s?a ph?m vi voucher (l?n build sandbox b? t? ch?i ghi obj, build ngo?i sandbox th?nh c?ng); ESLint v? TypeScript Admin PASS. Ch?a ki?m th? SQL, concurrency, webhook, authorization/CSRF v? idempotency th?c t?, ch?a ki?m th? browser. Ch?a t? ??ng b? m?n h?nh kh?ch; thao t?c c?p nh?t tr?ng th?i th? c?ng hi?n c?. Kh?ng ??nh d?u ho?n t?t ho?c b?t t?nh n?ng tr??c ki?m th? b?t bu?c.
+- File: backend/SangRental.Api/BookingEndpoints.cs, backend/SangRental.Infrastructure/Persistence/SePayPaymentService.cs, admin/sangrental-admin/components/booking-detail.tsx, booking-list.tsx v? checkpoint. B??c ti?p theo b? sung API tr?ng th?i kh?ch c? b?o v?, polling an to?n v? ki?m th? SQL ??ng th?i tr?n database test ???c ph?p.
+
+### Manual payments test configuration ? 22/12/2026
+- IN_PROGRESS: enabled ManualPayments:Enabled in scripts/run-api-sangtest.ps1 and NEXT_PUBLIC_MANUAL_PAYMENTS_ENABLED in admin .env.local for local testing. Existing API and Admin processes predate configuration; restart is required. No database changes.
+- PowerShell syntax PASS. Feature not tested end to end; customer automatic status refresh, payment concurrency, authorization and idempotency tests remain outstanding. Use test orders only.
+
+### Expired booking status label ? 22/12/2026
+- COMPLETED: shortened the expired booking status label to ?Đã hủy? in the admin list and detail; the existing status filter remains distinct. No package changes.
+- ESLint passed for both components; visual verification not performed.
+
+### Manual payment endpoint restart ? 22/12/2026
+- IN_PROGRESS: API process was older than the manual payment endpoint and test configuration. Restarted sangtest API; new DLL timestamp 18:09 and port 7261 listening. Anonymous POST to the new endpoint returns 401.
+- Second diagnostic launch failed because the port was already in use; the first launch remains listening. No authenticated payment or database write was tested. User must reload order and verify before retrying; customer automatic polling and SQL concurrency/idempotency tests remain incomplete.
+
+### Payment status label in admin ? 22/12/2026
+- COMPLETED: confirmed booking status and corresponding filter display as ?Đã thanh toán? with green status text; no business logic or packages changed. ESLint passed; visual browser check not performed.
+
+### Automatic customer payment status refresh ? 22/12/2026
+- IN_PROGRESS: payment result polls every 15 seconds while held, with a status-only request validated against the original booking fingerprint; a missing booking cannot be created by this request. Polling requires backend capability indicator to prevent older APIs from treating the request as a create. Confirmed or expired state comes only from the backend. API sangtest restarted.
+- API build, frontend TypeScript, ESLint, booking errors proxy test and diff check PASS; anonymous admin endpoint returned 401 after restart. No SQL concurrency, authorization, idempotency, full browser or actual payment test performed. Existing open pages require status refresh or a new booking to receive the capability flag. No package/schema/database changes.
+- Files: backend/SangRental.Api/BookingEndpoints.cs, backend/SangRental.Infrastructure/Persistence/BookingCreationService.cs, frontend/src/components/catalog/booking-form.tsx, checkpoint. Next: verify live with test booking and complete payment SQL/security tests.
+
+### Payment success popup ? 22/12/2026
+- IN_PROGRESS: added SweetAlert2 payment-confirmed popup with Font Awesome actions, shown once per booking when backend returns Confirmed, including webhook and admin confirmation. View booking scrolls to current result; continue opens vehicle catalog. No unverified email delivery claim. No packages added.
+- Frontend production build (including TypeScript), targeted ESLint, popup action test and diff check PASS. Browser appearance, mobile layout, payment webhook and admin end-to-end scenarios not tested.
+- Files: frontend/src/components/catalog/booking-form.tsx, checkout-result.css, frontend/src/lib/notification-core.ts, frontend/src/messages/notifications.json, frontend/tests/booking-confirmation-popup.test.mjs, checkpoint. Next: verify visually and with confirmed test bookings.
+
+### Fleet status from confirmed rental ? 22/12/2026
+- IN_PROGRESS: fleet API returns rentalInProgress when a confirmed booking reaches pickup time and has no VehicleReturned audit event; Admin displays ?Đang cho thuê? instead of Ready and refreshes every minute. Overdue unreturned vehicles remain rented; inspection/maintenance and lifecycle states retain priority. Older API response shows unavailable schedule instead of Ready. This is a schedule-based display and does not record physical handover.
+- API build, Admin ESLint/TypeScript and diff check PASS. SQL translation, live API, browser, concurrency and actual return scenarios not verified; API process still needs restart. No database or package changes.
+- Files: backend/SangRental.Api/AdminEndpoints.cs, backend/SangRental.Application/CatalogFleet/CatalogFleetContracts.cs, admin/sangrental-admin/components/fleet-list.tsx, checkpoint. Next: verify on permitted test database and restart test API.
+
+### Fleet status badge size ? 22/12/2026
+- COMPLETED: enlarged the status text and padding in the fleet table. ESLint passed; browser appearance not verified. No packages changed.
+- File: admin/sangrental-admin/components/fleet-list.tsx, checkpoint.
+
+### Fleet column status filter ? 22/12/2026
+- IN_PROGRESS: added multi-select filter on status header, implemented status selection in API before pagination and included maintenance, inspection and locked states. Search remains current-page only. No packages/database changes.
+- API build, Admin ESLint/TypeScript and diff check PASS. SQL translation, combined filters, browser and real data not tested; restart API to activate.
+- Files: backend/SangRental.Api/AdminEndpoints.cs, admin/sangrental-admin/components/fleet-list.tsx, checkpoint. Next: test status filtering across pages on authorized test database and browser.
+
+### Remove birth date from booking form ? 22/12/2026
+- COMPLETED: removed the birth date input and dateOfBirth from booking requests; backend optional field and historical data remain intact. ESLint, TypeScript and diff check PASS; browser not verified. No packages changed.
+- File: frontend/src/components/catalog/booking-form.tsx and checkpoint.
+
+### Booking detail layout ? 22/12/2026
+- IN_PROGRESS: redesigned order detail header, customer/vehicle panels, itinerary, payment and documents to follow the reference. API detail exposes confirmed online payment total and admin manual payment flag; existing print, confirmation, return and document controls retained. No package/schema/database changes.
+- API build, targeted Admin ESLint and TypeScript PASS. SQL query, browser layout, printing, payment and document flows not verified. API must restart for payment fields. Reference features without supported data/actions (internal note, vehicle classification and recovery) are not implemented.
+- Files: backend/SangRental.Api/BookingEndpoints.cs, admin/sangrental-admin/components/booking-detail.tsx, booking-detail-print.css, checkpoint. Next: visual desktop/mobile and print checks, API/SQL verification and supported remaining fields.
+
+### Booking detail customer profile layout ? 22/12/2026
+- IN_PROGRESS: rebuilt detail into customer/contact, booking, vehicle image, order timeline, payment, notes placeholder and update history cards; retains document, payment and return controls. Detail API returns model image identifier and current vehicle color. No package or schema changes.
+- API and Admin production builds, targeted ESLint, TypeScript and backend diff check PASS. SQL query, images, browser layouts, print, payment and document interactions not verified. Notes and detailed payment/status history are not exposed by the API; no data invented. API restart required.
+- Files: admin/sangrental-admin/components/booking-detail.tsx, booking-detail-print.css, backend/SangRental.Api/BookingEndpoints.cs, checkpoint. Next: verify with test order and actual browser, API SQL and print.
+
+### Booking customer note and single-column form ? 22/12/2026
+- IN_PROGRESS: added optional 1000-character customer note, backend validation and request idempotency binding, persisted note and admin detail display; form fields and document cards now use one column. New additive migration 20261223000000_BookingCustomerNote prepared, not applied. No package changes.
+- API/integration build, frontend/admin ESLint and TypeScript, booking HTTP security without SQL, booking proxy test, diff check PASS. Read-only inspection shows sangtest pending only the customer-note migration. Synthetic SQL persistence, idempotency, concurrency and end-to-end/browser tests not run; TestServer cannot enforce request-body size. Database schema must be migrated before starting the new backend; old API does not save the note.
+- Files: Booking.cs, SangRentalDbContext.cs, BookingCreationService.cs, BookingEndpoints.cs, migration and model snapshot; frontend booking-form.tsx, booking-document-fields.tsx, booking.json; admin booking-detail.tsx; BookingCreationTests.cs; checkpoint. Next: obtain explicit permission to apply additive migration to sangtest and run synthetic SQL tests, then restart API and verify.
+
+### Compact identity and driving licence cards ? 22/12/2026
+- COMPLETED: placed both document cards side by side in a maximum 680px container, reduced padding and kept proportional image previews. ESLint passed; browser layout not verified. No package or database changes.
+- File: frontend/src/components/catalog/booking-document-fields.tsx and checkpoint. Previous customer-note migration and SQL verification remain pending.
+
+### Compact voucher and payment options ? 22/12/2026
+- IN_PROGRESS: compact horizontal voucher cards with code entry and inline validation, preserving group selection rules; payment select replaced by accessible Full/Advance radio cards. Code entry only applies vouchers in the eligible API response; Enter does not submit booking. No packages/backend changes.
+- Frontend build PASS before final Enter-key handler; ESLint PASS after it, TypeScript PASS, voucher selection and listing tests PASS using Next loader (first listing run without loader failed). Browser desktop/mobile, keyboard and booking/payment integration not verified. Previous customer-note migration remains pending authorization.
+- Files: frontend/src/components/catalog/booking-form.tsx, booking-offers.css, frontend/src/messages/booking.json, checkpoint. Next: browser checks with eligible/ineligible vouchers and both payment choices.
+
+### Booking offer colors ? 22/12/2026
+- COMPLETED: changed voucher and payment accents from purple/orange to the form blue and turquoise palette. Frontend production build PASS; browser appearance not verified. No package changes.
+- File: frontend/src/components/catalog/booking-offers.css and checkpoint.
+
+### Voucher appearance ? 22/12/2026
+- COMPLETED: removed voucher area background and refined card spacing, borders, shadow and blue gradients; disabled vouchers remain legible. Frontend production build PASS; browser appearance not verified. No package or database changes.
+- File: frontend/src/components/catalog/booking-offers.css and checkpoint.
+
+### Offer and payment reference design ? 22/12/2026
+- IN_PROGRESS: adapted supplied HTML design to booking form: stacked voucher input, neutral voucher panel, ticket-like cards with cutouts, eligibility guidance and teal payment choices. Uses real API voucher data and retains group selection rules; no invented promotional labels or new packages.
+- Frontend build, ESLint, TypeScript, voucher selection and listing tests, and diff check PASS. Desktop/mobile visual and end-to-end booking/payment interaction not yet verified. Pending customer-note migration remains unchanged.
+- Files: frontend/src/components/catalog/booking-form.tsx, booking-offers.css and checkpoint. Next: visually compare with reference and exercise both payment choices with test data.
+
+### Website color refinement ? 22/12/2026
+- IN_PROGRESS: updated shared coastal color tokens and site-wide legacy color references; refined header/footer, booking form, voucher/payment, summary and checkout-result colors. Layout and business logic unchanged; white-on-teal buttons use the darker hover token for contrast, summary primary uses dark text on #159a9a. No package/database changes.
+- Frontend production build PASS before final color-only contrast tweak; eslint src PASS; voucher listing/selection and confirmation popup tests PASS; diff check PASS. Full npm lint FAIL: it includes existing .tmp-ui-verify generated files and existing test-file lint errors/warnings. Browser host unavailable and native Chrome capture failed; desktop/mobile visual and interaction states not verified.
+- Files: frontend/src/design/coastal.css, app/globals.css, app pages, layout/catalog/customer component color classes, catalog booking-offers.css, booking-summary.css, checkout-result.css, lib/notification-core.ts and checkpoint. Next: visual and accessibility contrast audit desktop/mobile and resolve existing lint scope separately.
+
+### Hoàn tác tinh chỉnh màu ? 22/12/2026
+- COMPLETED: hoàn tác lượt thay đổi bảng màu theo yêu cầu; giữ các thay đổi chức năng trước đó. Build frontend và ESLint src PASS; chưa kiểm tra trực quan trên browser.
+
+
+## Giao diện chi tiết đơn theo mẫu — 23/12/2026
+
+- Trạng thái: IN_PROGRESS. Đã sắp xếp lại giao diện Admin; chưa kiểm tra trực quan trên trình duyệt hoặc bản in thực tế.
+- Phạm vi: tiêu đề, thao tác, tiến trình, khách hàng, thông tin xe và thanh toán, giấy tờ, ghi chú và lịch sử; giữ nguyên xử lý nghiệp vụ.
+- File: admin/sangrental-admin/components/booking-detail.tsx, booking-detail-print.css, docs/CURRENT_TASK.md. Không thêm package.
+- Kiểm thử: typecheck, ESLint mục tiêu và production build Admin thành công. Chưa xác minh responsive, bản in và tương tác API thực trên trình duyệt.
+- Tiếp theo: mở đơn trong Admin, đối chiếu mẫu desktop/mobile và kiểm tra in cùng các thao tác được bật.
+
+
+## Lỗi tải chi tiết đơn — 23/12/2026
+
+- BLOCKED: chưa xác nhận được lỗi HTTP/SQL cụ thể hoặc schema database mà API đang dùng. Trình duyệt automation không khả dụng; kết nối SQL chỉ đọc thử nghiệm không đăng nhập được; không ghi database.
+- Giả thuyết có căn cứ: API chi tiết truy vấn CustomerNote, trong khi checkpoint trước ghi migration 20261223000000_BookingCustomerNote trên sangtest chưa áp; danh sách không truy vấn trường này. Cần xác minh lỗi thực tế và database runtime trước khi kết luận.
+- Chưa sửa code hoặc chạy migration. Bước tiếp theo: xem mã HTTP/chi tiết exception từ log API và xác nhận schema chỉ đọc; nếu đúng, cần phê duyệt riêng trước khi áp migration.
+
+
+## Migration ghi chú đơn trên sangtest — 23/12/2026
+
+- COMPLETED: theo yêu cầu, đã áp 20261223000000_BookingCustomerNote trên 127.0.0.1:1436/sangtest. Trước khi áp, EF cho thấy đây là migration duy nhất pending; lệnh thành công, thêm sangrental.Bookings.CustomerNote nvarchar(1000) NULL.
+- Xác minh EF migrations list sau khi áp: migration đã ghi lịch sử, không còn pending cho SangRentalDbContext. Chưa xác minh trang chi tiết qua trình duyệt hoặc database runtime thực tế của API.
+- File thay đổi: checkpoint này; thay đổi schema sangtest theo migration hiện có, không thêm package. Tiếp theo: tải lại trang chi tiết đơn và xem log API nếu vẫn lỗi.
+
+
+## Thông báo kết quả đặt xe — 23/12/2026
+
+- IN_PROGRESS: bổ sung SweetAlert2 cho lỗi API đặt xe và cảnh báo khi chưa xác định kết quả; popup thành công hiện có chỉ hiện khi backend xác nhận. Giữ validation inline và trạng thái retry chống trùng.
+- File: frontend/src/components/catalog/booking-form.tsx, frontend/src/lib/notification-core.ts, notification-service.ts, frontend/tests/booking-alert.test.mjs, checkpoint. Không thêm package.
+- Kiểm thử: typecheck, ESLint mục tiêu, hai test popup, test API error allowlist PASS. Production build FAIL EPERM tại .next đang tồn tại; chưa kiểm tra trình duyệt hoặc luồng thanh toán thực.
+- Tiếp theo: build khi .next ghi được và kiểm tra popup hết xe, kết quả chưa xác định và xác nhận trên browser.
+
+
+## Căn khung ảnh giấy tờ — 23/12/2026
+
+- COMPLETED: bỏ giới hạn chiều rộng 680px của lưới ảnh CCCD/GPLX để hai khung chia đều toàn bộ chiều ngang vùng chứa; ảnh minh họa và ảnh tải lên dùng chung quy tắc.
+- File: frontend/src/components/catalog/booking-document-fields.tsx và checkpoint; không thêm package. ESLint mục tiêu PASS; chưa kiểm tra trực quan trên browser.
+
+
+## Làm lại chi tiết đơn theo mẫu — 23/12/2026
+
+- IN_PROGRESS: đã dựng lại thanh tiến trình, khách hàng, hai cột xe/lịch trình và chi phí/thanh toán, giấy tờ và tab ghi chú/lịch sử; giữ thao tác và dữ liệu API hiện hữu. Lần trước chỉ sắp xếp lại một phần giao diện cũ.
+- File: admin/sangrental-admin/components/booking-detail.tsx, booking-detail-print.css và checkpoint. Không thêm package.
+- Kiểm thử: production build và ESLint mục tiêu PASS; trình duyệt Admin đang chạy hiển thị dữ liệu đơn với các khối mới. Chưa kiểm tra trực quan mobile, in, upload, thu hồi hoặc tương tác tab.
+- Tiếp theo: đối chiếu trực quan desktop/mobile và bản in, kiểm tra thao tác trên dữ liệu thử được phép.
+
+
+## Khung giấy tờ chi tiết đơn — 23/12/2026
+
+- IN_PROGRESS: đã chỉnh hai thẻ CCCD/GPLX theo ảnh mẫu, có trạng thái, khung trống, nút chọn ảnh và liên kết mở ảnh lớn. Giữ điều kiện chỉ upload khi chưa có ảnh và được bật.
+- File: admin/sangrental-admin/components/booking-detail.tsx, booking-detail-print.css và checkpoint; không thêm package. Production build, ESLint PASS; Admin thực đã hiển thị trạng thái chưa có ảnh. Chưa kiểm thử tải lên hay xem ảnh đã có, mobile và bản in.
+- Tiếp theo: xác minh các trạng thái còn lại với giấy tờ thử được phép.
+
+
+## Màu khung chi phí — 23/12/2026
+
+- IN_PROGRESS: cập nhật màu giảm giá, tổng cộng và bảng tóm tắt thanh toán theo mẫu; nhãn đã thanh toán đủ chỉ hiện khi số tiền đã ghi nhận không nhỏ hơn tổng đơn. Giữ nhãn còn lại theo đơn, không coi đó là số dư đã đối soát.
+- File: admin/sangrental-admin/components/booking-detail.tsx, booking-detail-print.css và checkpoint. Không thêm package. Build và ESLint PASS; browser đã hiển thị dữ liệu, nhãn thanh toán và các khoản của đơn hiện có. Chưa kiểm tra trực quan mobile, bản in hoặc các trạng thái thanh toán khác.
+- Tiếp theo: kiểm tra các trạng thái chưa thanh toán, trả trước, mobile và bản in với dữ liệu thử.
+
+
+## Màu giá thuê và số ngày — 23/12/2026
+
+- COMPLETED: giá thuê/ngày hiển thị xanh lá, số ngày tính phí hiển thị đỏ. ESLint component PASS; chưa kiểm tra trực quan browser. File: booking-detail.tsx, booking-detail-print.css và checkpoint; không thêm package.
+
+- Bổ sung: in đậm giá thuê/ngày và số ngày; chưa kiểm tra browser, không thêm package.
+
+
+## Làm nổi bật biển số và lịch trình — 23/12/2026
+
+- COMPLETED: biển số có khung và chữ đậm; nhãn nhận xe xanh lá, trả xe đỏ. File: booking-detail.tsx, booking-detail-print.css và checkpoint. ESLint mục tiêu PASS; chưa kiểm tra trực quan browser; không thêm package.
+
+
+## Email xác nhận đặt xe — 23/12/2026
+
+- IN_PROGRESS: đã nối outbox vào xác nhận SePay và thanh toán thủ công. Hai thư dùng địa chỉ người gửi Brevo cấu hình trong Cài đặt hệ thống và email khách; nội dung ghi số tiền đã xác nhận, kể cả trả trước. Outbox được ghi cùng transaction; webhook replay không vào nhánh xác nhận.
+- Cấu hình mặc định chưa bật: Notifications:BookingEmailsEnabled và Notifications:OutboxEnabled; API chưa khởi động lại. Kiểm tra sangtest chỉ đọc: 0 Pending, 1 Accepted, 1 Rejected. Chưa gửi thư thực hoặc thay cấu hình.
+- Build integration PASS; unit tạo hai payload mã hóa và số tiền trả trước PASS; booking HTTP security PASS (TestServer không kiểm tra body limit). Đã chuẩn bị kiểm thử SQL webhook đồng thời/replay/sai số tiền và dọn fixture, đang chờ cho phép ghi dữ liệu giả sangtest. Chưa test SQL manual, Brevo thật, worker và nhận thư.
+- File: BookingConfirmationNotifications.cs, DependencyInjection.cs, SePayPaymentService.cs, BookingEndpoints.cs, BookingConfirmationNotificationTests.cs, SePayPaymentTests.cs, Program.cs tests và checkpoint. Không thêm package/migration. Tiếp theo: test SQL khi được phép, xác minh worker/sender, bật cờ có kiểm soát, restart API và xác nhận email.
+
+
+## Bật email đơn đã xác nhận trên sangtest — 23/12/2026
+
+- IN_PROGRESS: người dùng cho phép kiểm thử giả và bật tính năng. Đã test SQL trên 127.0.0.1:1436/sangtest: webhook đồng thời/replay, sai số tiền/tài khoản, hold hết hạn, xe không khả dụng; admin xác nhận đồng thời, CSRF, quyền staff và audit; mỗi luồng xác nhận sinh đúng hai outbox. Test dùng application lock chặn worker gửi thư giả; dọn fixture và xác minh PASS.
+- Test outbox SQL mock provider PASS (gửi đồng thời, retry, unknown và dọn fixture); build, test nội dung/mã hóa và HTTP security PASS. Trước khi bật 0 Pending/Sending; Brevo sender và key có cấu hình.
+- Đã bật Notifications:BookingEmailsEnabled và Notifications:OutboxEnabled trong scripts/run-api-sangtest.ps1, khởi động lại đúng API sangtest. API 7261 lắng nghe, proxy và API trả 401 khi ẩn danh, log cho thấy worker quét outbox. Chưa xác minh nhà cung cấp thật chấp nhận hoặc email tới hộp thư cho booking; không gửi thư thử thật.
+- File: BookingConfirmationNotifications.cs, DependencyInjection.cs, SePayPaymentService.cs, BookingEndpoints.cs, BookingConfirmationNotificationTests.cs, SePayPaymentTests.cs, Program.cs tests, scripts/run-api-sangtest.ps1 và checkpoint. Không thêm package/migration. Tiếp: giám sát outbox sau đơn thực đầu tiên, xác minh hai hộp thư và xử lý trạng thái Unknown/Rejected nếu có.
+
+## Hiển thị và lọc loại thanh toán — 23/12/2026
+
+- COMPLETED: nhãn thanh toán thủ công và QR hiển thị dạng thẻ theo mẫu; chuyển bộ lọc vào tiêu đề cột, giữ tham số API và phân trang hiện có. Trường hợp có cả hai phương thức hiển thị cả hai thẻ.
+- File: admin/sangrental-admin/components/booking-list.tsx và checkpoint; không thêm package. ESLint mục tiêu, TypeScript và git diff --check PASS. Chưa kiểm tra trực quan trên trình duyệt hoặc API thực.
+
+## Thao tác xóa xe — 23/12/2026
+
+- IN_PROGRESS: đã bổ sung DELETE và nút xóa tại chi tiết xe. Chỉ Admin được xóa; backend yêu cầu CSRF, If-Match, khóa model/xe, từ chối xe có booking hold, đăng ký, kiểm tra, bảo trì, lịch sử trạng thái, media hoặc audit và ghi audit khi xóa. Không xóa hồ sơ liên quan. Xe được chỉ định chưa được kiểm tra liên kết và chưa bị xóa.
+- File: AdminEndpoints.cs, CatalogFleetCommandService.cs, vehicle-detail.tsx và checkpoint; không thêm package hoặc migration. Backend build, ESLint mục tiêu, typecheck, diff check PASS. Build đầu bị từ chối ghi obj trong sandbox; build ngoài sandbox PASS. Chưa chạy kiểm thử SQL/API, phân quyền, CSRF, concurrency, idempotency hay browser; chưa restart API. Cần kiểm thử các trường hợp đó trên môi trường test được phép trước khi sử dụng.
+
+## Lọc cột danh sách đơn — 23/12/2026
+
+- IN_PROGRESS: đã thêm lọc mã đơn, phân loại xe, biển số hiện hành và trạng thái ngay tại tiêu đề cột; API lọc trước phân trang, tab và bộ lọc trạng thái đồng bộ. Backend cũ sẽ hiển thị cảnh báo và vô hiệu các bộ lọc mới. Giữ tìm kiếm chung và lọc thanh toán.
+- File: BookingEndpoints.cs, booking-list.tsx, booking-column-filter.tsx và checkpoint; không thêm package hoặc migration. Backend build, ESLint mục tiêu, TypeScript, diff check PASS; build ngoài sandbox sau khi build trong sandbox bị từ chối ghi obj. Chưa kiểm thử truy vấn SQL/API thực, tương tác browser hoặc responsive; chưa khởi động lại backend. Tiếp theo kiểm thử với dữ liệu test và restart sau xác minh.
+
+## Điều tra lỗi tải danh sách đơn — 23/12/2026
+
+- IN_PROGRESS: API danh sách đơn trả HTTP 503 trên phiên Admin; exception handler ánh xạ SqlException thành 503. SQL cục bộ cổng 1436 đang lắng nghe và có kết nối từ API; chưa xác định được lỗi SQL cụ thể, chưa khẳng định nguyên nhân. Log file cũ không phản ánh tiến trình API hiện tại.
+- Đã sửa booking-list.tsx hiển thị rõ lỗi HTTP, hết phiên hoặc lỗi kết nối thay vì thông báo chung; ESLint và TypeScript PASS, browser xác nhận mã 503. Chưa khắc phục lỗi backend; cần đọc lỗi SqlException của tiến trình API hiện tại và kiểm tra truy vấn/schema trước khi sửa, không tự thay database.
+
+- COMPLETED: tái hiện SQL error 451 do collation khác nhau giữa tên dịch và mã loại xe trong phép fallback/sắp xếp. Đã tách hai giá trị khi truy vấn và sắp xếp sau khi tải; build API/test runner PASS, truy vấn danh sách chỉ đọc trên sangtest PASS. Đã khởi động lại API sangtest và browser xác nhận tải đủ 9 đơn. Không sửa dữ liệu hay schema. File: BookingEndpoints.cs và checkpoint; không thêm package. Các bộ lọc riêng chưa được kiểm thử đầy đủ.
+
+## Gộp trạng thái đơn hết giữ chỗ — 23/12/2026
+
+- IN_PROGRESS: bỏ tab và lựa chọn lọc “Đã hủy (hết giữ chỗ)”; nhóm các đơn hết hạn cùng đơn hủy vào “Đã hủy”, bao gồm số lượng và bộ lọc API trước phân trang. Giữ nguyên trạng thái gốc và lịch sử trong database.
+- File: booking-list.tsx, BookingEndpoints.cs và checkpoint; không thêm package/migration. Backend build, ESLint, TypeScript, diff check PASS; API sangtest đã khởi động lại và đang lắng nghe. Chưa kiểm tra tương tác bộ lọc trên browser hoặc kết quả truy vấn thực; cần xác minh danh sách và bộ lọc Đã hủy.
+
+## Giao diện đặt xe theo mẫu — 23/12/2026
+
+- IN_PROGRESS: cập nhật trang đặt xe theo mẫu HTML: tiêu đề, ba thẻ biểu mẫu riêng, bố cục hai cột và tóm tắt xe/lịch trình/giá thuê gọn hơn, responsive. Giữ biểu mẫu, giấy tờ, voucher, thanh toán và xác thực hiện có; chỉ hiển thị số tiền thuê do API báo, không giả định giảm giá hoặc phí cuối cùng.
+- File: frontend/src/app/dat-xe/[code]/page.tsx, booking-form.tsx, booking-summary.css, messages/booking.json và checkpoint; không thêm package. ESLint mục tiêu, TypeScript, ba test thông báo/voucher PASS; booking-errors PASS khi dùng loader dự án (chạy không có loader ban đầu lỗi resolve next/server). Chưa xác minh trực quan desktop/mobile hoặc build production; chưa kiểm thử tương tác đặt đơn và thanh toán. Tiếp theo kiểm tra browser với dữ liệu giả và đối chiếu giao diện mẫu.
+
+- Tiếp tục theo yêu cầu giống HTML: sửa header/footer riêng trang đặt xe, trường ngày giờ, ô thông tin, thẻ giấy tờ, màu voucher và thẻ thanh toán. Browser trước reload còn hiển thị DOM cũ; sau reload đã thấy header/form mới. Phát hiện lỗi bố cục payment do CSS float, đã sửa nhưng chưa kiểm tra trực quan lại vì cửa sổ đang được sử dụng. ESLint, TypeScript và 4 test mục tiêu PASS. Giữ dữ liệu thực và không tự đặt giá/tổng/khả dụng như dữ liệu minh họa. File bổ sung: layout.tsx, site-chrome.tsx, pickup-picker.tsx, location-input.tsx, booking-document-fields.tsx, booking-offers.css. Không thêm package. IN_PROGRESS: cần kiểm tra lại toàn bộ desktop/mobile và các trạng thái thanh toán, đối chiếu chính xác với mẫu; tổng sau voucher/phí chưa có báo giá backend đầy đủ nên chưa hiển thị như mẫu.
+
+## Làm nổi bật chi phí thuê — 23/12/2026
+
+- COMPLETED: tăng độ tương phản, thêm nền/viền cho thời gian thuê và ngày tính phí; làm rõ phép tính và tiền thuê trong khung tóm tắt. Chỉ sửa CSS, không thay đổi dữ liệu hoặc cách tính. File: booking-summary.css và checkpoint; không thêm package. Kiểm tra cân bằng dấu ngoặc CSS PASS; chưa kiểm tra trực quan trên browser. `git diff --check` trên checkpoint báo khoảng trắng cũ ở các dòng trước phần này, không chỉnh nội dung có sẵn.
+
+- Điều chỉnh theo phản hồi: bỏ khung nền vừa thêm, trả lại bố cục gọn và đổi số tiền thuê trong tóm tắt sang màu đỏ. Không thay đổi cách tính; chưa kiểm tra trực quan browser.
+
+## Sửa thông báo thanh toán — 23/12/2026
+
+- COMPLETED: thay câu thông báo trong tóm tắt đặt xe theo nội dung người dùng yêu cầu. File: frontend/src/messages/booking.json và checkpoint; không thêm package, không thay đổi nghiệp vụ. Kiểm tra JSON hợp lệ; chưa kiểm tra trực quan browser.
+
+## Khung tóm tắt theo mẫu mới — 23/12/2026
+
+- IN_PROGRESS: chỉnh khung thời gian tính phí màu vàng, chi tiết giá, khung tạm tính và phần thông báo/nút theo HTML người dùng gửi. Báo giá cập nhật theo voucher đã chọn bằng API hiện có; ghi rõ tạm tính tiền thuê chưa gồm phí giao, không gọi là tổng thanh toán cuối cùng. Giữ câu thông báo người dùng yêu cầu ở phiên trước.
+- File: booking-form.tsx, booking-summary.css, booking.json và checkpoint; không thêm package. ESLint, TypeScript, test voucher và lỗi đặt xe PASS. Chưa kiểm tra trực quan desktop/mobile hoặc tương tác chọn voucher và báo giá trên browser; chưa xác minh tổng cuối cùng bao gồm phí giao.
+
+- Điều chỉnh theo yêu cầu: đổi số tiền tạm tính nổi bật sang màu đỏ trong booking-summary.css; không thay đổi cách tính. Chưa kiểm tra trực quan browser.
+
+
+## M?u nh?n trong t?m t?t ??t xe
+
+- Tr?ng th?i: COMPLETED. M?c ti?u: nh?n nh?n xe m?u xanh l?, nh?n tr? xe m?u ??.
+- ?? ??i m?u hai nh?n trong frontend/src/components/catalog/booking-summary.css; kh?ng th?m package.
+- Ki?m tra: ??i chi?u selector v?i c?u tr?c giao di?n v? git diff --check; ch?a ki?m tra tr?c quan tr?n tr?nh duy?t.
+- Kh?ng c?n b??c tri?n khai; c? th? ki?m tra tr?c quan tr?n trang ??t xe.
+
+
+## Bi?u t??ng nh?n nh?n v? tr? xe
+
+- Tr?ng th?i: COMPLETED. ?? th?m bi?u t??ng v? tr? v? c? ??ch tr??c nh?n t??ng ?ng trong frontend/src/components/catalog/booking-form.tsx; gi? m?u hi?n c?, kh?ng th?m package.
+- Ki?m th?: TypeScript `npx tsc --noEmit --incremental false` v? `git diff --check` th?nh c?ng. Ch?a ki?m tra tr?c quan tr?n tr?nh duy?t.
+- Kh?ng c?n b??c tri?n khai; c? th? ki?m tra tr?c quan tr?n trang ??t xe.
+
+
+## Gi? m?c ??nh trong t?m t?t ??t xe
+
+- Tr?ng th?i: COMPLETED. Hi?n th? gi? ng?y hi?n h?nh t? chi ti?t m?u khi ch?a ch?n ?? l?ch; khi c? l?ch, d?ng gi? t? b?o gi? t??ng ?ng. N?u kh?ng c? gi? hi?n h?nh th? kh?ng t? suy ?o?n.
+- File: frontend/src/lib/catalog/types.ts, frontend/src/app/dat-xe/[code]/page.tsx, frontend/src/components/catalog/booking-form.tsx. Kh?ng th?m package.
+- Ki?m th?: TypeScript `npx tsc --noEmit --incremental false` v? `git diff --check` th?nh c?ng; ch?a ki?m tra tr?c quan tr?n tr?nh duy?t.
+- Kh?ng c?n b??c tri?n khai; c? th? ki?m tra v?i m?u xe c? gi? hi?n h?nh tr?n trang ??t xe.
+
+
+## B? ? nh?p m? gi?m gi?
+
+- Tr?ng th?i: COMPLETED. ?? b? nh?n, ? nh?p v? n?t ?p d?ng m? th? c?ng; gi? danh s?ch ch?n ?u ??i v? x? l? b?o gi? hi?n c?.
+- File: frontend/src/components/catalog/booking-form.tsx; kh?ng th?m package.
+- Ki?m th?: TypeScript, voucher-selection.test.mjs v? git diff --check th?nh c?ng; ch?a ki?m tra tr?c quan tr?n tr?nh duy?t.
+- Kh?ng c?n b??c tri?n khai; c? th? ki?m tra giao di?n ??t xe tr?n tr?nh duy?t.
+
+
+## M?u ch? ph??ng ?n tr? tr??c
+
+- Tr?ng th?i: COMPLETED. ?? ??i nh?n ph??ng ?n tr? tr??c sang m?u cam trong frontend/src/components/catalog/booking-offers.css; kh?ng th?m package.
+- Ki?m tra: ??i chi?u selector v?i radio Advance; ch?a ki?m tra tr?c quan tr?n tr?nh duy?t. Kh?ng c?n b??c tri?n khai.
+
+
+## M?u gi? ng?y trong t?m t?t ??t xe
+
+- Tr?ng th?i: COMPLETED. ?? ??i s? ti?n gi? ng?y sang xanh l?, gi? m?u ph?n ??n v?; file frontend/src/components/catalog/booking-summary.css, kh?ng th?m package.
+- Ki?m tra selector CSS v?i c?u tr?c giao di?n; ch?a ki?m tra tr?c quan tr?n tr?nh duy?t. Kh?ng c?n b??c tri?n khai.
+
+- ?i?u ch?nh theo y?u c?u: gi? ng?y d?ng xanh l? #15803d thay cho xanh ng?c; ?? ki?m tra gi? tr? CSS, ch?a ki?m tra tr?nh duy?t.
+
+- ?i?u ch?nh ti?p: gi? ng?y d?ng xanh l? ??m #14532d; ch?a ki?m tra tr?c quan tr?n tr?nh duy?t.
+
+
+## Dashboard admin theo m?u ng??i d?ng
+
+- Tr?ng th?i: IN_PROGRESS. M?c ti?u: giao di?n v? ch? s? theo HTML ng??i d?ng, d?ng d? li?u th?c. Ng??i d?ng ch?t doanh thu l? ti?n ?? thu v? x?c minh tr? ho?n ti?n ?? x?c nh?n.
+- ?? l?m: giao di?n th?, bi?u ??, ??i xe, l?ch v? ??n; k?t n?i API hi?n c? cho ??i xe, ??n, s? xe ??n h?n tr?. L?ch ch? l?y 100 ??n m?i nh?t v? ghi r? gi?i h?n. C?c ch? s? ch?a c? d? li?u ??y ?? hi?n th? ch?a k?t n?i. Kh?ng th?m package.
+- File: admin/sangrental-admin/app/(admin)/dashboard/page.tsx, admin/sangrental-admin/components/dashboard-overview.tsx, docs/CURRENT_TASK.md.
+- Ki?m th?: TypeScript, ESLint hai file v? npm run build admin th?nh c?ng; ch?a ki?m tra browser, API th?c hay ??i chi?u s? li?u database.
+- Ch?a ho?n th?nh: doanh thu, ho?n ti?n, bi?u ?? theo n?m/th?ng, top xe, l?ch ??y ??, ??i so?t v? c?c n?t theo m?u. Ch?a t?m th?y b?n ghi ho?n ti?n ?? x?c nh?n trong domain/backend; kh?ng th? t?nh doanh thu r?ng tin c?y t? d? li?u hi?n c?.
+- B??c ti?p theo: x?c ??nh v? tri?n khai ngu?n ghi nh?n ho?n ti?n ?? x?c nh?n theo nghi?p v? ?? duy?t; thi?t k? API t?ng h?p c? ph?n quy?n, ki?m th? v? n?i c?c ch? s? c?n thi?u; ki?m th? browser v? d? li?u th?c.
+
+
+## S?a giao di?n dashboard theo HTML g?c
+
+- Trạng thái: IN_PROGRESS. Đã điều chỉnh các nhóm KPI, biểu đồ, đội xe, lịch và công việc theo bố cục HTML người dùng cung cấp.
+- File: admin/sangrental-admin/components/dashboard-overview.tsx; không thêm package. Lịch chỉ lấy từ 100 đơn mới nhất, nhiều thống kê chưa có nguồn và hiển thị dấu gạch. Nút tạo đơn tại quầy chưa kết nối.
+- Kiểm thử: ESLint và build admin thành công; sau build có chỉnh một class khoảng đệm. Chưa so sánh trực quan trên trình duyệt hoặc xác minh dữ liệu thực.
+- Tiếp theo: so sánh giao diện trên trình duyệt với HTML gốc, hoàn thiện dữ liệu và các thao tác được hỗ trợ; doanh thu ròng còn phụ thuộc nguồn ghi nhận hoàn tiền đã xác nhận.
+
+## Sửa lỗi mã hóa dashboard
+
+- Trạng thái: IN_PROGRESS cho toàn bộ dashboard; lỗi chữ trong component đã được khôi phục bằng UTF-8.
+- File: admin/sangrental-admin/components/dashboard-overview.tsx. Không thêm package.
+- Kiểm thử: TypeScript và ESLint thành công; kiểm tra các chuỗi và nội dung JSX không còn dấu hỏi do lỗi mã hóa. Chưa xác minh trực quan trên trình duyệt.
+
+## Rà soát loại bỏ admin Blazor cũ
+
+- Trạng thái: IN_PROGRESS. Mục tiêu: loại bỏ phụ thuộc vào admin/SangRental.Admin trước khi người dùng tự xóa thư mục; không xóa thư mục hoặc bỏ các kiểm thử bảo mật, nghiệp vụ hiện có.
+- Đã kiểm kê: solution và project Identity Integration tham chiếu host Blazor; nhiều kiểm thử SQL/SSR, script JS, smoke và CI còn phụ thuộc ứng dụng cũ. Kiểm thử browser Next hiện có chưa thay thế toàn bộ các ca này.
+- Đã thêm scripts/admin-next-smoke.test.mjs: khởi động Next production server tạm, kiểm tra redirect anonymous của dashboard/fleet/orders/catalog và chặn ba route demo. Chạy node --test thành công 1/1.
+- dotnet build SangRental.slnx --no-restore thất bại MSB3491 vì không có quyền ghi trong admin/SangRental.Admin/obj; chưa chứng minh build solution thành công.
+- Chưa hoàn thành: chuyển kiểm thử SSR sang API và browser Next tương đương, điều chỉnh solution/CI/script và kiểm thử trong môi trường cho phép ghi test database. Không được xóa thư mục cũ lúc này.
+- Bước tiếp theo: bảo toàn các assertion authorization, CSRF, concurrency và nghiệp vụ khi chuyển từng nhóm kiểm thử; xử lý quyền ghi build, chạy kiểm thử thích hợp và chỉ xác nhận có thể xóa sau khi toàn bộ phụ thuộc đã được thay thế.
+
+### Tiếp tục theo chỉ dẫn người dùng
+
+- Người dùng xác nhận không cần chuyển kiểm thử Blazor sang Next.js; chỉ giữ kiểm thử API/Next hiện có và gỡ phụ thuộc Blazor.
+- Build hiện trạng `dotnet build SangRental.slnx --no-restore` thành công, 0 cảnh báo, 0 lỗi.
+- BLOCKED: sửa SangRental.slnx bị hệ điều hành từ chối quyền ghi (PermissionError); chưa gỡ project khỏi solution, chưa thay các kiểm thử hoặc script, chưa thể xác nhận xóa thư mục Blazor an toàn.
+- Bước tiếp theo: cấp quyền ghi file solution và các file test/CI liên quan, sau đó gỡ riêng các phụ thuộc Blazor theo yêu cầu và xác minh build/test không có thư mục cũ.
+
+- Kiểm tra lại sau khi người dùng yêu cầu tiếp tục: hệ điều hành vẫn từ chối mở để ghi SangRental.slnx, .github/workflows/ci.yml, scripts/smoke.mjs và scripts/ui-policy.test.mjs. Các file test .NET đã kiểm tra có quyền ghi. Chưa thay đổi test hoặc tạo thư mục build trong lượt này; cần cấp quyền ghi bốn file bị từ chối trước khi hoàn tất gỡ phụ thuộc.
+
+- Tiếp tục: đã có quyền ghi và bỏ project Blazor khỏi danh sách trực tiếp trong SangRental.slnx. Project test vẫn tham chiếu Blazor nên chưa thể xóa thư mục cũ. Hệ điều hành còn từ chối ghi .github/workflows/ci.yml, scripts/smoke.mjs, scripts/ui-policy.test.mjs, scripts/prepare-ui-assets.mjs và scripts/fleet-forms.test.mjs. Chưa chạy build trong lượt này, không tạo thư mục build tạm.
+
+### Tiếp tục sau khi được cấp quyền ghi
+
+- Trạng thái: IN_PROGRESS. Đã tách các ca SSR Blazor bằng điều kiện LegacyBlazor, giữ phần kiểm thử API; mặc định project test không còn tham chiếu Blazor. Điều chỉnh CI, smoke và UI policy để không khởi động hoặc đọc Blazor; các script Blazor cũ chạy thủ công vẫn phụ thuộc thư mục cũ.
+- Build solution ra .test-build-blazor-detach thành công 0 lỗi sau restore chẩn đoán với NuGetAudit=false. Restore/build thông thường trước đó báo NU1902 và NU1903 cho gói Identity 10.0.13; cần xử lý lỗ hổng và chạy lại audit, không coi build chẩn đoán là kiểm tra bảo mật đạt.
+- Test: 12 kiểm thử notification, UI policy và admin Next smoke đạt; pricing HTTP 4 checks đạt; chưa chạy SQL, browser đăng nhập hoặc CI từ đầu. MSBuild xác nhận tham chiếu mặc định của project test không gồm Blazor. Chưa thử build trong checkout không có thư mục cũ.
+- Xóa thư mục .test-build-blazor-detach đã tạo: yêu cầu xóa bị công cụ từ chối theo policy; thư mục vẫn còn. Script Python tạm đã xóa. Không xóa các thư mục build khác của người dùng.
+- Tiếp theo: xử lý lỗ hổng gói Identity, chạy restore audit/CI và các test cần thiết; quyết định xử lý script Blazor cũ chạy riêng; xác minh build không có thư mục cũ trước khi thông báo xóa an toàn.
+
+## Hiển thị giờ và ngày lịch trình đơn
+
+- Trạng thái: COMPLETED. Mục tiêu: giờ ở dòng đầu, ngày ở dòng tiếp theo cho nhận và trả xe.
+- Đã sửa `admin/sangrental-admin/components/booking-detail.tsx`, giữ múi giờ Asia/Ho_Chi_Minh; không thêm package.
+- Kiểm thử: `npm run typecheck` trong admin PASS; chưa kiểm tra trình duyệt thực.
+- Không còn bước triển khai; kiểm tra trực quan trên trang chi tiết đơn khi thuận tiện.
+
+## Điều chỉnh trạng thái xe trong danh sách fleet
+
+- Trạng thái: BLOCKED — chờ quyết định nghiệp vụ về các chuyển trạng thái vận hành được phép và điều kiện áp dụng.
+- Mục tiêu: cho phép thao tác trạng thái ngay tại danh sách fleet như danh sách mẫu xe.
+- Đã kiểm tra: trạng thái đang thuê được suy ra từ lịch thuê; bảo trì và vòng đời xe có workflow riêng; chưa có API sửa trạng thái vận hành tùy ý. Quyết định S-07 ghi nhận điều kiện chuyển trạng thái vận hành còn blocker.
+- Chưa sửa code, chưa chạy kiểm thử; không thêm package. Bước tiếp: thống nhất các chuyển trạng thái và điều kiện, triển khai backend có kiểm quyền, concurrency, audit và kiểm thử, sau đó nối giao diện danh sách.
+
+## Checklist kiểm tra xe sau thu hồi
+
+- Trạng thái: IN_PROGRESS — đã triển khai, chờ kiểm thử tích hợp trên database test được phép và kiểm tra trình duyệt.
+- Phạm vi: admin đánh dấu áo mưa, giá đỡ điện thoại, thắng xe, túi chống nước; xác nhận tiếp tục hoạt động đưa xe ReturnInspection về Ready.
+- Đã làm: checklist ở chi tiết xe, liên kết từ danh sách; API yêu cầu Admin, CSRF, If-Match, bốn mục, trạng thái và điều kiện xe; khóa cùng luồng thu hồi/bảo trì, lưu kiểm tra, lịch sử trạng thái và audit. Không thêm package/migration.
+- Kiểm thử: typecheck và ESLint hai component PASS; build API và runner integration PASS sau restore NuGetAudit=false. Build mặc định ban đầu FAIL NU1902 (Microsoft.AspNetCore.Identity.EntityFrameworkCore 10.0.13). Đã thêm kiểm thử quyền, CSRF, phiên bản, checklist và đồng thời nhưng chưa chạy SQL; chưa kiểm tra browser.
+- File: backend/SangRental.Api/AdminEndpoints.cs, backend/SangRental.Infrastructure/Persistence/CatalogFleetLifecycleService.cs, admin/sangrental-admin/components/vehicle-detail.tsx, fleet-list.tsx, tests/SangRental.Identity.Integration/LifecycleTests.cs, docs/CURRENT_TASK.md.
+- Bước tiếp: được phép dùng database test phù hợp, chạy kiểm thử integration và kiểm tra cạnh tranh với thu hồi/bảo trì, xác minh browser, khắc phục lỗi và đánh giá cảnh báo dependency.
+
+### Khởi động lại API Development cho checklist
+
+- API đã build tại output Debug và khởi động lại với cấu hình sangtest, cổng HTTPS 7261; endpoint mới có trong DLL và POST không đăng nhập trả 401. Không thay đổi package.
+- Chưa kiểm tra checklist trên trình duyệt: công cụ điều khiển trình duyệt không khả dụng; chưa thể xác nhận bốn hạng mục thực tế của xe. Chưa chạy kiểm thử tích hợp database.
+- Tiếp theo: tải lại trang chi tiết xe, kiểm tra bốn mục thực tế rồi thử thao tác; kiểm thử tích hợp trên database được phép.
+
+## Chỉnh biển số trong hồ sơ xe
+
+- Trạng thái: IN_PROGRESS — đã triển khai và nạp API Development, chờ kiểm thử SQL và browser.
+- Đưa mã quốc gia và biển số vào Sửa hồ sơ xe, bỏ mục riêng; backend lưu hồ sơ và biển số trong cùng transaction, giữ kiểm tra trùng, lịch sử, quyền và rowversion. Endpoint riêng tránh backend cũ bỏ qua trường biển số.
+- File: vehicle-detail.tsx, CatalogFleetContracts.cs, CatalogFleetProfileService.cs, AdminEndpoints.cs, ProfileRegistrationTests.cs và checkpoint; không thêm package hay migration.
+- Kiểm thử: typecheck và ESLint PASS; build API và runner integration PASS; API Development sangtest cổng 7261 đã khởi động, endpoint mới trả 401 khi chưa đăng nhập. Đã viết kiểm thử atomic, lịch sử, duplicate và stale nhưng chưa chạy SQL; chưa kiểm tra browser.
+- Bước tiếp: chạy kiểm thử trên database test khi được phép, xác minh thao tác thực tế và các lỗi nếu có.
+
+## Kết nối trang xe đang cho thuê
+
+- Trạng thái: IN_PROGRESS — đã triển khai và nạp API Development; chờ kiểm thử SQL và browser.
+- Danh sách lấy đơn đã xác nhận, đến giờ nhận và chưa có xác nhận thu hồi, nhất quán với kho xe; có tổng, sắp đến hạn, trễ hạn, tìm kiếm, lọc và liên kết tới đơn. Đây là trạng thái suy ra theo lịch, chưa xác minh bàn giao thực tế.
+- File: BookingEndpoints.cs, BookingReturnTests.cs, app/(admin)/rentals/page.tsx, components/rental-list.tsx, checkpoint. Không thêm package hoặc migration.
+- Typecheck, ESLint, build API và runner integration PASS; API sangtest 7261 đã khởi động lại, GET endpoint chưa đăng nhập trả 401. Đã thêm kiểm thử danh sách trước/sau thu hồi và quyền nhưng chưa chạy SQL; chưa xác minh browser hoặc dữ liệu thực.
+- Tiếp theo: kiểm thử SQL trên database test được phép và kiểm tra trang thực tế.
+
+## Gỡ trang contact-settings
+
+- Trạng thái: COMPLETED. Đã gỡ route và menu Thông tin liên hệ, xóa phần giao diện chờ chỉ dành cho trang đó; giữ Cài đặt hệ thống và trang Khách hàng.
+- File: admin/sangrental-admin/app/(admin)/contact-settings/page.tsx (xóa), config/navigation.ts, components/unavailable-feature.tsx, docs/CURRENT_TASK.md. Không thêm package.
+- Kiểm thử: ESLint hai file PASS; next typegen và typecheck PASS; tìm kiếm không còn tham chiếu contact-settings trong admin. Chưa kiểm tra browser.
+
+## Email nhắc nhận xe trước 30 phút
+
+- Trạng thái: IN_PROGRESS — đã chuẩn bị code, chưa bật và chưa kiểm thử tích hợp SQL/idempotency hoặc gửi Brevo.
+- Mục tiêu: email khách về đơn, thời gian/địa điểm nhận; email admin về lịch giao, số tiền theo giao dịch được xác minh và giấy tờ chưa lưu. Worker chỉ quét đơn Confirmed trong 30 phút trước nhận, dùng outbox và audit riêng cho mỗi bên, khóa SQL khi xếp hàng; không gửi sau giờ nhận hoặc khi đơn không còn hợp lệ tại lúc dispatch.
+- Đã làm: BookingPickupReminderWorker/Service, đăng ký DI, mở rộng payload outbox để kiểm tra thời hạn, thêm trường hợp test email hết hạn. Worker mặc định tắt qua Notifications:PickupRemindersEnabled; Notifications:OutboxEnabled cũng phải bật. Địa chỉ admin ưu tiên Notifications:AdminEmail, fallback sender Brevo hiện có.
+- Kiểm thử thực tế: build API + integration runner PASS; --booking-confirmation-notifications-only PASS; git diff --check PASS. Chưa chạy test SQL, concurrency/idempotency, cancel/dispatch race hoặc end-to-end Brevo; chưa bật worker, chưa restart API. Không thêm package/migration.
+- File: BookingPickupReminderWorker.cs (mới), DependencyInjection.cs, BrevoEmailSender.cs, NotificationOutboxService.cs, NotificationOutboxTests.cs, docs/CURRENT_TASK.md.
+- Bước tiếp: bổ sung và chạy test SQL cho điều kiện 30 phút, trạng thái đơn, giấy tờ, thanh toán, đồng thời và retry; kiểm tra race hủy trước dispatch, cấu hình địa chỉ và sender; xác minh email với dữ liệu test được phép trước khi bật.
+
+### Kiểm thử email nhắc trên sangtest
+
+- Trạng thái: IN_PROGRESS — SQL tích hợp đạt, worker vẫn tắt; chưa xác minh email thực qua Brevo hoặc bật cấu hình chạy thực tế.
+- Được người dùng cho phép dùng sangtest với dữ liệu tổng hợp. Test chỉ gọi QueueOneAsync theo ID fixture, không chạy quét đơn thật; provider giả lập và cleanup kiểm tra fixture thành công.
+- `--pickup-reminder-only` PASS: trước mốc 30 phút, đơn Held, đủ mốc, concurrent idempotency, nội dung hai người nhận, thiếu giấy phép, còn tiền, thanh toán thủ công đủ, đủ giấy tờ, đơn hủy không gửi; cleanup PASS. `--notification-outbox-sangtest` PASS: gửi đồng thời, retry, unknown, email quá giờ không gửi. Build integration/API PASS.
+- Đã thêm BookingPickupReminderTests.cs, bổ sung fixture/runner; không thêm package/migration. Chưa xác minh race giữa hủy và gửi tới provider, hoạt động khi dừng dịch vụ, hoặc Brevo thật. Email nhắc mặc định chưa bật; cần cấu hình Notifications:PickupRemindersEnabled, OutboxEnabled, AdminEmail và Brevo phù hợp trước vận hành.
+
+### Bật email nhắc trên API Development
+
+- Người dùng yêu cầu bật email. Đã bật Notifications:PickupRemindersEnabled trong scripts/run-api-sangtest.ps1, giữ OutboxEnabled; chạy API Development database sangtest cổng 7261 với bản build mới. Không bật production.
+- Đã kiểm tra bí mật Brevo Development có key, sender email và tên sender (không ghi giá trị). Admin dùng sender Brevo nếu không cấu hình Notifications:AdminEmail.
+- Build API PASS; API khởi động và endpoint yêu cầu đăng nhập trả 401; chưa xác minh thư thực đến hộp thư hoặc provider chấp nhận. Các kiểm thử SQL và mock đã ghi ở checkpoint trước.
+- File thêm: scripts/run-api-sangtest.ps1, docs/CURRENT_TASK.md. Cần theo dõi lượt đơn thử phù hợp và xác minh email tại khách/admin; còn tùy Brevo và API tiếp tục chạy.
+
+## Dashboard lịch giao nhận và cảnh báo
+
+- Trạng thái: IN_PROGRESS — đã triển khai và nạp API Development, chưa kiểm tra browser hoặc build production frontend.
+- API dashboard đọc toàn bộ đơn Confirmed; tính lịch theo ngày Việt Nam, sắp trả trong 24 giờ và quá hạn chưa thu hồi, đếm đầy đủ; danh sách lịch tối đa 100 mỗi loại, cảnh báo tối đa 10 mỗi loại, có liên kết xem đơn. Giao xe là lịch dự kiến vì chưa có xác nhận bàn giao; không suy đoán doanh thu.
+- File: BookingEndpoints.cs, BookingReturnTests.cs, components/dashboard-schedule.tsx (mới), dashboard-overview.tsx, checkpoint; không thêm package/migration.
+- Kiểm thử: typecheck, ESLint, build API và integration PASS; --booking-return-sangtest PASS, gồm quyền, giao hôm nay, sắp hạn, quá hạn, thu hồi và cleanup fixture; API Development 7261 đã khởi động, endpoint không đăng nhập trả 401. Chưa xác minh browser, frontend production build hoặc tính năng doanh thu trong ảnh.
+- Bước tiếp: kiểm tra dashboard thực tế trên desktop/mobile và build frontend; xem các metric còn placeholder nếu có yêu cầu riêng và nguồn nghiệp vụ được xác minh.
+
+## Điều chỉnh dashboard theo ảnh mẫu
+
+- Trạng thái: IN_PROGRESS — đã chỉnh bố cục, màu và thứ tự khối theo ảnh; chưa kiểm tra đối chiếu trình duyệt hoặc triển khai các số liệu chưa có nguồn.
+- Giao diện có bốn thẻ tông pastel, tình trạng đội xe, khối doanh thu và ba khối biểu đồ, lịch giao/nhận và bảng sắp hạn/quá hạn. Biểu đồ và chỉ số chưa kết nối hiển thị trạng thái chưa có dữ liệu; không dùng số liệu mẫu. Sidebar và header chung chưa chỉnh theo ảnh.
+- File: components/dashboard-overview.tsx, components/dashboard-schedule.tsx, docs/CURRENT_TASK.md. Không thêm package, không thay API.
+- Kiểm thử: npm typecheck và ESLint hai component PASS. Chưa kiểm tra giao diện trên trình duyệt, mobile, frontend production build; các chỉ số doanh thu/khách mới/đơn mới chưa kết nối.
+- Tiếp theo: đối chiếu browser với ảnh, hoàn thiện sidebar/header nếu thuộc phạm vi và xác định nguồn dữ liệu chính xác cho biểu đồ, thống kê.
+- Bổ sung: sidebar chuyển nền navy và mục Dashboard màu tím khi ở dashboard như ảnh; file components/layout/sidebar.tsx. Typecheck và ESLint PASS; header chung chưa thay, chưa kiểm tra browser.
+- Theo yêu cầu, đã khôi phục màu sidebar cũ; các thay đổi dashboard giữ nguyên. `components/layout/sidebar.tsx` không còn diff, ESLint PASS; chưa kiểm tra browser.
+
+## Top 5 dòng xe được thuê trong tháng
+
+- Trạng thái: IN_PROGRESS — đã triển khai, API Development đã nạp, chưa kiểm tra browser hoặc build production frontend.
+- Xếp tối đa 5 mẫu theo số đơn Confirmed có giờ nhận đã đến trong tháng Việt Nam; tỷ lệ trên tổng lượt cùng điều kiện. Khung nêu rõ số lượt thuê không phải lợi nhuận thực tế.
+- File: BookingEndpoints.cs, BookingReturnTests.cs, dashboard-top-models.tsx, dashboard-overview.tsx, checkpoint. Không thêm package/migration.
+- Typecheck, ESLint, build API/runner PASS; --booking-return-sangtest PASS gồm quyền, tối đa 5 và thứ tự; fixture tổng hợp dọn thành công. API Development sangtest đã khởi động; chưa kiểm tra trình duyệt.
+
+## Ảnh mẫu xe trong khung dòng xe chủ lực
+
+- Trạng thái: IN_PROGRESS — đã triển khai, nạp API Development; chưa kiểm tra browser hoặc build production frontend.
+- Thêm ảnh chính cho top 5 từ VehicleModelImage; hiển thị dạng lưới thẻ, có trạng thái thiếu ảnh hoặc tải ảnh lỗi; giữ số lượt và tỷ lệ theo đơn, không giả định lợi nhuận.
+- File: BookingEndpoints.cs, dashboard-top-models.tsx, BookingReturnTests.cs, checkpoint. Không thêm package/migration.
+- Typecheck, ESLint, build API và runner integration PASS; restore cần đồng bộ assets sau thay đổi dependency có sẵn (NuGetAudit=false); --booking-return-sangtest PASS gồm trường ảnh tùy chọn. API sangtest 7261 đã khởi động lại, endpoint chưa đăng nhập trả 401. Chưa xác minh ảnh trong browser.
+
+## Bố trí lịch giao nhận và danh sách xe chủ lực
+
+- Trạng thái: COMPLETED — đặt lịch giao nhận bên trái và xe chủ lực bên phải trên màn hình rộng; màn hình nhỏ xếp dọc. Mẫu xe hiện theo dòng với ảnh thu nhỏ, tên, lượt và tỷ lệ thuê; giữ API và cách tính hiện có.
+- File: admin/sangrental-admin/components/dashboard-overview.tsx, dashboard-top-models.tsx, docs/CURRENT_TASK.md. Không thêm package.
+- Kiểm thử: npm typecheck và ESLint hai component PASS; chưa kiểm tra trực quan trên trình duyệt.
+
+## Yêu cầu xóa xe Booking test 317bafef1f19
+
+- Trạng thái: BLOCKED — xe có 2 hold và 2 đơn liên quan; cả hai hold đã hết hạn, không có giao dịch SePay. Backend chặn xóa xe có lịch sử đặt xe; không xóa lịch sử hoặc tự ghi database.
+- Đã kiểm tra đọc trên sangtest: mẫu Discontinued, xe Active/Ready. Chưa thực hiện thay đổi dữ liệu.
+- Bước tiếp: người dùng chọn ngừng khai thác để giữ lịch sử hoặc hướng xử lý khác phù hợp; không tự xóa dữ liệu liên quan.
+
+## Trang chủ theo mã mẫu và album khách hàng
+
+- Trạng thái: IN_PROGRESS. Mục tiêu tái hiện bố cục mã người dùng cung cấp, kết nối danh mục hiện có và album ảnh khách do admin quản lý.
+- Mã mẫu chứa số liệu, nhận xét và hình khách mẫu chưa xác minh; không tự công bố như review/khách hàng thật. Cần dữ liệu có nguồn và quyền sử dụng trước khi công bố.
+- Đã khảo sát trang chủ Next.js, API media, đặc tả review; tiếp theo xây backend album, admin upload/quản lý, giao diện theo mẫu và kiểm thử. Không tự áp dụng migration database.
+
+### Tiếp tục chỉnh trang chủ theo desktop.html
+
+- Trạng thái: IN_PROGRESS. Đã thêm thanh thông báo, dựng lại hero và chọn loại xe, hai thẻ ưu đãi cùng khối tiện ích, thêm bộ lọc xe nổi bật; dùng dữ liệu danh mục hiện có. Không đưa giá, mức giảm hoặc review mẫu chưa được xác minh vào giao diện.
+- File: frontend/src/components/home/home-header.tsx, home-hero.tsx, home-offers.tsx, home-fleet.tsx (mới), frontend/src/app/page.tsx, frontend/src/messages/home-hero.json, home-offers.json; không thêm package.
+- Kiểm thử: frontend typecheck PASS; ESLint các component và page đã sửa PASS; git diff --check PASS. Build thất bại EPERM khi Next.js truy cập frontend/.next/trace và xóa build chunks; chưa kiểm tra trực quan trình duyệt.
+- Còn thiếu: đối chiếu toàn bộ giao diện trên browser với thiết kế, hoàn thiện các khác biệt còn lại; giá, mức giảm, thời gian thuê, địa điểm và review cần nguồn nghiệp vụ xác minh trước khi tái hiện đầy đủ. Xử lý khóa/quyền thư mục .next và chạy lại build.
+
+### Sửa tiếng Việt và khung tính giá trang chủ
+
+- Trạng thái: IN_PROGRESS. Đã sửa các chuỗi tiếng Việt bị thay bằng dấu hỏi, thêm chọn mẫu xe, thời gian và địa điểm; gọi API báo giá theo mẫu và thời gian, hiển thị voucher đủ điều kiện do backend trả về. Giá là tiền thuê, chưa gồm phí giao nhận; người dùng cần chọn lại thời gian và địa điểm tại bước đặt xe.
+- Danh sách chọn mẫu dùng tối đa 50 mẫu đầu tiên; chưa chuyển lựa chọn sang trang đặt xe. Chưa đưa mức giảm cố định và đánh giá mẫu chưa xác minh lên trang. Cần nguồn đánh giá thật, kiểm tra browser và hoàn thiện tương tác theo yêu cầu.
+- File: frontend/src/components/home/home-hero.tsx, home-header.tsx, home-fleet.tsx, frontend/src/app/page.tsx, frontend/src/messages/home-hero.json, home-offers.json, docs/CURRENT_TASK.md. Không thêm package hoặc migration.
+- Kiểm thử: frontend typecheck PASS; ESLint các component trang chủ liên quan và page PASS. Chưa chạy build hoặc kiểm tra trình duyệt trong lượt này; build trước bị EPERM tại .next.
+
+### Lưới xe nổi bật responsive
+
+- Đã chỉnh lưới thành 2 cột trên mobile, 3 cột từ 768px và 4 cột từ 1024px; card trang chủ giảm khoảng đệm và xếp nút dọc trên màn hình nhỏ. File: frontend/src/components/home/home-fleet.tsx và frontend/src/components/catalog/catalog-card.tsx. Không thêm package.
+- ESLint hai component PASS; chưa kiểm tra trực quan trên trình duyệt. Các phần còn lại của nhiệm vụ trang chủ vẫn IN_PROGRESS như trên.
+
+### Danh sách yêu cầu tư vấn
+
+- Trạng thái: IN_PROGRESS, chờ kiểm thử xuyên suốt trên môi trường và database test được phép. Biểu mẫu đã có sẵn luồng POST qua frontend tới API lưu Inquiries; trang admin /inquiries đọc danh sách yêu cầu có phân trang và yêu cầu quyền Admin. Đã bổ sung nút tải lại về trang đầu và tự tải lại khi quay lại cửa sổ admin.
+- File: admin/sangrental-admin/components/inquiry-list.tsx, frontend/tests/inquiry-proxy.test.mjs, docs/CURRENT_TASK.md. Không thêm package hoặc migration.
+- Kiểm thử thực tế: admin typecheck và lint PASS; kiểm thử proxy dùng dữ liệu tổng hợp PASS cho chuyển tiếp, origin, giới hạn kích thước và lỗi upstream. Chưa gửi dữ liệu tới database, chưa xác minh xác thực admin, API/database thực tế hoặc giao diện trình duyệt.
+- Bước tiếp: kiểm thử gửi biểu mẫu và xem bản ghi tại /inquiries trên database test được phép, kiểm tra quyền và trạng thái sau khi tải lại.
+
+### Ảnh xe trên trang chủ
+
+- Trạng thái: IN_PROGRESS, chờ xác minh trên trình duyệt với API và ảnh thực tế. Nguyên nhân: CatalogCard chạy trong client component nhưng đọc CATALOG_MEDIA_BASE_URL chỉ có ở server, trả null; môi trường hiện tại cũng chưa cấu hình biến đó.
+- Đã dùng đường dẫn media cùng origin và route Next proxy tới API_BASE_URL, giữ điều kiện công bố ảnh của backend, kiểm tra định dạng đường dẫn. Thay đổi áp dụng cả danh sách, chi tiết và ảnh trong đặt xe dùng chung helper.
+- File: frontend/src/lib/catalog/media.ts, frontend/src/app/media/catalog/[id]/[fileName]/route.ts, frontend/tests/catalog-media.test.mjs, docs/CURRENT_TASK.md. Không thêm package.
+- Kiểm thử: test URL/proxy với upstream giả PASS; frontend typecheck và ESLint file thay đổi PASS. Chưa kiểm tra ảnh thật trên browser hoặc build production. Bước tiếp: tải lại trang và xác minh ảnh, API/media và các màn hình sử dụng chung helper.
+
+### Khôi phục khối bốn đặc quyền
+
+- Trạng thái: IN_PROGRESS, chờ đối chiếu trực quan trên trình duyệt. Theo yêu cầu cụ thể của người dùng, đã khôi phục nội dung, nhãn và bố cục bốn đặc quyền theo desktop.html; dùng icon Font Awesome tương ứng.
+- File: frontend/src/components/home/home-offers.tsx, frontend/src/messages/home-offers.json, docs/CURRENT_TASK.md. Không thêm package.
+- Kiểm thử: frontend typecheck và ESLint component PASS. Chưa kiểm tra trực quan hoặc xác minh việc cung cấp các đặc quyền trong vận hành.
+
+### Giao diện đăng nhập và đăng ký khách hàng
+
+- Trạng thái: IN_PROGRESS, chờ kiểm tra browser và xác thực backend thực tế. Đã dựng trang /tai-khoan theo hai mẫu người dùng cung cấp: header, khung trung tâm, tab, ô nhập có icon, hiện/ẩn mật khẩu và responsive; giữ luồng username/email/mật khẩu và xác nhận email hiện có.
+- Không giả lập OTP, Google, quên mật khẩu hoặc thay đổi chính sách mật khẩu theo mẫu vì chưa có luồng tương ứng. Trang và API vẫn được bảo vệ bởi CUSTOMER_IDENTITY_UI_ENABLED; frontend/.env.local chưa đặt cờ true, chưa xác minh cấu hình của tiến trình đang chạy.
+- File: frontend/src/components/customer/customer-auth-form.tsx, frontend/src/components/layout/site-chrome.tsx, frontend/src/components/home/home-header.tsx, frontend/src/messages/customer-auth.json, docs/CURRENT_TASK.md. Không thêm package.
+- Kiểm thử: frontend typecheck, ESLint các component sửa và customer-proxy.test.mjs PASS. Chưa kiểm tra browser, đăng ký/đăng nhập thật, email hoặc build production. Tiếp theo xác minh cấu hình cờ và backend được phép, sau đó kiểm thử đầy đủ trên môi trường test.
+
+### Điều chỉnh bốn ưu đãi theo ảnh mới
+
+- Đã chỉnh tiêu đề, nhãn, mô tả, màu và bố cục bốn card theo ảnh người dùng cung cấp; giữ responsive. File: frontend/src/components/home/home-offers.tsx, frontend/src/messages/home-offers.json và checkpoint. Không thêm package.
+- Frontend typecheck và ESLint component PASS; chưa đối chiếu trực quan trên browser. Các nhiệm vụ khác trong checkpoint giữ nguyên trạng thái.
+
+### Sửa 404 trang tài khoản
+
+- IN_PROGRESS: bỏ chặn 404 cho giao diện /tai-khoan; khi tính năng identity chưa bật, hiển thị form cùng thông báo và vô hiệu nút gửi. Giữ nguyên feature gate và các kiểm tra bảo mật của API, không bật xác thực khi chưa kiểm thử đầy đủ.
+- File: frontend/src/app/tai-khoan/page.tsx, frontend/src/components/customer/customer-auth-form.tsx, frontend/src/messages/customer-auth.json, checkpoint. Không thêm package.
+- Kiểm thử: typecheck và ESLint PASS; HTTP localhost:3000/tai-khoan trả 200 và chứa tiêu đề form. Chưa kiểm thử đăng ký/đăng nhập thật, cấu hình email, HTTPS hoặc browser; tiếp theo xác minh các điều kiện và bật identity an toàn trên môi trường được phép.
+
+### Hoàn thiện xác thực khách và lịch sử thuê
+
+- Trạng thái: BLOCKED. Luồng đăng ký/xác nhận email/đăng nhập, tạo booking gắn CustomerId và API lịch sử theo chủ tài khoản đã có; đã chỉnh UI chuyển về tab đăng nhập sau khi đăng ký. Lịch sử booking ẩn danh cũ chưa ghép vì chưa xác minh quyền sở hữu. Cần địa chỉ HTTPS được sử dụng thực tế và kiểm tra cấu hình gửi email xác nhận trước khi bật các cờ frontend/backend; không hạ yêu cầu HTTPS/cookie hoặc tự triển khai production.
+- Build integration hiện tại ra thư mục artifacts/customer-identity-check PASS 0 lỗi/cảnh báo; build vào output mặc định FAIL do API đang chạy khóa DLL. Test --customer-registration-sangtest bản build hiện tại PASS đăng ký đồng thời, xác nhận, login, cách ly quyền và dọn fixture; customer proxy PASS; frontend typecheck và ESLint PASS.
+- Test --booking-creation-sangtest FAIL SqlException sau phần test giấy tờ; chưa xác định nguyên nhân hoặc xác nhận dọn sạch fixture booking. Không xóa dữ liệu khi chưa xác định chính xác fixture. Chưa xác minh email thực, HTTPS thực, browser với backend thật hoặc quyền lịch sử sau thay đổi gần đây.
+- File: frontend/src/components/customer/customer-auth-form.tsx, docs/CURRENT_TASK.md. Bước tiếp: xác định HTTPS origin và cấu hình mail, điều tra lỗi SQL và kiểm tra/dọn đúng fixture tổng hợp trước khi chạy lại test; xác minh toàn luồng, sau đó cấu hình/bật ở môi trường được phép.
+
+### Tiếp tục chức năng tài khoản trên local
+
+- Trạng thái: IN_PROGRESS. Người dùng xác nhận chỉ cần chạy local, không cần domain công khai. Máy có chứng chỉ phát triển localhost; cấu hình Brevo Development có key và sender (chỉ kiểm tra sự tồn tại, chưa thử gửi thư).
+- Sửa runner booking: tách kiểm thử hết hạn giấy tờ khỏi kiểm thử giữ xe; theo dõi ID đơn dùng kiểm thử biên và xóa đúng fixture của lượt chạy; điều chỉnh kỳ vọng 20:00–06:00 là lịch không chồng lấn. Thêm lệnh kiểm tra fixture chỉ đọc và báo mã lỗi SQL đã lọc.
+- Build integration output cô lập PASS; --booking-creation-sangtest PASS gồm kiểm tra quyền lịch sử hai tài khoản, đơn ẩn danh, CSRF và fixture cleanup. --customer-registration-sangtest trên build trước đó PASS đăng ký đồng thời, xác nhận và login. Proxy frontend PASS. TestServer không kiểm tra giới hạn kích thước HTTP thực tế.
+- Kiểm tra chỉ đọc phát hiện các fixture booking-create-test từ các lần chạy lỗi trước còn tồn tại (ít nhất hai mẫu và bốn đơn tại thời điểm kiểm tra); chưa tự xóa vì cần xác minh từng liên kết. Chưa chạy HTTPS local, chưa bật các cờ hoặc kiểm thử email/browser đầu cuối; không báo tính năng đã hoạt động.
+- File: tests/SangRental.Identity.Integration/BookingCreationTests.cs, Program.cs, docs/CURRENT_TASK.md. Không thêm package hoặc migration. Tiếp theo: xác minh/dọn chính xác fixture giả cũ; tạo môi trường HTTPS localhost tách biệt, cấu hình URL xác nhận và worker email phù hợp, kiểm thử browser với API thật và xác nhận chỉ chủ đơn xem được lịch sử trước khi bật.
+
+### Thiết lập HTTPS local và kiểm thử tài khoản
+
+- Trạng thái: BLOCKED. Người dùng yêu cầu bật frontend/backend và kiểm thử email thực; đã cung cấp địa chỉ nhận trong phiên, không ghi địa chỉ vào checkpoint.
+- Đã xác minh chứng chỉ HTTPS localhost tồn tại, xuất chứng chỉ công khai sang artifacts/customer-local-api.pem, tạo scripts/Caddyfile.customer-local; Caddy chưa chạy. Kiểm tra chỉ đọc sangtest: outbox không có trạng thái đang chờ; bốn mẫu và tám đơn fixture booking-create-test còn từ các lượt lỗi trước, chưa xóa.
+- Build runner cô lập PASS. Lệnh khởi động API xác thực local trên cổng 7262 với cấu hình sangtest và outbox bị hệ thống tự động từ chối: "blocked by policy"; không tìm cách né chặn. Frontend/backend chưa được bật, chưa gửi email hoặc kiểm thử browser đầu cuối.
+- Không sửa next.config.ts: hệ điều hành từ chối quyền ghi. Bước tiếp: xử lý quyền/chính sách khởi động tiến trình, sau đó khởi động các dịch vụ local an toàn, xác minh email tới địa chỉ đã cung cấp và kiểm tra lịch sử tài khoản; không chạm production.
+
+### Tiếp tục xác thực khách hàng sau cấp quyền file
+
+- Trạng thái: BLOCKED. Đã xác nhận ACL của frontend/next.config.ts cấp quyền Modify cho tài khoản Windows hiện tại; file cấu hình chưa cần thay đổi.
+- Kiểm thử lại: frontend typecheck PASS; customer-proxy.test.mjs PASS. Chưa khởi chạy môi trường xác thực, chưa gửi email hoặc kiểm thử browser/backend thực tế trong lượt này.
+- Blocker còn lại độc lập với ACL: lần trước hệ thống tự động từ chối lệnh khởi động API local với cấu hình sangtest và outbox (“blocked by policy”). Không thử né chính sách. Cần xử lý quyền/chính sách khởi chạy đó trước khi bật frontend/backend và kiểm thử email thực tế.
+- File cập nhật: docs/CURRENT_TASK.md. Không thêm package, không thay đổi database.
+
+### Yêu cầu bật đăng ký và đăng nhập local
+
+- Trạng thái: BLOCKED. Kiểm tra hiện tại: frontend cổng 3000 trả 503 với API phiên khách hàng; không kết nối được HTTPS API cổng 7261. Chưa bật cờ frontend khi backend và đường gửi email chưa sẵn sàng.
+- Lệnh khởi động API local với sangtest và outbox từng bị hệ thống tự động từ chối “blocked by policy”; cần thông tin hoặc quyền xử lý chính sách đó trước khi tiếp tục. Không thay đổi cấu hình hoặc database trong lượt này.
+
+### Yêu cầu bật đăng ký và đăng nhập — kiểm tra lại
+
+- Trạng thái: BLOCKED. Luồng đăng ký, xác nhận email và đăng nhập đã có, nhưng frontend và backend vẫn cần bật cờ tương ứng; proxy yêu cầu HTTPS và API HTTPS hoạt động.
+- Kiểm tra hiện tại không thấy tiến trình lắng nghe trên các cổng 3000, 7261, 7262 hoặc 443. Chưa bật cờ vì API và luồng email chưa được xác minh hoạt động.
+- Lần khởi động API local với cấu hình sangtest và outbox trước đây bị hệ thống tự động từ chối “blocked by policy”. Cần xử lý chính sách hoặc cấp quyền phù hợp trước khi khởi động lại và kiểm tra đầu cuối. Không thay đổi database, cấu hình xác thực hoặc package trong lượt này.
+
+### Kiểm tra lại khi quyền môi trường thay đổi
+
+- Trạng thái: BLOCKED. API HTTPS local cổng 7262 trả 401 cho session chưa đăng nhập, chứng tỏ endpoint đã nhận yêu cầu; frontend cổng 3000 trả 200. Frontend dành cho xác thực cổng 3002 và reverse proxy HTTPS 7448 không trả lời trong giới hạn 5 giây, dù có tiến trình đang lắng nghe.
+- Kiểm thử customer-proxy.test.mjs PASS. Chưa xác minh cấu hình cờ của các tiến trình đang chạy, email thực, đăng ký hoặc đăng nhập đầu cuối. Không dừng hay thay đổi tiến trình sẵn có, database hoặc cấu hình trong lượt này.
+- Bước tiếp theo: kiểm tra log và khôi phục frontend cổng 3002, reverse proxy 7448; xác minh cấu hình API, outbox và HTTPS, sau đó thử đăng ký/xác nhận email/đăng nhập trên local.
+
+### Tiếp tục bật đăng ký và đăng nhập local
+
+- Trạng thái: BLOCKED. Xác minh API cổng 7262 đang bật CustomerIdentity, URL xác nhận trỏ HTTPS localhost:7448 và worker outbox được cấu hình bật; endpoint session trả 401 khi chưa đăng nhập. Chưa kiểm chứng gửi email thật.
+- Frontend cổng 3002 không phản hồi. Đã dừng đúng tiến trình frontend bị treo và thử khởi động lại với cờ identity, API HTTPS và thư mục build riêng; Next.js báo EPERM khi mở frontend/tsconfig.json để cập nhật cấu hình. Đã dừng tiến trình thử; frontend 3002 hiện chưa hoạt động. Không thay database hay code.
+- ACL tsconfig.json chỉ cấp ReadAndExecute cho nhóm Users; tài khoản hiện tại shin không có quyền Modify được thể hiện trong ACL. Cần cấp quyền Modify phù hợp cho file/thư mục dự án, sau đó khởi động lại frontend, kiểm tra HTTPS và thử đăng ký, email, đăng nhập.
+- Chưa chạy lại kiểm thử đầu cuối trong lượt này; không xác nhận chức năng đã hoạt động.
+
+### Kiểm tra quyền sau khi người dùng cấp
+
+- Trạng thái: BLOCKED. Thư mục frontend đã có quyền Modify cho shin, nhưng ACL của frontend/tsconfig.json chưa có quyền đó; thử mở file để ghi vẫn bị Access denied. Quyền chưa được áp dụng đầy đủ tới file con sau lỗi Windows khi cập nhật ACL.
+- Chưa khởi chạy lại frontend, chưa kiểm thử đăng ký/đăng nhập hay email. Cần cấp Modify trực tiếp cho shin trên tsconfig.json, rồi tiếp tục kiểm tra local.
+
+### Khôi phục frontend xác thực local
+
+- Trạng thái: IN_PROGRESS. Người dùng cấp quyền ghi tsconfig.json; đã khởi động frontend cổng 3002 với CUSTOMER_IDENTITY_UI_ENABLED=true, API HTTPS cổng 7262 và chứng chỉ phát triển; reverse proxy HTTPS 7448 hoạt động. Trang /tai-khoan trả 200, session 401 khi chưa đăng nhập, CSRF 200.
+- Kiểm thử thực tế: customer-proxy.test.mjs PASS; customer-identity-only PASS; trình duyệt HTTPS mở form và từ chối thông tin đăng nhập sai PASS. Chưa kiểm thử đăng ký, email thật và đăng nhập thành công; đang chờ địa chỉ email người dùng kiểm soát để thử.
+- Next.js tự bổ sung hai đường dẫn kiểu cho .next-customer-restart vào frontend/tsconfig.json khi khởi chạy. Không thêm package hoặc migration; chưa thay đổi database trong lượt này. Các tiến trình local phải tiếp tục chạy để sử dụng địa chỉ https://localhost:7448/tai-khoan.
+
+### Làm rõ ảnh nền trang chủ
+
+- Trạng thái: COMPLETED. Giảm độ đậm lớp phủ sáng trên ảnh nền hero để ảnh rõ hơn, giữ lớp phủ hỗ trợ đọc chữ; không thay ảnh người dùng đã chọn.
+- File: frontend/src/components/home/home-hero.tsx; không thêm package. ESLint component PASS; chưa kiểm tra trực quan trên trình duyệt. Nhiệm vụ xác thực khách hàng ở trên vẫn IN_PROGRESS, chờ kiểm thử email thật.
+
+### Thu gọn thẻ danh mục phương tiện
+
+- Trạng thái: COMPLETED. Thu nhỏ khoảng đệm, biểu tượng và khoảng cách; lưới hiển thị 2 cột trên điện thoại, 3 cột từ sm và 5 cột trên màn hình lớn.
+- File: frontend/src/app/page.tsx. ESLint file đã sửa PASS; chưa kiểm tra trực quan trình duyệt. Không thêm package.
+
+### Địa chỉ hiển thị từ cài đặt hệ thống
+
+- Trạng thái: IN_PROGRESS. Đã thêm DisplayAddress riêng tại admin, domain, API công khai/quản trị và trang chủ; giữ trường địa chỉ/liên kết bản đồ cũ, hỗ trợ hiển thị địa chỉ văn bản cũ và dùng địa chỉ mới tìm bản đồ nếu trường cũ trống. API giữ giá trị DisplayAddress nếu client cũ bỏ qua trường này.
+- Đã chuẩn bị migration 20261224000000_SystemSettingsDisplayAddress thêm cột nvarchar(500), mặc định rỗng; chưa áp dụng database. Backend phiên bản mới yêu cầu cột này, không khởi chạy vào database chưa migration.
+- Kiểm thử: build API --no-restore output cô lập PASS 0 lỗi/cảnh báo; typecheck và ESLint frontend/admin PASS; render React với địa chỉ riêng, liên kết Maps và dữ liệu cũ PASS. Chưa kiểm thử ghi/đọc qua database thực tế và giao diện trình duyệt.
+- File: backend/SangRental.Domain/CatalogFleet/SystemSettings.cs, backend/SangRental.Infrastructure/Persistence/SangRentalDbContext.cs, Migrations/SangRentalDbContextModelSnapshot.cs và migration mới, backend/SangRental.Api/SystemSettingsEndpoints.cs, admin/sangrental-admin/components/system-settings.tsx, frontend/src/lib/catalog/api.ts, frontend/src/app/page.tsx, frontend/src/components/home/home-contact.tsx. Không thêm package.
+- Bước tiếp theo: chờ người dùng chỉ định và cho phép cập nhật database local, xác minh danh tính database và migration, áp dụng an toàn rồi kiểm thử lưu và hiển thị đầu cuối.
+
+### Áp dụng trường địa chỉ trên sangtest
+
+- Trạng thái: IN_PROGRESS. Người dùng cho phép chỉ cập nhật database local sangtest; đã xác minh SQL localhost:1436, áp dụng đúng cột và ghi lịch sử migration trong một transaction. Đã đọc lại xác nhận cột nvarchar(500), một bản ghi migration; dữ liệu cũ giữ nguyên.
+- API bản build mới chạy tạm với sangtest: GET /api/site-settings trả trường displayAddress; GET admin ẩn danh bị từ chối 401. Đã dừng API kiểm thử. Kiểm thử React render địa chỉ riêng và fallback cũ PASS; API build, typecheck và ESLint frontend/admin PASS.
+- Chưa kiểm thử PUT admin có xác thực và cập nhật hiển thị xuyên suốt trên browser. API đang chạy tại cổng 7261 là bản cũ và chưa xác minh database của tiến trình; không tự khởi động lại hay trỏ ứng dụng sang database khác. Bước tiếp theo xác minh cấu hình runtime, chạy bản backend mới với sangtest được phép, kiểm thử admin và trang chủ.
+
+### Điều chỉnh card thông tin liên hệ theo desktop.html
+
+- Trạng thái: COMPLETED cho phạm vi giao diện. Đã dựng lại card với badge, đường phân cách, biểu tượng trong ô, số điện thoại nổi bật và nút gọi/gửi email; giữ nút Google Maps. Dùng dữ liệu cài đặt thực tế, không đưa địa chỉ, số mẫu hoặc cam kết 24/7 chưa xác minh vào trang.
+- File: frontend/src/components/home/home-contact.tsx, frontend/src/messages/home-contact.json. Không thêm package. Typecheck và ESLint PASS; render React với địa chỉ, liên kết điện thoại/email/Maps PASS; chưa kiểm tra trực quan browser.
+- Tính năng nhập địa chỉ trong admin vẫn IN_PROGRESS theo checkpoint trước: cần xác minh backend runtime và lưu/hiển thị đầu cuối.
+
+### Màu thời gian nhận và trả trong danh sách đơn
+
+- Trạng thái: COMPLETED. Thời gian nhận màu xanh, thời gian trả màu hồng đậm; giữ nguyên định dạng và địa điểm.
+- File: admin/sangrental-admin/components/booking-list.tsx. ESLint file PASS; chưa kiểm tra trực quan trên trình duyệt. Không thêm package.
+
+### Thêm ảnh album bằng khung dấu cộng
+
+- Trạng thái: IN_PROGRESS. Admin hiển thị các khung ảnh đã có và tối đa 10 khung thêm ảnh ban đầu, giữ ít nhất một khung thêm khi danh sách dài; chọn dấu cộng, xem trước và nhập chú thích. Sau khi admin xác nhận quyền sử dụng, tải ảnh rồi công bố để trang chủ hiển thị tối đa 10 ảnh công bố mới nhất. Ảnh nháp cũ vẫn có thể công bố; ảnh đã công bố có thể ẩn.
+- Giữ API, phân quyền, CSRF, kiểm tra phiên bản và yêu cầu quyền sử dụng. Nếu chưa xác minh được kết quả tải/công bố, giao diện yêu cầu kiểm tra danh sách trước khi thử lại; không tự tải lại ảnh. Không thay backend/database hoặc package.
+- File: admin/sangrental-admin/components/customer-album.tsx. Admin typecheck và ESLint PASS; chưa kiểm thử browser, tải ảnh thực tế hoặc xác minh trang chủ với API/database/media chạy thật. Bước tiếp theo: kiểm tra đầu cuối trên môi trường được cấu hình.
+
+### Hiển thị ảnh ngay trong khung album
+
+- Trạng thái: IN_PROGRESS. Bỏ form chú thích và nút thêm/công bố; sau khi chọn ảnh, hiển thị bản xem trước ngay tại ô được chọn, tự tải và công bố. Dùng chú thích mặc định “Ảnh khách hàng” theo yêu cầu bắt buộc hiện tại của API. Danh sách sau khi lưu vẫn xếp ảnh mới nhất trước, không lưu vị trí ô cố định.
+- Giữ phân quyền, CSRF, kiểm tra phiên bản và trạng thái lỗi khi chưa xác minh được kết quả. Hướng dẫn admin chỉ thêm ảnh được phép công bố. Không thay backend/database hoặc package.
+- File: admin/sangrental-admin/components/customer-album.tsx. Typecheck và ESLint --max-warnings=0 PASS; chưa kiểm thử tải/công bố thực tế hoặc giao diện browser với API/media. Bước tiếp theo kiểm thử đầu cuối.
+
+### Gỡ ảnh album bằng biểu tượng đóng
+
+- Trạng thái: IN_PROGRESS, chờ kiểm tra giao diện/runtime. Ảnh đã công bố không còn nút Ẩn ảnh; biểu tượng đóng xuất hiện khi hover hoặc focus, luôn hiện trên màn hình cảm ứng. Bấm và xác nhận sẽ gỡ ảnh khỏi danh sách admin, trang chủ và endpoint ảnh. Ảnh nháp giữ nút Công bố.
+- API mới yêu cầu Admin, CSRF và phiên bản; gỡ bằng hủy công bố và ghi sự kiện Removed trong cùng SaveChanges, giữ file cùng lịch sử audit, không xóa vĩnh viễn khỏi kho lưu trữ. Không cần migration/package. Backend đang chạy cần cập nhật/khởi động lại để dùng endpoint mới.
+- Kiểm thử thực tế: build integration PASS 0 lỗi/cảnh báo; typecheck và ESLint admin PASS; test --customer-album-sangtest PASS với ảnh giả gồm công bố, gỡ ảnh đã công bố, không xuất hiện ở admin/public, chặn truy cập ảnh, quyền, CSRF, phiên bản cũ và dọn fixture. Chưa kiểm tra trực quan hoặc end-to-end trên runtime thực.
+- File: backend/SangRental.Api/CustomerAlbumEndpoints.cs, admin/sangrental-admin/components/customer-album.tsx, tests/SangRental.Identity.Integration/CustomerAlbumTests.cs. Bước tiếp theo: cập nhật runtime và kiểm tra thao tác trên giao diện.
+
+### Giữ thứ tự ảnh album khi thêm ảnh
+
+- Trạng thái: IN_PROGRESS, chờ cập nhật runtime và kiểm tra trực quan. Nguyên nhân là API sắp xếp ảnh mới nhất trước. Đã thêm DisplayOrder với SQL sequence; migration đánh số ảnh cũ theo thứ tự trước thay đổi, ảnh mới nhận thứ tự tiếp theo, API admin và public trả theo thứ tự này. Ảnh mới được nối sau danh sách; chưa hỗ trợ chọn vị trí trống cố định hoặc kéo thả.
+- Theo quyền người dùng, đã áp dụng migration riêng trên sangtest và đối chiếu thành công thứ tự của 4 ảnh sẵn có; không thay database khác. Admin hiển thị tối đa 10 ảnh đầu đã công bố trên trang chủ.
+- Kiểm thử: build integration 0 lỗi/cảnh báo; typecheck và ESLint admin PASS; test sangtest với hai ảnh giả xác nhận thứ tự admin/public giữ ổn định, quyền, CSRF, công bố, gỡ ảnh và dọn fixture PASS. Chưa xác minh trên browser hoặc backend runtime đang chạy; backend mới cần khởi động lại sau khi database mục tiêu được migration.
+- File: backend/SangRental.Domain/CatalogFleet/CustomerAlbumPhoto.cs, backend/SangRental.Infrastructure/Persistence/SangRentalDbContext.cs, Migrations/SangRentalDbContextModelSnapshot.cs, migration 20261225000000_CustomerAlbumDisplayOrder.cs, backend/SangRental.Api/CustomerAlbumEndpoints.cs, admin/sangrental-admin/components/customer-album.tsx, tests/SangRental.Identity.Integration/CustomerAlbumTests.cs. Không thêm package.
+
+### Xóa bốn mẫu xe thử theo ảnh người dùng
+
+- Trạng thái: BLOCKED chờ người dùng cho phép xóa dữ liệu thử liên quan. Đã xác định chính xác bốn mã create-test-06d3a4b37522, create-test-34bf89599207, create-test-317bafef1f19 và create-test-daae2e96ce8c tại database local sangtest; tất cả do booking-create-test tạo.
+- Mỗi mẫu gắn một xe, hai hold, hai đơn; 8 đơn khớp dữ liệu giả trong runner, 4 xe và 4 tài khoản gắn đơn khớp dữ liệu giả. Không có chứng từ booking, giao dịch SePay hay lượt dùng voucher. Bốn voucher, bốn giá và bốn ảnh metadata đều khớp fixture. Có ba audit thay đổi trạng thái mẫu và sẽ giữ lại; không xóa tài khoản thử khi xóa mẫu.
+- Đã hỏi người dùng cho phép xóa tám đơn giả và bản ghi thử phụ thuộc để xóa hẳn bốn mẫu; chưa xóa hoặc thay đổi database. Khi được phép, kiểm tra lại điều kiện trong transaction, chỉ xóa fixture được xác minh, giữ audit, xác minh kết quả; nếu có dữ liệu không khớp thì rollback.
+
+### Hoàn tất xóa bốn mẫu xe thử
+
+- Trạng thái: COMPLETED trên sangtest. Người dùng xác nhận xóa dữ liệu thử liên quan; đã xóa bốn mẫu được chỉ định, bốn xe, tám đơn và tám hold thử, cùng bốn ảnh metadata, bốn giá, bốn voucher và bốn bản dịch fixture. Không xóa bốn tài khoản thử liên quan; không có giao dịch SePay hoặc giấy tờ liên quan.
+- Thao tác chạy trong transaction Serializable, đối chiếu dấu fixture và ràng buộc trước khi xóa; kiểm tra sau commit bằng kết nối mới: còn 0 mẫu và 0 xe trong bốn mã, còn 0 mẫu booking-create-test. Ba audit cũ được giữ và bổ sung bốn audit xóa theo yêu cầu người dùng. Một lần thử trước rollback do collation; không xóa dữ liệu trong lần đó.
+- Script đối chiếu và xóa: artifacts/remove-four-test-models.sql. Không thay package hoặc database khác. Chưa kiểm tra trực quan trang admin; tải lại danh sách để xem kết quả.
+
+### Ảnh xe và biển số trong danh sách đơn
+
+- Trạng thái: IN_PROGRESS. API danh sách booking trả thêm modelId và modelImageId ảnh chính; admin hiển thị thumbnail trước tên xe, có icon dự phòng khi thiếu ảnh/lỗi tải, và biển số thành nhãn nổi bật. Các trạng thái chưa có/chưa tải được biển số vẫn được phân biệt.
+- File: backend/SangRental.Api/BookingEndpoints.cs, admin/sangrental-admin/components/booking-list.tsx, tests/SangRental.Identity.Integration/BookingCreationTests.cs. Không thêm package/migration. Build integration output cô lập PASS 0 lỗi/cảnh báo; typecheck và ESLint admin PASS.
+- Chưa kiểm tra browser hoặc thực thi test booking SQL mới; đang chờ người dùng cho phép tạo và dọn fixture trên sangtest. Backend runtime cần cập nhật để trả hai trường mới.
+
+### Kiểm thử ảnh xe trong danh sách đơn
+
+- Người dùng cho phép kiểm thử booking giả trên sangtest và yêu cầu dọn dữ liệu. Test --booking-creation-sangtest PASS, gồm kiểm tra modelId và ảnh chính trong danh sách admin; runner báo dọn fixture PASS. Kiểm tra chỉ đọc độc lập sau test: 0 mẫu, 0 đơn, 0 giấy tờ và 0 giao dịch liên quan booking-create-test còn lại.
+- Trạng thái: IN_PROGRESS, chờ cập nhật backend runtime và kiểm tra trực quan trình duyệt. Build integration, typecheck và ESLint admin PASS. TestServer cảnh báo không hỗ trợ kiểm tra giới hạn kích thước HTTP thực; không liên quan thay đổi thumbnail.
+
+### Liên kết mạng xã hội trong phần liên hệ
+
+- Trạng thái: COMPLETED. Thay nút mở Google Maps bằng Facebook, Zalo, YouTube và Instagram theo URL system-settings; chỉ hiện liên kết có cấu hình, giữ bản đồ nhúng. Zalo dùng nhãn chữ cách điệu.
+- File: frontend/src/components/home/home-contact.tsx, frontend/src/app/page.tsx, frontend/public/social-icons/ (icon Font Awesome và giấy phép). Không thêm package.
+- Kiểm thử: frontend TypeScript và ESLint hai file thay đổi PASS. Chưa kiểm tra trực quan trên browser hoặc xác minh URL thực tế trong runtime.
+
+### Điều chỉnh hiển thị album khách hàng
+
+- Trạng thái: COMPLETED. Bỏ khung trắng bên ngoài album; dùng lưới responsive với ảnh lớn hơn, hiển thị toàn bộ ảnh và đặt chú thích bên dưới để không che ảnh.
+- File: frontend/src/components/home/customer-album.tsx. Không thêm package.
+- Kiểm thử: frontend TypeScript và ESLint file thay đổi PASS; chưa kiểm tra trực quan trên trình duyệt.
+
+### Khôi phục lưới album theo yêu cầu
+
+- Trạng thái: COMPLETED. Khôi phục lưới ảnh so le và chú thích như bố cục ban đầu; giữ bỏ khung trắng bên ngoài, tăng chiều rộng tối đa album và tăng nhẹ chiều cao các ô nhỏ.
+- File: frontend/src/components/home/customer-album.tsx. Không thêm package.
+- Kiểm thử: frontend TypeScript và ESLint file thay đổi PASS; chưa kiểm tra trực quan trên trình duyệt.
+
+### Xem ảnh album phóng lớn
+
+- Trạng thái: COMPLETED. Bấm ảnh mở hộp xem lớn; nút mũi tên và phím trái/phải chuyển giữa các ảnh đang hiển thị, nút đóng, Escape hoặc bấm vùng ngoài đóng hộp. Giữ lưới ảnh hiện có; bổ sung nhãn hỗ trợ tiếp cận cho sáu ngôn ngữ.
+- File: frontend/src/components/home/customer-album.tsx, frontend/src/messages/album.json. Không thêm package.
+- Kiểm thử: frontend TypeScript và ESLint component PASS. Chưa kiểm thử tương tác thực tế trên trình duyệt.
+
+### Chẩn đoán lỗi tải album khách hàng
+
+- Trạng thái: IN_PROGRESS. Thông báo cũ gom nhiều lỗi nên chưa xác định được nguyên nhân lần tải thực tế. API trả mã lỗi kiểm tra ảnh; admin giải thích định dạng, ảnh hỏng, kích thước, quyền và thêm nút tải lại danh sách. Với kết quả không chắc chắn vẫn cảnh báo tránh tải trùng.
+- File: backend/SangRental.Api/CustomerAlbumEndpoints.cs, admin/sangrental-admin/components/customer-album.tsx. Không thêm package, không sửa database.
+- Kiểm thử: build API PASS 0 lỗi/cảnh báo; typecheck và ESLint admin PASS. Chưa kiểm thử upload thật hoặc xác minh nguyên nhân trong runtime; API cần được cập nhật/khởi động lại để trả mã lỗi mới.
+- Bước tiếp: cập nhật runtime và kiểm tra phản hồi khi tải ảnh gặp lỗi; cần thông tin tệp hoặc HTTP status nếu vẫn tái hiện.
+
+### Canh giữa hàng cuối đội xe nổi bật
+
+- Trạng thái: COMPLETED. Các card ở hàng chưa đủ cột được canh giữa theo nhóm khi đổi bộ lọc và kích thước màn hình; giữ kích thước card và số cột responsive hiện có.
+- File: frontend/src/components/home/home-fleet.tsx. Không thêm package.
+- Kiểm thử: frontend TypeScript và ESLint file thay đổi PASS; chưa kiểm tra trực quan trên trình duyệt.
+
+### Sắp xếp ảnh album khách hàng
+
+- Trạng thái: IN_PROGRESS, chờ cập nhật runtime và kiểm tra tương tác trên trình duyệt. Admin kéo thả ảnh hoặc dùng nút mũi tên để đổi vị trí; thứ tự tự lưu và áp dụng cả album trang chủ. Khi xảy ra xung đột hoặc kết quả không rõ, tải lại danh sách để tránh ghi đè.
+- API kiểm tra Admin, CSRF, phiên bản toàn bộ danh sách và lưu trong transaction Serializable, ghi audit Reordered; dùng DisplayOrder sẵn có, không migration hoặc package mới.
+- File: admin/sangrental-admin/components/customer-album.tsx, backend/SangRental.Api/CustomerAlbumEndpoints.cs, tests/SangRental.Identity.Integration/CustomerAlbumTests.cs.
+- Kiểm thử: build integration PASS 0 lỗi/cảnh báo; typecheck và ESLint admin PASS. Người dùng cho phép test trên sangtest: test album với hai ảnh giả PASS, gồm sắp xếp admin/public, CSRF, quyền, phiên bản cũ và dọn fixture. Chưa kiểm tra kéo thả browser; backend runtime cần cập nhật để dùng endpoint mới.
+- Bước tiếp: cập nhật runtime phù hợp và kiểm tra kéo thả, nút mũi tên, thứ tự trang chủ trên trình duyệt.
+
+### Chẩn đoán lỗi lưu thứ tự album trên runtime
+
+- Trạng thái: IN_PROGRESS. Backend local cổng 7261 đang chạy từ 11:20, trước bản build chứa API sắp xếp lúc 12:14. Kiểm tra chỉ đọc: /health/live trả 200, PUT /api/admin/customer-album/order trả 404; runtime hiện tại chưa nhận endpoint mới.
+- Chưa khởi động lại backend hoặc sửa dữ liệu. Bước tiếp: cập nhật/khởi động lại backend bằng cấu hình đang dùng, tải lại trang quản trị và kiểm tra lưu thứ tự trên giao diện.
+
+### Tăng kích thước ô ảnh ngang album
+
+- Trạng thái: COMPLETED. Tăng nhẹ chiều cao các ô ảnh ngang trong bố cục album so le, giữ nguyên các ô ảnh dọc và hộp xem phóng lớn.
+- File: frontend/src/components/home/customer-album.tsx. Không thêm package.
+- Kiểm thử: frontend TypeScript và ESLint component PASS; chưa kiểm tra trực quan trên trình duyệt.
+
+### Quản trị đánh giá khách hàng
+
+- Trạng thái: IN_PROGRESS. Đã triển khai trang admin thêm đánh giá thật kèm nguồn xác minh và xác nhận quyền công bố; đánh giá tạo ở dạng nháp, có thể công bố/ẩn, lưu audit và kiểm tra phiên bản. Trang chủ hiển thị tối đa 5 đánh giá đã công bố, nguồn chỉ hiển thị cho admin. Không tạo dữ liệu đánh giá mẫu.
+- File: backend/SangRental.Domain/CatalogFleet/CustomerReview.cs, backend/SangRental.Api/CustomerReviewEndpoints.cs, Program.cs, backend/SangRental.Infrastructure/Persistence/SangRentalDbContext.cs và Migrations (migration/snapshot), admin/sangrental-admin/components/customer-reviews.tsx, app/(admin)/customer-reviews/page.tsx, config/navigation.ts, frontend/src/components/home/customer-reviews.tsx, frontend/src/app/page.tsx, frontend/src/lib/catalog/api.ts, frontend/src/messages/album.json, tests/SangRental.Identity.Integration/CustomerReviewTests.cs và Program.cs. Không thêm package.
+- Kiểm thử: build integration PASS 0 lỗi/cảnh báo; typecheck và ESLint admin/frontend PASS. Kiểm tra chỉ đọc sangtest: chỉ migration 20261226000000_CustomerReviews đang chờ. Chưa chạy test SQL hoặc kiểm tra browser; chưa áp dụng migration, chưa cập nhật runtime.
+- Bước tiếp: chờ người dùng cho phép áp dụng migration thêm bảng trên sangtest và chạy test có dọn fixture; sau đó cập nhật runtime và kiểm tra end-to-end. Không áp dụng database khác khi chưa được phép.
+
+### Áp dụng migration đánh giá trên sangtest
+
+- Trạng thái: IN_PROGRESS. Người dùng cho phép áp dụng migration tạo bảng đánh giá trên sangtest. Đã chạy duy nhất 20261226000000_CustomerReviews thành công; kiểm tra chỉ đọc sau đó cho thấy không còn migration chờ.
+- Chưa tạo dữ liệu thử, chưa chạy kiểm thử tích hợp SQL và chưa cập nhật runtime. Đang chờ người dùng cho phép tạo và dọn đánh giá giả để kiểm thử; không áp dụng database khác.
+
+### Kiểm thử đánh giá và cập nhật runtime sangtest
+
+- Trạng thái: IN_PROGRESS, chờ kiểm tra trực quan admin/trang chủ. Theo quyền người dùng, đã kiểm thử đánh giá giả trên sangtest: validation, nguồn, xác nhận, CSRF, phân quyền, nháp, công bố, ẩn, giới hạn public và phiên bản cũ PASS; runner dọn fixture và kiểm tra chỉ đọc độc lập xác nhận 0 đánh giá giả còn lại.
+- Đã khởi động lại backend local bằng scripts/run-api-sangtest.ps1; /health/live và /api/customer-reviews đều trả HTTP 200. Không áp dụng database khác, không thêm package. Build integration PASS 0 lỗi/cảnh báo.
+- File kiểm thử cập nhật: tests/SangRental.Identity.Integration/CustomerReviewTests.cs, Program.cs. Bước tiếp: kiểm tra trực quan trang admin và trang chủ với dữ liệu thật do người dùng cung cấp.
+
+### Hiển thị giá trên card xe
+
+- Trạng thái: COMPLETED. Card xe dùng dailyRate từ API danh mục, định dạng tiền VND và ghi đơn vị / ngày; khi chưa có giá hiển thị Liên hệ. Áp dụng cả đội xe nổi bật và các nơi dùng chung card, không đặt giá mẫu hoặc thay đổi backend/database.
+- File: frontend/src/components/catalog/catalog-card.tsx, frontend/src/lib/catalog/types.ts. Không thêm package.
+- Kiểm thử: frontend TypeScript và ESLint PASS; kiểm tra chỉ đọc API local xác nhận 5 mẫu trả giá theo ngày. Chưa kiểm tra trực quan trên trình duyệt.
+
+### Đổi màu giá trên card xe
+
+- Trạng thái: COMPLETED. Đổi số tiền thuê trên card xe sang màu đỏ; giữ nguyên đơn vị và trạng thái chưa có giá.
+- File: frontend/src/components/catalog/catalog-card.tsx. Không thêm package.
+- Kiểm thử: ESLint component PASS; chưa kiểm tra trực quan trên trình duyệt.
+
+### Canh giá sát phía trên nút card xe
+
+- Trạng thái: COMPLETED. Đưa khối giá xuống sát nhóm nút để các card cùng hàng canh giá và nút nhất quán khi mô tả dài ngắn khác nhau.
+- File: frontend/src/components/catalog/catalog-card.tsx. Không thêm package.
+- Kiểm thử: ESLint component PASS; chưa kiểm tra trực quan trên trình duyệt.
+
+### Tăng cỡ chữ giá trên card xe
+
+- Trạng thái: COMPLETED. Tăng nhẹ cỡ chữ số tiền thuê, giữ nguyên vị trí và cỡ chữ đơn vị / ngày.
+- File: frontend/src/components/catalog/catalog-card.tsx. Không thêm package.
+- Kiểm thử: ESLint component PASS; chưa kiểm tra trực quan trên trình duyệt.
+
+### Nút liên hệ theo mẫu xe
+
+- Trạng thái: IN_PROGRESS, chờ kiểm tra đầy đủ đường dẫn từ trang danh mục và thao tác gửi thực tế. Nút Liên hệ trên card cuộn đến biểu mẫu tư vấn và chọn nhóm xe kèm tên mẫu; khi bấm từ trang khác có liên kết về biểu mẫu cùng lựa chọn. Không tạo booking hoặc thanh toán.
+- File: frontend/src/components/catalog/catalog-card.tsx, inquiry-link.tsx, inquiry-form.tsx. Không thêm package hoặc đổi backend/database.
+- Kiểm thử: frontend typecheck và ESLint PASS; kiểm tra trực tiếp trên trang chủ bấm VF3 đi tới tư vấn và hiện Xe oto điện - VF3 PASS. Chưa hoàn tất kiểm tra điều hướng từ danh mục và chưa gửi inquiry thực tế.
+
+### Kiểm tra tiếp xác thực HTTPS local
+
+- Trạng thái: BLOCKED. Không thấy cổng 3002, 7262 hoặc 7448 lắng nghe; script API local hiện đặt Notifications__OutboxEnabled=false. Lệnh dotnet dev-certs https --check báo không có chứng chỉ hợp lệ trong ngữ cảnh hiện tại; Caddy có sẵn.
+- Kiểm thử node --test frontend/tests/customer-proxy.test.mjs PASS. Chưa khởi chạy dịch vụ, thay cấu hình, gửi email, đăng ký hoặc đăng nhập; chưa xác minh được luồng đầu cuối.
+- Lệnh khởi động API sangtest với outbox trước đây bị hệ thống tự động từ chối “blocked by policy”; cần giải quyết chính sách đó trước khi thử lại. Cần địa chỉ email kiểm thử do người dùng kiểm soát; sau đó xác minh chứng chỉ, outbox và các dịch vụ local trước khi kiểm tra email và đăng nhập.
+- File cập nhật: docs/CURRENT_TASK.md; không thêm package hoặc thay đổi database.
+
+### Yêu cầu hoàn thành đăng ký và đăng nhập user
+
+- Trạng thái: BLOCKED. Kiểm tra lại không có dịch vụ lắng nghe tại 3000, 3002, 7261, 7262 hoặc 7448; dotnet dev-certs https --check báo không có chứng chỉ hợp lệ. Script API xác thực vẫn tắt outbox.
+- Kiểm thử lại customer-proxy.test.mjs PASS; customer-identity-only PASS, không truy cập database. Chưa kiểm thử gửi hoặc nhận email, xác nhận email hay đăng nhập thành công qua runtime.
+- Lần khởi chạy API sangtest kèm outbox trước đây bị hệ thống phê duyệt tự động từ chối “blocked by policy”; chưa có bằng chứng chặn được gỡ. Bước tiếp: xử lý chính sách, cung cấp địa chỉ email kiểm thử, thiết lập HTTPS và chạy kiểm thử đầu cuối.
+- Chỉ cập nhật checkpoint, không thay package, cấu hình hay database.
+
+### Kiểm tra nguồn chặn khởi chạy
+
+- Trạng thái: BLOCKED. Đã kiểm tra tên file nhật ký Codex, cấu hình theo từ khóa và truy vấn phát hiện Windows Defender; chưa tìm được chi tiết xác định quy tắc hoặc nguồn đã trả “blocked by policy”. Truy vấn Defender không trả kết quả, không đủ chứng minh Defender không chặn.
+- Không thay đổi chính sách hay thử né phê duyệt. Cần thông báo chi tiết từ lần từ chối hoặc hỗ trợ quản trị môi trường Codex để xác định nguồn chặn; các bước HTTPS và email vẫn chưa hoàn tất.
+
+### Chạy lại kiểm tra khởi động theo yêu cầu
+
+- Trạng thái: IN_PROGRESS. Lệnh chạy scripts/run-customer-auth-sangtest.ps1 ngoài sandbox đã thực thi, không nhận thông báo từ chối chính sách; API không khởi động thêm do cổng 7262 đã được sử dụng. Các tiến trình local đang chạy: API 7262, frontend 3002, Caddy 7448; kiểm tra trước trong sandbox không phản ánh đầy đủ các cổng ngoài sandbox.
+- Kiểm tra ngoài sandbox: API /health/live 200, HTTPS /tai-khoan 200, /api/customer/auth/session 401 chưa đăng nhập, /api/customer/csrf 200. Các kiểm tra HTTPS này dùng curl -k; kiểm tra không -k thất bại do CRYPT_E_NO_REVOCATION_CHECK, nên chưa xác minh đầy đủ chuỗi tin cậy.
+- Script dùng để thử khởi động đặt outbox false; chưa xác minh cấu hình tiến trình API đang chạy. Chưa gửi/nhận email, đăng ký hay đăng nhập thành công. Cần kiểm tra cấu hình tiến trình, chứng chỉ và email thử trước khi xác minh đầu cuối. Không thay đổi database hoặc package.
+
+### Bật giao diện tài khoản local và kiểm tra khi rời ô
+
+- Trạng thái: IN_PROGRESS. Trang tài khoản ở http://localhost:3000 trong Development chuyển sang https://localhost:7448/tai-khoan để giữ HTTPS, cookie và kiểm tra origin hiện có. HTML trang HTTPS hiện có identityEnabled=true và không có thông báo tính năng bị tắt; chưa xác minh gửi email hoặc đăng nhập thật.
+- Thêm lỗi inline khi blur và khi gửi cho tên đăng nhập, email, mật khẩu; kiểm tra bắt buộc, định dạng tên/email và chính sách mật khẩu đăng ký, hỗ trợ aria-invalid/aria-describedby. Lỗi đang hiện được cập nhật khi sửa nội dung.
+- File: frontend/src/app/tai-khoan/page.tsx, frontend/src/components/customer/customer-auth-form.tsx, frontend/src/messages/customer-auth.json, docs/CURRENT_TASK.md; không thêm package, không thay đổi database.
+- Kiểm thử: TypeScript, ESLint và customer-proxy.test.mjs PASS; HTTP cổng 3000 trả 307 đến HTTPS 7448, HTML HTTPS xác nhận cờ bật. Chưa kiểm thử tương tác browser hoặc toàn luồng email, xác nhận và đăng nhập; cần kiểm tra cấu hình outbox tiến trình và chứng chỉ.
+
+### Sửa mã hóa thông báo validation tài khoản
+
+- Trạng thái: COMPLETED cho lỗi mã hóa. Năm thông báo validation mới bị thay dấu tiếng Việt bằng dấu hỏi do lỗi mã hóa khi ghi; đã khôi phục Unicode trong frontend/src/messages/customer-auth.json.
+- Kiểm tra JSON và năm thông báo không còn dấu hỏi sai PASS; trang HTTPS local trả phản hồi. Chưa kiểm tra trực quan thông báo trên trình duyệt. Không thêm package hoặc thay database.
+
+### Giảm độ dài mật khẩu tài khoản khách hàng
+
+- Trạng thái: IN_PROGRESS, chờ cập nhật API runtime. Đã đổi độ dài tối thiểu từ 12 xuống 8 ký tự ở backend Identity và giao diện; vẫn yêu cầu chữ hoa, chữ thường, số và ký tự đặc biệt. Không thay chính sách admin hoặc database.
+- File: backend/SangRental.Infrastructure/Security/CustomerIdentityServices.cs, frontend/src/components/customer/customer-auth-form.tsx, frontend/src/messages/customer-auth.json, tests/SangRental.Identity.Integration/CustomerIdentityTests.cs, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: frontend TypeScript và ESLint PASS; build integration cô lập PASS 0 lỗi/cảnh báo sau khi chạy ngoài sandbox vì obj bị từ chối ghi; customer-identity-only PASS, gồm kiểm tra mật khẩu hợp lệ 8 ký tự, từ chối 7 ký tự và từ chối thiếu thành phần, đồng thời xác nhận cấu hình admin cách ly.
+- Chưa cập nhật tiến trình API đang chạy; tiến trình cũ có thể vẫn yêu cầu 12 ký tự. Cần xác minh cấu hình hiện tại của tiến trình và khởi động lại bằng bản build mới, sau đó xác minh đăng ký thực tế.
+
+### Chẩn đoán lỗi đăng ký tài khoản
+
+- Trạng thái: IN_PROGRESS. API đăng ký trả lỗi tổng quát cho nhiều nguyên nhân; chưa có mã HTTP của lần người dùng gửi nên chưa xác định chắc nguyên nhân. API runtime 7262 chạy từ thư mục build mặc định, có DLL Infrastructure cũ hơn và khác bản build kiểm thử thay đổi mật khẩu 8 ký tự; chưa cập nhật runtime nên chính sách 12 ký tự cũ là một khả năng nếu người dùng nhập 8–11 ký tự.
+- Chẩn đoán qua HTTPS local với thông tin giả và mật khẩu 7 ký tự cố ý không hợp lệ: CSRF 200, đăng ký trả 400 registration.invalid; không tạo tài khoản. Chưa kiểm tra lần đăng ký của người dùng, chưa xác minh gửi thư thực tế hoặc thay database.
+- Cần cập nhật API runtime theo cấu hình được xác minh và kiểm tra luồng với dữ liệu thử được phép; nếu còn lỗi cần mã HTTP/phản hồi lần gửi, không yêu cầu mật khẩu.
+
+### Cập nhật API xác thực local
+
+- Trạng thái: COMPLETED cho cập nhật runtime; luồng email đầu cuối vẫn IN_PROGRESS. Đã thay đúng tiến trình API cổng 7262 bằng artifacts/customer-password-check/SangRental.Api.dll, giữ môi trường Development, sangtest, CustomerIdentity bật, confirmation URL HTTPS localhost:7448 và outbox tắt như script tiến trình cũ.
+- Xác minh tiến trình mới chạy dotnet với DLL bản build mới; /health/live 200, CSRF qua HTTPS 200, session ẩn danh 401. Build và test customer-identity-only trước đó PASS, gồm chính sách mật khẩu 8 ký tự. Chưa gửi đăng ký thật hoặc xác minh email; outbox vẫn tắt nên thư xác nhận chưa được gửi.
+- File mới: scripts/run-customer-auth-password-check.ps1; checkpoint. Không thay database hay package. Lưu ý bản runtime dùng output artifacts/customer-password-check, cần build lại output này khi cập nhật backend sau này.
+
+### Đăng ký không cần xác nhận email, gửi thông báo thành công
+
+- Trạng thái: IN_PROGRESS, chờ xác minh email đến hộp thư thật. Đăng ký tạo tài khoản và thông báo trong cùng transaction, không tạo liên kết xác nhận; người dùng có thể đăng nhập ngay cả khi EmailConfirmed=false, không đánh dấu email đã xác minh. Email chứa tên đăng nhập và hướng dẫn dùng mật khẩu đã tạo, không chứa mật khẩu.
+- API local 7262 đã cập nhật sang artifacts/customer-registration-notice, bật worker outbox sau kiểm tra chỉ đọc sangtest không có Pending hoặc Sending (Accepted 2, Rejected 1). /health/live và CSRF qua HTTPS trả 200; chưa xác minh Brevo nhận hoặc hộp thư thực nhận email.
+- Kiểm thử: build integration PASS 0 lỗi/cảnh báo, frontend TypeScript PASS; với quyền người dùng, --customer-registration-sangtest PASS đăng ký đồng thời, thông báo mã hóa không chứa mật khẩu/liên kết, đăng nhập không xác nhận, cách ly admin và thu hồi cookie; đã dọn fixture PASS.
+- File: backend/SangRental.Infrastructure/Security/CustomerRegistrationService.cs, CustomerSignInService.cs, CustomerIdentityServices.cs; backend/SangRental.Api/CustomerAuthEndpoints.cs; frontend/src/messages/customer-auth.json; tests/SangRental.Identity.Integration/CustomerIdentitySqlTests.cs, Program.cs; scripts/run-customer-auth-password-check.ps1; checkpoint. Không thêm package hoặc migration.
+- Bước tiếp: kiểm thử email thực với hộp thư người dùng kiểm soát, kiểm tra trạng thái gửi và đăng nhập qua browser. Email không xác minh quyền sở hữu; không dùng EmailConfirmed để khẳng định địa chỉ đã được xác thực.
+### Cột danh sách tài khoản khách hàng
+
+- Trạng thái: IN_PROGRESS. Trang quản trị hiển thị bốn cột Tài khoản, Họ tên, Ngày đăng ký và Hoạt động; tên đăng nhập và email lấy từ tài khoản. Các cột còn lại hiển thị chưa có dữ liệu/chưa xác định vì bảng tài khoản hiện chưa lưu họ tên, ngày tạo hoặc trạng thái hoạt động riêng.
+- Đã kiểm tra trình duyệt: danh sách tải thành công và hiển thị đủ bốn cột. TypeScript và ESLint admin PASS. Không thay database hoặc thêm package.
+- File: admin/sangrental-admin/components/customer-accounts.tsx, docs/CURRENT_TASK.md. Để hiển thị dữ liệu thật cho ba cột còn lại cần bổ sung dữ liệu và thống nhất ý nghĩa trạng thái hoạt động; không suy đoán từ email hoặc trạng thái khóa tạm thời.
+### Ngày đăng ký và trạng thái tài khoản khách hàng
+
+- Trạng thái: IN_PROGRESS, chờ kiểm tra tương tác checkbox trong browser. Đã thêm CreatedAtUtc cho tài khoản mới và IsActive cho mọi tài khoản; ngày của tài khoản cũ để trống vì không có nguồn tin cậy. Tài khoản cũ mặc định hoạt động, giữ hành vi đăng nhập trước đó.
+- Admin thay đổi checkbox qua API có quyền Admin, CSRF, kiểm tra phiên bản đồng thời và ghi audit trong cùng transaction. Vô hiệu hóa ngăn đăng nhập, thu hồi phiên; kích hoạt cho phép đăng nhập trở lại. Họ tên vẫn chưa có dữ liệu.
+- Theo quyền người dùng, migration 20261227000000_CustomerAccountStatus đã áp dụng trên sangtest. Hai API local 7261/7262 đã cập nhật, health 200, endpoint admin ẩn danh 401 và CSRF khách 200; không thay database khác.
+- Build integration, TypeScript, ESLint PASS. Kiểm thử SQL fixture PASS: đăng ký đồng thời, ngày tạo, đăng nhập, phân quyền, CSRF, concurrency, thu hồi phiên, bật lại, audit; fixture và audit thử được dọn. Chưa kiểm thử trực quan checkbox browser vì không lấy được trạng thái cửa sổ.
+- File: CustomerUser, CustomerRegistrationService, CustomerSignInService, CustomerIdentityServices, CustomerIdentityDbContext và CustomerIdentityMigrations; AdminCustomerEndpoints; admin customer-accounts; AdminCustomerTests, CustomerIdentitySqlTests, Program; hai script runtime local; checkpoint. Không thêm package.
+### Canh giữa hoạt động và xóa tài khoản thử
+
+- Trạng thái: COMPLETED. Canh giữa tiêu đề và checkbox Hoạt động; ESLint component PASS.
+- Theo yêu cầu người dùng, đã xóa 8 tài khoản fixture bookingcustomer/bookingother trên sangtest. Đối chiếu tên theo runner, email example.invalid và không có booking/claim/login/token phụ thuộc; thao tác trong transaction Serializable, ghi 8 audit xóa và giữ audit cũ. Kiểm tra chỉ đọc sau commit không còn tài khoản email example.invalid. Không xóa tài khoản khác.
+- File: admin/sangrental-admin/components/customer-accounts.tsx, artifacts/inspect-test-customer-accounts.ps1, artifacts/delete-test-customer-accounts.ps1 và checkpoint. Chưa kiểm tra trực quan sau chỉnh CSS.
+### Menu Tài khoản và quản lý nhân viên
+
+- Trạng thái: IN_PROGRESS, chờ kiểm tra trực quan trang nhân viên bằng phiên Admin. Đã đổi menu Khách hàng thành Tài khoản có hai mục con Khách hàng và Nhân viên; trang nhân viên có danh sách, tạo, sửa, chọn Staff/Manager, ba quyền hiện có và bật/tắt.
+- API chỉ cho Admin; không cho tạo/sửa tài khoản Admin qua tính năng này. Có CSRF, validation, kiểm tra phiên bản, transaction, audit vai trò/quyền/trạng thái và đổi security stamp để thu hồi phiên; yêu cầu mật khẩu nhân viên tối thiểu 12 ký tự ngay cả local. Chỉ cấp các quyền đã tồn tại fleet.manage, fleet.approve, catalog.publish cho Manager; không tạo chính sách quyền mới.
+- API local 7261 chạy bản artifacts/admin-employee-final, health 200, API ẩn danh 401. Build integration, TypeScript và ESLint admin PASS. Với quyền người dùng, kiểm thử nhân viên giả trên sangtest PASS: xác thực, CSRF, bảo vệ Admin, mật khẩu, tạo đồng thời, vai trò/quyền, cập nhật cũ, thu hồi phiên thực và audit; đã dọn fixture và audit thử.
+- File: admin/sangrental-admin/config/navigation.ts, app/(admin)/employees/page.tsx, components/employee-accounts.tsx; backend/SangRental.Api/AdminEmployeeEndpoints.cs, Program.cs; backend/SangRental.Infrastructure/Security/AdminIdentityServices.cs; tests/SangRental.Identity.Integration/AdminEmployeeTests.cs, Program.cs; scripts/run-admin-customer-check.ps1; checkpoint. Không thêm package hoặc migration.
+- Chưa kiểm tra đầy đủ thao tác trên browser; công cụ không chọn được tab quản trị. Bước tiếp: mở /employees với Admin và kiểm tra danh sách, giao diện tạo/sửa, menu và trạng thái tải; không dùng mật khẩu thật trong test.
+
+### Phân quyền trang và dọn tài khoản thử — 24/12/2026
+
+- Trạng thái: BLOCKED, đang chờ xác định môi trường và tiêu chí nhận diện tài khoản thử, cùng phạm vi quyền thao tác cho trang được cấp.
+- Mục tiêu: Admin cấp quyền xem trang cho Manager/Staff, bảo vệ API tương ứng và xử lý tài khoản thử theo phạm vi được xác nhận; giữ lịch sử nghiệp vụ và các giới hạn vai trò đã duyệt.
+- Đã khảo sát: phiên admin hiện chỉ chấp nhận Admin; đa số API yêu cầu AdminAccess; quản lý nhân viên chỉ hỗ trợ ba quyền hành động cho Manager. Đặc tả hạn chế xác nhận tiền mặt và hoàn tiền theo vai trò. Kiểm tra chỉ đọc sangtest không tìm thấy tài khoản khách với email example.invalid.
+- Chưa triển khai quyền hoặc xóa tài khoản; chưa kiểm thử chức năng mới. Không thay package hoặc database. File sửa: docs/CURRENT_TASK.md.
+- Bước tiếp theo: sau khi làm rõ, đối chiếu tài khoản cụ thể và quan hệ nghiệp vụ; thiết kế quyền trang và quyền hành động, bảo vệ backend/route/menu, kiểm thử authorization và thu hồi phiên.
+
+- Cập nhật sau phản hồi: người dùng yêu cầu xóa mọi tài khoản ngoài Admin và cho phép thao tác trên trang được cấp; vẫn phải giữ các giới hạn nghiệp vụ v2.7 cho tiền mặt, hoàn tiền và quyền Admin. API local được cấu hình dùng sangtest; user-secrets mặc định trỏ SangRentalDb, không xác định các môi trường khác là mục tiêu.
+- Kiểm tra sangtest trước xóa: 1 khách không gắn booking, 1 Admin, 0 tài khoản nội bộ khác. Đã xóa tài khoản khách trong transaction Serializable sau khi kiểm tra không có booking/claim/login/token, ghi một audit; xác minh còn 0 tài khoản khách và giữ Admin. Không thay database khác. Chưa xây dựng hoặc kiểm thử phân quyền trang.
+- Trạng thái: IN_PROGRESS. Bước tiếp: lập và thực thi ánh xạ trang/API, giữ riêng các thao tác nhạy cảm; cho phép Manager/Staff đăng nhập, cấp quyền qua quản lý nhân viên, lọc menu và chặn truy cập trực tiếp, kiểm thử authorization, CSRF, thu hồi phiên và hành vi nghiệp vụ.
+
+- Tiếp tục phân quyền trang: IN_PROGRESS. Đã triển khai trang Yêu cầu liên hệ: Admin cấp claim `page.inquiries` cho Staff/Manager; API yêu cầu claim hoặc Admin, menu lọc theo quyền, proxy xác minh phiên và từ chối các trang chưa ánh xạ; thay quyền đổi security stamp. Các quyền đội xe hiện có giữ nguyên, không mở quyền Admin hay tiền mặt.
+- Kiểm thử: build API và integration 0 lỗi/cảnh báo; kiểm thử policy không SQL PASS (Admin, Staff/Manager có và không có quyền, ẩn danh, vai trò khác, không mở Admin/fleet); kiểm thử HTTP/SQL sangtest PASS: tạo nhân viên giả có quyền, đăng nhập, API liên hệ 200, API nhân viên 403, thu hồi quyền vô hiệu phiên ngay, CSRF, concurrency, audit và dọn fixture. TypeScript, ESLint mục tiêu và production build admin PASS. Lượt đầu build trong sandbox bị lỗi tải font; build ngoài sandbox PASS. Chưa kiểm thử browser hay khởi động lại API/admin.
+- File đã sửa: backend/SangRental.Infrastructure/Security/AdminIdentityServices.cs, backend/SangRental.Api/AdminEmployeeEndpoints.cs, InquiryEndpoints.cs; admin/sangrental-admin/proxy.ts, services/admin-session.ts, app/(admin)/layout.tsx, components/layout/sidebar.tsx, components/employee-accounts.tsx; tests/SangRental.Identity.Integration/PagePermissionTests.cs, AdminEmployeeTests.cs, Program.cs; checkpoint. Không thêm package, migration hoặc dữ liệu nghiệp vụ.
+- Chưa hoàn thành: ánh xạ tất cả trang khác và API/phụ thuộc, các thao tác được cấp theo trang có kiểm soát nghiệp vụ, kiểm thử quyền/CSRF/concurrency theo từng chức năng và giao diện browser. Chưa thể coi yêu cầu hoàn thành; giữ từ chối mặc định cho những trang chưa ánh xạ. Bước tiếp: bổ sung từng nhóm trang, bao gồm quyền hành động và dữ liệu dùng chung, kiểm thử trực tiếp và thu hồi quyền.
+
+- Phân quyền trang tiếp tục: IN_PROGRESS. Đã thêm quyền riêng cho Album khách hàng và Đánh giá khách hàng cho Staff/Manager; menu, proxy, màn hình nhân viên và API thống nhất theo quyền. Người có quyền album được xem ảnh nháp, tải lên, công bố, sắp xếp và gỡ ảnh; người có quyền đánh giá được tạo và công bố/ẩn theo validation xác nhận nguồn. Không mở quyền chéo giữa hai trang; các trang khác tiếp tục mặc định từ chối.
+- Kiểm thử thực tế: build API/integration PASS 0 lỗi/cảnh báo; policy không SQL PASS; album SQL/HTTP PASS kiểm tra nhân viên có/không quyền, quyền chéo, ảnh nháp, upload, công bố, gỡ, sắp xếp, CSRF và stale version; đánh giá SQL/HTTP PASS kiểm tra quyền, tạo, công bố/ẩn, xác nhận nguồn, CSRF và stale version; runner xóa fixture. Test tài khoản thực PASS cấp ba quyền, đăng nhập, gọi API và thu hồi phiên; dọn tài khoản giả. Admin typecheck, ESLint mục tiêu và production build PASS. Chưa kiểm thử browser hoặc restart ứng dụng.
+- File: backend/SangRental.Infrastructure/Security/AdminIdentityServices.cs; backend/SangRental.Api/AdminEmployeeEndpoints.cs, CustomerAlbumEndpoints.cs, CustomerReviewEndpoints.cs; admin/sangrental-admin/config/page-permissions.ts, config/navigation.ts, proxy.ts, components/layout/sidebar.tsx, components/employee-accounts.tsx; tests/SangRental.Identity.Integration/PagePermissionTests.cs, AdminEmployeeTests.cs, CustomerAlbumTests.cs, CustomerReviewTests.cs; checkpoint. Không thêm package/migration.
+- Chưa hoàn thành: danh mục, đội xe, đơn/thuê, bài viết, khách hàng, voucher, dashboard và cài đặt; cần ánh xạ từng API dùng chung, thao tác nhạy cảm và kiểm thử chức năng trước khi mở quyền. Không bật các trang chưa hoàn tất.
+
+
+### B? thanh d??i album kh?ch h?ng ? 25/12/2026
+
+- Tr?ng th?i: COMPLETED. ?? b? thanh ch?a ??nh check-in t? kh?ch h?ng? v? li?n k?t ??t xe theo ?nh y?u c?u; gi? nguy?n album v? tr?nh xem ?nh.
+- File: frontend/src/components/home/customer-album.tsx; docs/CURRENT_TASK.md. Kh?ng th?m package.
+- Ki?m tra: ESLint m?c ti?u; ch?a ki?m tra tr?c quan tr?n tr?nh duy?t. Kh?ng c?n b??c tri?n khai trong ph?m vi y?u c?u.
+
+
+### ?n ?i?u khi?n ??nh gi? kh?ch h?ng ? 25/12/2026
+
+- Tr?ng th?i: COMPLETED. ?? b? n?t d?ng t? tr??t v? ?n thanh cu?n ngang; gi? t? tr??t v? thao t?c cu?n.
+- File: frontend/src/components/home/customer-reviews.tsx; docs/CURRENT_TASK.md. Kh?ng th?m package.
+- Ki?m th?: ESLint m?c ti?u PASS; ch?a ki?m tra tr?c quan tr?n tr?nh duy?t. Kh?ng c?n b??c tri?n khai trong ph?m vi y?u c?u.
+
+
+### Giao diện footer và kích thước logo — 25/12/2026
+
+- Trạng thái: COMPLETED. Đã tăng kích thước logo header; thiết kế footer nền tối bốn cột theo ảnh, dùng logo, liên hệ, mạng xã hội và danh mục thực tế; các liên kết hỗ trợ trỏ tới trang hiện có. Không thêm package hay nội dung chính sách chưa được phê duyệt.
+- File: frontend/src/components/layout/brand-mark.tsx, site-footer.tsx, site-chrome.tsx; frontend/src/app/layout.tsx; frontend/src/messages/footer.json và checkpoint.
+- Kiểm thử: ESLint mục tiêu và production build PASS. Đã kiểm tra trực quan desktop; chưa kiểm tra trực quan mobile hoặc footer riêng của màn hình đặt xe.
+
+### Đồng bộ logo header khách hàng — 25/12/2026
+
+- Trạng thái: IN_PROGRESS. Header trang chủ, trang tài khoản, danh mục và đặt xe được nối với logo đã lưu từ cài đặt công khai; bổ sung proxy ảnh logo và biểu tượng dự phòng nếu ảnh lỗi. Không thêm package. Cần xác minh trực quan và trang tài khoản/đặt xe bằng dữ liệu phù hợp.
+- File: frontend/src/app/layout.tsx, frontend/src/app/media/system-logo/[year]/[month]/[day]/[file]/route.ts, frontend/src/components/layout/brand-mark.tsx, site-header.tsx, site-chrome.tsx, frontend/src/components/home/home-header.tsx và checkpoint.
+- Kiểm thử: ESLint mục tiêu và production build PASS. HTTP localhost trang chủ và /xe có URL logo; ảnh logo trả 200 image/webp; đường dẫn logo không hợp lệ trả 404. Không xác minh trực quan, trang tài khoản bị lỗi kết nối trong lượt kiểm tra và mã đặt xe ví dụ trả 404.
+
+### Căn giữa biểu tượng liên hệ — 25/12/2026
+
+- Trạng thái: COMPLETED. Đã căn giữa nhóm biểu tượng mạng xã hội trong phần liên hệ.
+- File: frontend/src/components/home/home-contact.tsx, docs/CURRENT_TASK.md. Không thêm package. ESLint mục tiêu PASS; chưa kiểm tra trực quan.
+
+### Nút số điện thoại — 25/12/2026
+
+- Trạng thái: COMPLETED. Đã bỏ chữ “Gọi” khỏi nút liên hệ, giữ biểu tượng, số điện thoại và liên kết gọi.
+- File: frontend/src/components/home/home-contact.tsx, docs/CURRENT_TASK.md. Không thêm package. ESLint mục tiêu PASS; chưa kiểm tra trực quan.
+
+### Giao diện đánh giá khách hàng — 25/12/2026
+
+- Trạng thái: IN_PROGRESS. Đã thiết kế lại khu vực đánh giá theo ảnh và thêm nút chuyển trái/phải, giữ tự trượt, cuộn chạm và dữ liệu đánh giá thực; không tạo thông tin xác thực, tiêu đề hay tổng đánh giá giả.
+- File: frontend/src/components/home/customer-reviews.tsx, frontend/src/messages/album.json và checkpoint. Không thêm package.
+- Kiểm thử: ESLint mục tiêu PASS; production build PASS. Đã xem giao diện desktop; chưa xác minh hoàn tất thao tác hai nút và mobile vì người dùng dừng thao tác trình duyệt. Bước tiếp theo: kiểm tra chuyển trái/phải, vòng lặp, tự trượt và mobile.
+
+### Mobile map display ? 25/12/2026
+
+- Đã xác định nguyên nhân trong Chrome Device Mode: DPR 2 làm iframe Google khác miền chỉ vẽ một nửa mỗi chiều; chuyển DPR sang 1 thì bản đồ lấp đầy khung ngay, không sửa code. Trùng báo cáo Chromium https://issues.chromium.org/issues/590532657. Đã kiểm tra trực quan DPR 1 tại 360, 768, 1024 và 1440 px đều đầy khung. Chưa kiểm tra trên điện thoại thật; giữ IN_PROGRESS cho xác minh thiết bị thật. Để DevTools ở Responsive 425 px, DPR 1 cho người dùng kiểm tra.
+
+- Yêu cầu responsive bản đồ: IN_PROGRESS. Đã đặt khung cao 280 px mobile, 360 px tablet, tối thiểu 420 px hoặc cao bằng cột cạnh trên desktop; iframe có title, lazy, block, không viền và phủ khung. Không thêm package, giữ vị trí. File: frontend/src/components/home/home-contact.tsx.
+- Chrome Device Mode tại 360, 768, 1024 và 1440 px: khung responsive nhưng nội dung Google Maps vẫn chỉ vẽ một phần; chưa xác định nguyên nhân gốc hoặc sửa được. Cần tiếp tục kiểm tra iframe Google và đối chiếu trên thiết bị thật/trình duyệt khác.
+- Build frontend PASS; ESLint file sửa PASS. npm run lint FAIL với 1.208 lỗi và 15.145 cảnh báo, gồm file sinh trong .next-customer-local và các test có sẵn.
+
+- Kiểm tra tiếp: desktop Chrome hiển thị đủ khung; giả lập Responsive 425 px và iPhone SE vẫn lỗi. Tải sớm iframe và đổi hostname nhúng không khắc phục; đã khôi phục hai thử nghiệm. Zoom trang và Google đều 100%. Chưa xác định được cách sửa an toàn; cần kiểm tra trên điện thoại thật hoặc trình duyệt khác và tiếp tục điều tra nội dung iframe. Trạng thái: BLOCKED.
+
+- Đã kiểm tra localhost:3000 trong Chrome giả lập mobile: iframe ngoài 391 × 318 px, nội dung Google Maps bên trong khoảng 196 × 159 px; lỗi vẫn tái hiện sau tải lại. Chưa xác định nguyên nhân hoặc sửa được. Trạng thái: IN_PROGRESS; bước tiếp theo là kiểm tra khác biệt trình duyệt và cách nhúng Google Maps.
+
+- Status: IN_PROGRESS. Made the map iframe fill its container explicitly; the screenshot suggests an embedded map sizing issue, but the root cause and fix require browser verification.
+- Files: frontend/src/components/home/home-contact.tsx and this checkpoint. No packages added.
+- Verification: targeted ESLint passed. Next: inspect the rendered iframe and Google Maps content at mobile size.
+
+- Mobile map follow-up: BLOCKED. The user reports the issue persists after the iframe sizing change. Browser access host is unavailable and no local frontend listener was found on ports 3000?3002; the cause and correction remain unverified. Next: inspect the running page and iframe at mobile size.
+
+### Kiểm tra đăng ký tài khoản — 25/12/2026
+- Trạng thái: BLOCKED. HTTPS localhost:7448 không kết nối được tại thời điểm kiểm tra; chưa tái hiện được lỗi đăng ký hoặc xác định nguyên nhân riêng của thao tác gửi biểu mẫu.
+- Cấu hình local yêu cầu Caddy cổng 7448 chuyển tiếp Next cổng 3002, frontend bật CUSTOMER_IDENTITY_UI_ENABLED và API HTTPS; backend cũng cần bật CustomerIdentity. Không thay code, package hoặc database.
+- Kiểm thử: curl HTTPS localhost:7448 thất bại kết nối. Bước tiếp theo: khởi động môi trường phù hợp và kiểm tra thông báo/trạng thái yêu cầu đăng ký, không tạo dữ liệu khi chưa được phép.
+
+
+- Tiếp tục: đã khởi động frontend 3002, Caddy 7448 và API sangtest 7262; kiểm tra HTTPS trang tài khoản HTTP 200 và API CSRF HTTP 200. Không tạo tài khoản, không kiểm tra đăng nhập/đăng ký thực tế; dịch vụ local cần tiếp tục chạy. Không sửa code hoặc package.
+
+
+### Đăng nhập Google — 25/12/2026
+- Trạng thái: BLOCKED, chờ quyết định xử lý email trùng và Google OAuth Client ID của SangRental.
+- Mục tiêu: bổ sung đăng nhập/đăng ký nhanh bằng Google trên trang tài khoản, bảo vệ phiên khách hàng và không tự liên kết sai tài khoản.
+- Đã khảo sát Hub88: dùng Google Identity Services, backend kiểm tra token và tự liên kết email trùng; SangRental đã có bảng liên kết đăng nhập ngoài nhưng chưa tích hợp Google. Google khuyến nghị xác minh token server và dùng sub làm định danh.
+- Chưa sửa code hoặc package, chưa kiểm thử. Tiếp theo: thống nhất chính sách liên kết, cấu hình Client ID, triển khai và kiểm thử bảo mật, xử lý tài khoản trùng, khóa tài khoản và phiên.
+
+
+- Cập nhật yêu cầu: lần đầu Google yêu cầu username trong popup; lần sau đăng nhập bằng Google; email đã dùng bởi Google không được đăng ký thường. Không có yêu cầu mã giới thiệu. Cần triển khai kiểm tra trùng ở backend và bảo đảm tài khoản không tự liên kết chéo. Chưa nhận Google Client ID cho origin local; chưa triển khai hoặc kiểm thử.
+
+
+- Đã nhận Google OAuth Client ID công khai của SangRental cho cấu hình local. Yêu cầu: đăng nhập Google lần đầu chọn username; email Google đã tồn tại không được đăng ký thường. Đã kiểm tra cấu hình Identity, UserLogins, endpoint, popup và kiểm thử sẵn có. Chưa sửa code, chưa tích hợp, chưa kiểm thử; không coi Client ID là bằng chứng Google đã hoạt động. Bước tiếp theo: triển khai xác minh ID token, chống giả mạo và xử lý giao dịch tạo tài khoản/liên kết, UI và kiểm thử bảo mật/concurrency.
+
+
+- Triển khai Google: IN_PROGRESS. Đã thêm nút Google Identity Services, popup nhập username lần đầu, endpoint xác minh chữ ký/issuer/audience/hạn/nonce gắn CSRF/email verified, lưu Google sub trong UserLogins và tạo cookie khách; tài khoản bị khóa/vô hiệu/2FA không được đăng nhập, không tự liên kết email trùng. Đăng ký thường báo email trùng khi đã liên kết Google. Cấu hình Client ID local trong hai script; không thêm package/migration.
+- File: backend/SangRental.Infrastructure/Security/CustomerGoogleSignInService.cs, CustomerIdentityServices.cs, CustomerRegistrationService.cs, CustomerSignInService.cs; backend/SangRental.Api/CustomerAuthEndpoints.cs; frontend/src/components/customer/google-sign-in.tsx, customer-auth-form.tsx; frontend/src/app/tai-khoan/page.tsx, frontend/src/app/api/customer/[...path]/route.ts, frontend/src/messages/customer-auth.json; scripts/run-customer-auth-frontend.ps1, run-customer-auth-sangtest.ps1; tests/SangRental.Identity.Integration/GoogleCustomerTokenTests.cs, Program.cs; frontend/tests/customer-proxy.test.mjs.
+- Kiểm thử: build API và integration PASS, frontend production build/typecheck/ESLint mục tiêu PASS; test token giả chữ ký/audience/nonce/hạn/email và DI Identity PASS; proxy PASS. Chưa kiểm thử thực tế Google, browser, SQL đăng ký/trùng/concurrency/khóa hoặc khởi động lại frontend/API đang chạy; không ghi database. Chức năng chưa nghiệm thu, cần chạy bản mới và kiểm thử với test user và database được cho phép.
+
+
+- Khởi động lại môi trường để người dùng tự thử: frontend cổng 3002 với Client ID và API cổng 7262 chạy bản build artifacts/google-customer-tests; Caddy 7448 giữ nguyên. Trang HTTPS /tai-khoan HTTP 200 và chứa Client ID; CSRF 200; POST Google với credential rỗng trả 400 invalid. Chưa kiểm thử Google thật hoặc tạo tài khoản, không ghi database. Trạng thái chức năng vẫn IN_PROGRESS; API hiện chạy từ artifact, không phải bin Debug thông thường.
+
+
+- Google button follow-up: IN_PROGRESS. Fixed corrupted Vietnamese labels and expanded Google-rendered button width responsively up to 400 px. Targeted ESLint PASS; account page HTTP 200 contains corrected text. Google personalized rendering and visual sizing remain unverified in browser; no package or database change.
+
+
+- Google button width: limited to 300 px and available container width; remains centered. No package or database change; browser appearance not yet verified.
+
+
+- Google button width reduced to 280 px, constrained by container and centered; no package or database change. Browser appearance not verified.
+
+
+### Customer username rule - IN_PROGRESS
+- Implemented ASCII letters and digits only for new password and Google accounts; uppercase is converted to lowercase, whitespace and special characters rejected. Existing accounts remain able to sign in. Files: CustomerUsername.cs, CustomerRegistrationService.cs, CustomerGoogleSignInService.cs, customer-auth-form.tsx, google-sign-in.tsx, customer-auth.json, CustomerIdentityTests.cs; no package or migration.
+- Checks: backend/integration build PASS; identity configuration and username normalization/rejection tests PASS; frontend TypeScript and targeted ESLint PASS. Restarted local API using artifacts/username-rule-tests, invalid username HTTP 400 without database write. Browser and real Google registration not tested; original Google authentication task remains IN_PROGRESS.
+
+
+- Google button size: IN_PROGRESS. Hub88 uses CSS scale(1.25); applied the same proportional scaling at viewport widths >= 480 px and kept smaller screens unscaled, with vertical spacing. File: frontend/src/components/customer/google-sign-in.tsx. Targeted ESLint PASS; account page HTTP 200. Visual browser and Google click behavior not rechecked; no package or database change.
+
+
+- Google button alignment: IN_PROGRESS. Removed explicit width and logo alignment to match Hub88 Google configuration; scale 1.25 above 390 px, unscaled on smaller screens. File frontend/src/components/customer/google-sign-in.tsx. Browser appearance not yet verified; no package or database change.
+
+
+### Google registration emails - IN_PROGRESS
+- Added encrypted customer and configured admin notifications to the same database transaction as first Google account creation and linking; repeat login does not enqueue. Uses Notifications:AdminEmail with existing Brevo sender fallback, no migration or new package. Missing admin address is logged and customer email remains queued.
+- Files: CustomerGoogleRegistrationNotifications.cs, CustomerGoogleSignInService.cs, CustomerIdentityServices.cs, CustomerIdentityTests.cs, checkpoint. Backend/integration build and identity/message creation test PASS; local API 7262 restarted from artifacts/google-notification-tests and CSRF HTTP 200. Read-only sangtest outbox inspection: Accepted 2, Rejected 1, no Pending at inspection. No actual Google registration, DB write test, concurrent registration test, provider delivery, or browser test performed.
+- BLOCKER: local customer API outbox worker disabled; awaiting user decision to enable shared worker, which also sends other queued notification types. Existing Google accounts are not retroactively notified. Next: confirm worker scope, recipient configuration, test atomic outbox and delivery on explicitly authorized test data.
+
+
+### Account deletion - BLOCKED
+- User requests Admin deletion of customer and Staff/Manager accounts, preventing login and allowing username/email reuse. User also says old customer orders/business history must not be retained or associated; clarification requested whether system-wide deletion or only detachment, because project rules require retaining business and transaction history.
+- Findings: Bookings.CustomerId references customer_identity.Users with RESTRICT; customer history queries use CustomerId. Existing activity endpoints revoke sessions but do not delete identities or free usernames/emails. No deletion code, migration or database action executed. Earlier independent change: clearer generic login-failure messages in frontend customer-auth.json/customer-auth-form.tsx and admin account/login/page.tsx; targeted ESLint both PASS and frontend production build PASS; admin production build and browser not tested.
+- Next: after scope clarification, implement authorized deletion and staff/admin authorization, CSRF, concurrency, audit, session revocation, reuse and history behavior; verify with approved isolated database and browser. Do not delete existing data without explicit operation approval.
+
+
+### Account deletion continuation - IN_PROGRESS
+- User confirmed permanent removal of customer orders and transactions, and blocking deletion until active rental/hold/payment/refund obligations are resolved. User authorized synthetic test writes and cleanup on local sangtest only.
+- Independent staff/manager work: added admin-only DELETE endpoint with CSRF, concurrency version, Admin-role protection, transactional audit and account removal; admin employee screen has confirmation and delete button. Files: AdminEmployeeEndpoints.cs, employee-accounts.tsx, AdminEmployeeTests.cs. API/integration build PASS; admin targeted ESLint, TypeScript and production build PASS (sandbox build first failed fetching Google Fonts; escalated build PASS). SQL/HTTP test on sangtest PASS for role authorization, CSRF, stale version, Admin protection, deletion, audit, username/email availability and failed login; synthetic fixture cleanup PASS. Browser not tested; no deployment/restart.
+- Customer deletion remains BLOCKED: booking and payment records are append-only, hold restricted foreign keys and private documents live outside SQL. SePay uses transaction ID for webhook idempotency and deleting it allows a replay to reappear as a reconciliation item. Asked user whether a minimal webhook deduplication marker may be retained; awaiting response. No customer data deletion code or operation performed. Prior Google email/outbox question remains unresolved.
+
+
+- User authorized retaining minimal SePay webhook deduplication markers without name/email/order contents/amount after customer deletion. Customer deletion still not implemented: design needs atomic serialization with webhook processing, safe cleanup of private document objects and outbox, blocking unresolved transactions/rentals/refunds, concurrency and authorization tests, and a migration review. No customer records deleted or migrations applied.
+

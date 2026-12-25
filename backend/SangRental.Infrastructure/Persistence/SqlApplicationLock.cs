@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 
 namespace SangRental.Infrastructure.Persistence;
 
-internal static class SqlApplicationLock
+public static class SqlApplicationLock
 {
     public static async Task AcquireAsync(SangRentalDbContext db, string resource, CancellationToken cancellationToken)
     {

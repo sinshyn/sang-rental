@@ -10,7 +10,8 @@ namespace SangRental.Infrastructure.Notifications;
 
 public enum BrevoSendStatus { Accepted, Rejected, Retryable, Unknown, NotConfigured }
 public sealed record BrevoSendResult(BrevoSendStatus Status, string? ProviderMessageId = null);
-public sealed record BrevoEmail(Guid MessageId, string Recipient, string Subject, string TextContent);
+public sealed record BrevoEmail(Guid MessageId, string Recipient, string Subject, string TextContent,
+    Guid? PickupReminderBookingId = null, DateTime? PickupReminderDeadlineUtc = null);
 
 /// <summary>Brevo acceptance is not proof of delivery; ambiguous outcomes must be reconciled.</summary>
 public sealed class BrevoEmailSender(HttpClient http, IConfiguration configuration, IHostEnvironment environment,

@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using SangRental.Infrastructure.Notifications;
 using SangRental.Infrastructure.Persistence;
@@ -17,34 +18,49 @@ public sealed class CustomerRegistrationService(CustomerIdentityDbContext db, Us
     private readonly IDataProtector protector = protection.CreateProtector("SangRental.NotificationOutbox.v1");
 
     public async Task<IdentityResult> RegisterAsync(string username, string email, string password,
-        Uri confirmationPage, CancellationToken ct)
+        CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(username) || username.Length > 256 || string.IsNullOrWhiteSpace(email)
+        if (!CustomerUsername.TryNormalize(username, out var normalizedUsername) || string.IsNullOrWhiteSpace(email)
             || email.Length > 254 || !new EmailAddressAttribute().IsValid(email) || string.IsNullOrEmpty(password)
-            || password.Length > 256 || !confirmationPage.IsAbsoluteUri || confirmationPage.Scheme != Uri.UriSchemeHttps
-            || !string.IsNullOrEmpty(confirmationPage.Query) || !string.IsNullOrEmpty(confirmationPage.Fragment)
-            || !string.IsNullOrEmpty(confirmationPage.UserInfo)) throw new ValidationException();
+            || password.Length > 256) throw new ValidationException();
 
-        var user = new CustomerUser { UserName = username.Trim(), Email = email.Trim(), LockoutEnabled = true };
+        if (await IsGoogleEmailAsync(email))
+            return IdentityResult.Failed(new IdentityError { Code = "GoogleEmailDuplicate" });
+
+        var user = new CustomerUser { UserName = normalizedUsername, Email = email.Trim(), LockoutEnabled = true, CreatedAtUtc = clock.GetUtcNow().UtcDateTime };
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
-        var created = await users.CreateAsync(user, password);
-        if (!created.Succeeded) return created;
-
-        var token = await users.GenerateEmailConfirmationTokenAsync(user);
-        var encoded = WebEncoders.Base64UrlEncode(System.Text.Encoding.UTF8.GetBytes(token));
-        var link = QueryHelpers.AddQueryString(confirmationPage.AbsoluteUri, new Dictionary<string, string?>
+        IdentityResult created;
+        try { created = await users.CreateAsync(user, password); }
+        catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2601 or 2627 })
         {
-            ["userId"] = user.Id.ToString("D"), ["token"] = encoded
-        });
-        var message = new BrevoEmail(Guid.NewGuid(), user.Email!, "Xác nhận địa chỉ email SangRental",
-            $"Vui lòng xác nhận địa chỉ email của bạn bằng liên kết sau:\n{link}");
+            // A concurrent registration can win the unique username/email constraint.
+            await transaction.RollbackAsync(ct);
+            await transaction.DisposeAsync();
+            if (await IsGoogleEmailAsync(email)) return IdentityResult.Failed(new IdentityError { Code = "GoogleEmailDuplicate" });
+            return IdentityResult.Failed(new IdentityError { Code = "DuplicateUserName" });
+        }
+        if (!created.Succeeded)
+        {
+            await transaction.RollbackAsync(ct);
+            await transaction.DisposeAsync();
+            return await IsGoogleEmailAsync(email) ? IdentityResult.Failed(new IdentityError { Code = "GoogleEmailDuplicate" }) : created;
+        }
+
+        var message = new BrevoEmail(Guid.NewGuid(), user.Email!, "\u0110\u0103ng k\u00fd t\u00e0i kho\u1ea3n SangRental th\u00e0nh c\u00f4ng",
+            $"B\u1ea1n \u0111\u00e3 \u0111\u0103ng k\u00fd t\u00e0i kho\u1ea3n SangRental th\u00e0nh c\u00f4ng.\nT\u00ean \u0111\u0103ng nh\u1eadp: {user.UserName}\nVui l\u00f2ng \u0111\u0103ng nh\u1eadp b\u1eb1ng t\u00ean \u0111\u0103ng nh\u1eadp v\u00e0 m\u1eadt kh\u1ea9u b\u1ea1n \u0111\u00e3 t\u1ea1o \u0111\u1ec3 nh\u1eadn nhi\u1ec1u quy\u1ec1n l\u1ee3i h\u01a1n.");
         var payload = protector.Protect(JsonSerializer.SerializeToUtf8Bytes(message));
         var now = clock.GetUtcNow().UtcDateTime;
         var status = "Pending";
-        // Use the same context and transaction as Identity; never persist the confirmation link in plaintext.
+        // Persist the notification and account atomically; the payload never contains the password.
         await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO [sangrental].[NotificationOutbox] ([Id], [EncryptedPayload], [Status], [Attempts], [CreatedAtUtc], [NextAttemptAtUtc]) VALUES ({message.MessageId}, {payload}, {status}, {0}, {now}, {now})", ct);
         await transaction.CommitAsync(ct);
         return IdentityResult.Success;
+    }
+
+    private async Task<bool> IsGoogleEmailAsync(string email)
+    {
+        var owner = await users.FindByEmailAsync(email.Trim());
+        return owner is not null && (await users.GetLoginsAsync(owner)).Any(login => login.LoginProvider == "Google");
     }
 
     public async Task<bool> ConfirmEmailAsync(Guid userId, string encodedToken)
@@ -53,10 +69,13 @@ public sealed class CustomerRegistrationService(CustomerIdentityDbContext db, Us
         byte[] tokenBytes;
         try { tokenBytes = WebEncoders.Base64UrlDecode(encodedToken); }
         catch (FormatException) { return false; }
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
         var user = await users.FindByIdAsync(userId.ToString("D"));
-        if (user is null) return false;
+        if (user is null || user.EmailConfirmed) return false;
         var token = System.Text.Encoding.UTF8.GetString(tokenBytes);
         var result = await users.ConfirmEmailAsync(user, token);
-        return result.Succeeded;
+        if (!result.Succeeded || !(await users.UpdateSecurityStampAsync(user)).Succeeded) return false;
+        await transaction.CommitAsync();
+        return true;
     }
 }

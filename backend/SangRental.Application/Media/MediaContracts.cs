@@ -15,6 +15,10 @@ public interface IMediaStorage
     Task<Stream> OpenCatalogReadAsync(string key, CancellationToken ct = default);
     Task<byte[]> ReadPrivateOriginalAsync(string key, CancellationToken ct = default);
     Task DeleteUncommittedAsync(StoredMedia media, CancellationToken ct = default);
+    /// <summary>Idempotently removes only customer identity or driving-licence originals.</summary>
+    Task DeletePrivateCustomerDocumentAsync(string storageKey, CancellationToken ct = default);
+    string ReservePrivateCustomerDocumentKey(MediaPurpose purpose, string extension);
+    Task<StoredMedia> SaveReservedPrivateCustomerDocumentAsync(string storageKey, PreparedMedia media, CancellationToken ct = default);
 }
 public sealed record CatalogImageSummary(Guid Id, string MediaType, int Width, int Height,
     bool IsVisible, bool IsPrimary, bool IsRetired, string RowVersion);

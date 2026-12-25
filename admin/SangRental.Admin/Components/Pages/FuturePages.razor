@@ -1,8 +1,0 @@
-@page "/customers"
-@page "/articles"
-@page "/contact-settings"
-@page "/inquiries"
-@attribute [Authorize(Policy = "AdminAccess")]
-@inject NavigationManager Navigation
-<PageTitle>@Title | SangRental</PageTitle><div class="page-title"><h1>@Title</h1><button disabled>Thêm mới</button></div><div class="demo-note">Màn hình đang được chuẩn bị. Chức năng và dữ liệu chưa được kết nối.</div><section class="reference-card"><h2>@Title</h2><p>Thông tin sẽ hiển thị tại đây khi chức năng được triển khai.</p></section>
-@code { private string Title => new Uri(Navigation.Uri).AbsolutePath switch { "/customers" => "Khách hàng", "/articles" => "Tin tức, bài viết", "/contact-settings" => "Thông tin liên hệ", _ => "Khách để lại form" }; }

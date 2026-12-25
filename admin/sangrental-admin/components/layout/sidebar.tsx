@@ -1,6 +1,7 @@
 "use client";
 
 import { navigation } from "@/config/navigation";
+import { pagePermissions } from "@/config/page-permissions";
 import { cn } from "@/lib/utils";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { setSidebarOpen } from "@/store/slices/sidebar-slice";
@@ -117,7 +118,7 @@ function NavLink({ item, collapsed, onNavigate }: NavLinkProps) {
   );
 }
 
-export function Sidebar() {
+export function Sidebar({ isAdmin, permissions }: { isAdmin: boolean; permissions: string[] }) {
   const { isOpen, isCollapsed } = useAppSelector((state) => state.sidebar);
   const dispatch = useAppDispatch();
   // Only has a visible effect below lg, where the sidebar is an overlay drawer
@@ -170,7 +171,7 @@ export function Sidebar() {
         {/* Nav */}
         <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Main navigation">
           <div className="space-y-6">
-            {navigation.map((group) => (
+            {navigation.map((group) => ({ ...group, items: group.items.filter(item => isAdmin || pagePermissions.some(page => page.href === item.href && permissions.includes(page.value))) })).filter(group => group.items.length > 0).map((group) => (
               <div key={group.label}>
                 {!isCollapsed && (
                   <p className="mb-1.5 px-3 text-2xs font-semibold uppercase tracking-widest text-muted-foreground">

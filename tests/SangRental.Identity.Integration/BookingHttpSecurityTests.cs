@@ -9,7 +9,11 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
+using System.Security.Cryptography;
+using System.Text;
 using SangRental.Infrastructure.Security;
+using SangRental.Infrastructure.Persistence;
+using Microsoft.Extensions.Hosting;
 
 internal static partial class IdentityIntegrationRunner
 {
@@ -17,9 +21,56 @@ internal static partial class IdentityIntegrationRunner
     {
         await using var factory = CreateFactory("Server=127.0.0.1,1436;Database=unused;Integrated Security=true;TrustServerCertificate=true")
             .WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
-                new Dictionary<string, string?> { ["Booking:Enabled"] = "false", ["SePay:WebhookEnabled"] = "true",
+                new Dictionary<string, string?> { ["Booking:Enabled"] = "false", ["SePay:WebhookEnabled"] = "true", ["SePay:WebhookAuthMode"] = "ApiKey",
                     ["SePay:WebhookApiKey"] = "synthetic-webhook-key", ["SePay:AccountNumber"] = "TESTACCOUNT" })));
         using var client = Client(factory);
+        using var anonymousReturn = await client.PostAsync($"/api/admin/bookings/{Guid.NewGuid()}/return", new ByteArrayContent([]));
+        Check(anonymousReturn.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, "Anonymous vehicle return is forbidden");
+        using var customerDisabled = await client.PostAsJsonAsync("/api/customer/auth/login", new { username = "test", password = "test" });
+        Check(customerDisabled.StatusCode == HttpStatusCode.ServiceUnavailable, "Customer authentication is disabled by default");
+        using var customerSession = await client.GetAsync("/api/customer/auth/session");
+        Check(customerSession.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, "Anonymous customer session is forbidden");
+        using var disabledUpload = await client.PostAsync($"/api/bookings/{Guid.NewGuid()}/documents", new ByteArrayContent([]));
+        Check(disabledUpload.StatusCode == HttpStatusCode.ServiceUnavailable, "Document upload is disabled by default");
+        await using var uploadFactory = factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
+                { ["BookingDocuments:Enabled"] = "true", ["BookingDocuments:RetentionEnabled"] = "true", ["Media:Enabled"] = "true" }));
+            builder.ConfigureServices(services =>
+            {
+                foreach (var descriptor in services.Where(x => x.ServiceType == typeof(IHostedService)
+                    && x.ImplementationType == typeof(BookingDocumentRetentionWorker)).ToArray()) services.Remove(descriptor);
+            });
+        });
+        using var uploadClient = Client(uploadFactory);
+        var uploadBookingId = Guid.NewGuid();
+        using var anonymousUpload = await uploadClient.PostAsync($"/api/bookings/{uploadBookingId}/documents", new ByteArrayContent([]));
+        Check(anonymousUpload.StatusCode == HttpStatusCode.Unauthorized, "Document upload requires a booking-bound capability");
+        using (var scope = uploadFactory.Services.CreateScope())
+        {
+            var token = scope.ServiceProvider.GetRequiredService<BookingDocumentUploadToken>().Issue(uploadBookingId, DateTimeOffset.UtcNow.AddMinutes(5));
+            uploadClient.DefaultRequestHeaders.Add("X-Booking-Document-Token", token);
+            using var malformedUpload = await uploadClient.PostAsync($"/api/bookings/{uploadBookingId}/documents", new ByteArrayContent([]));
+            Check(malformedUpload.StatusCode == HttpStatusCode.BadRequest, "Document upload rejects non-multipart data before SQL");
+            using var wrongBookingUpload = await uploadClient.PostAsync($"/api/bookings/{Guid.NewGuid()}/documents", new ByteArrayContent([]));
+            Check(wrongBookingUpload.StatusCode == HttpStatusCode.Unauthorized, "Document upload capability is bound to booking");
+            using var duplicateFiles = new MultipartFormDataContent();
+            duplicateFiles.Add(new ByteArrayContent(TestImage()), "identity", "fixture.png");
+            duplicateFiles.Add(new ByteArrayContent(TestImage()), "identity", "fixture.png");
+            using var duplicateUpload = await uploadClient.PostAsync($"/api/bookings/{uploadBookingId}/documents", duplicateFiles);
+            Check(duplicateUpload.StatusCode == HttpStatusCode.BadRequest, "Duplicate document kinds are rejected before SQL");
+            using var invalidFile = new MultipartFormDataContent();
+            invalidFile.Add(new ByteArrayContent([1, 2, 3]), "identity", "fixture.png");
+            using var invalidUpload = await uploadClient.PostAsync($"/api/bookings/{uploadBookingId}/documents", invalidFile);
+            Check(invalidUpload.StatusCode == HttpStatusCode.BadRequest, "Invalid image bytes are rejected before SQL");
+        }
+        using var customerHistory = await client.GetAsync("/api/customer/bookings");
+        Check(customerHistory.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, "Anonymous booking history is forbidden");
+        await using var customerFactory = factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
+            config.AddInMemoryCollection(new Dictionary<string, string?> { ["CustomerIdentity:Enabled"] = "true" })));
+        using var customerClient = Client(customerFactory);
+        using var customerNoCsrf = await customerClient.PostAsJsonAsync("/api/customer/auth/login", new { username = "test", password = "test" });
+        Check(customerNoCsrf.StatusCode == HttpStatusCode.BadRequest, "Customer login without CSRF is rejected before SQL");
         var payload = new { id = 1, accountNumber = "TESTACCOUNT", code = "SRTEST", transferType = "in", transferAmount = 100000 };
         using var anonymous = await client.PostAsJsonAsync("/api/payments/webhooks/sepay", payload);
         Check(anonymous.StatusCode == HttpStatusCode.Unauthorized, "Webhook rejects missing authentication");
@@ -30,6 +81,29 @@ internal static partial class IdentityIntegrationRunner
         client.DefaultRequestHeaders.TryAddWithoutValidation("Authorization", "Apikey synthetic-webhook-key");
         using var invalid = await client.PostAsJsonAsync("/api/payments/webhooks/sepay", new { id = 0, transferAmount = 100000 });
         Check(invalid.StatusCode == HttpStatusCode.BadRequest, "Webhook rejects invalid transaction before SQL");
+        await using var hmacFactory = factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
+            config.AddInMemoryCollection(new Dictionary<string, string?> { ["SePay:WebhookAuthMode"] = "HmacSha256", ["SePay:WebhookSecret"] = "synthetic-hmac-secret" })));
+        using var hmacClient = Client(hmacFactory);
+        async Task<HttpStatusCode> Signed(string body, string signedBody, long timestamp, string secret = "synthetic-hmac-secret")
+        {
+            var timestampText = timestamp.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var digest = HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes(timestampText + "." + signedBody));
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/payments/webhooks/sepay");
+            request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+            request.Headers.Add("X-SePay-Timestamp", timestampText);
+            request.Headers.Add("X-SePay-Signature", "sha256=" + Convert.ToHexStringLower(digest));
+            using var response = await hmacClient.SendAsync(request);
+            return response.StatusCode;
+        }
+        const string rawJson = "{ \"id\": 0, \"transferAmount\": 100000, \"note\": \"đặt xe\" }";
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        Check(await Signed(rawJson, rawJson, now) == HttpStatusCode.BadRequest, "Valid HMAC authenticates exact raw UTF-8 body before validation");
+        Check(await Signed(rawJson, rawJson + " ", now) == HttpStatusCode.Unauthorized, "HMAC rejects modified body");
+        Check(await Signed(rawJson, rawJson, now, "wrong") == HttpStatusCode.Unauthorized, "HMAC rejects wrong secret");
+        Check(await Signed(rawJson, rawJson, now - 301) == HttpStatusCode.Unauthorized, "HMAC rejects old timestamp");
+        Check(await Signed(rawJson, rawJson, now + 600) == HttpStatusCode.Unauthorized, "HMAC rejects future timestamp");
+        using var noSignature = await hmacClient.PostAsync("/api/payments/webhooks/sepay", new StringContent(rawJson, Encoding.UTF8, "application/json"));
+        Check(noSignature.StatusCode == HttpStatusCode.Unauthorized, "HMAC rejects missing signature even with API key configured");
         using var feesRead = await client.GetAsync("/api/admin/delivery-fees");
         Check(feesRead.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, "Anonymous delivery fee read is forbidden");
         using var feesWrite = await client.PutAsJsonAsync("/api/admin/delivery-fees", new { bands = Array.Empty<object>(), version = (string?)null });
@@ -42,6 +116,14 @@ internal static partial class IdentityIntegrationRunner
             && historyWrite.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, "Anonymous reconciliation history access is forbidden");
         using var bookings = await client.GetAsync("/api/admin/bookings");
         Check(bookings.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, "Anonymous booking list is forbidden");
+        using var bookingDetail = await client.GetAsync($"/api/admin/bookings/{Guid.NewGuid()}");
+        Check(bookingDetail.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, "Anonymous booking detail is forbidden");
+        using var anonymousDocuments = await client.GetAsync($"/api/admin/bookings/{Guid.NewGuid()}/documents/");
+        using var anonymousDocumentUpload = await client.PostAsync($"/api/admin/bookings/{Guid.NewGuid()}/documents/", new ByteArrayContent([]));
+        Check(anonymousDocumentUpload.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, "Anonymous admin document upload is forbidden");
+        using var anonymousDocument = await client.GetAsync($"/api/admin/bookings/{Guid.NewGuid()}/documents/{Guid.NewGuid()}");
+        Check(anonymousDocuments.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
+            && anonymousDocument.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, "Anonymous customer document access is forbidden");
         using var unknownEmails = await client.GetAsync("/api/admin/notification-reconciliations");
         using var unknownEmailWrite = await client.PostAsJsonAsync($"/api/admin/notification-reconciliations/{Guid.NewGuid()}", new { requestId = Guid.NewGuid(), version = "", providerAccepted = false, reason = "test" });
         Check(unknownEmails.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
@@ -59,6 +141,14 @@ internal static partial class IdentityIntegrationRunner
         await using var enabledFactory = factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
             config.AddInMemoryCollection(new Dictionary<string, string?> { ["Booking:Enabled"] = "true", ["SePay:BankCode"] = "TESTBANK" })));
         using var enabledClient = Client(enabledFactory);
+        await using var customerBookingFactory = enabledFactory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
+            config.AddInMemoryCollection(new Dictionary<string, string?> { ["CustomerIdentity:Enabled"] = "true" })));
+        using var customerBooking = Client(customerBookingFactory);
+        customerBooking.DefaultRequestHeaders.Add("Cookie", "__Host-SangRental.Customer=invalid");
+        using var invalidCustomer = await customerBooking.PostAsJsonAsync("/api/bookings", new { requestId = Guid.NewGuid(), modelCode = "test", customerName = "Test",
+            phone = "0900000000", email = "test@example.invalid", pickupLocation = "Store", returnLocation = "Store", pickup = DateTimeOffset.UtcNow.AddDays(1),
+            @return = DateTimeOffset.UtcNow.AddDays(2), paymentChoice = "Full", voucherCodes = Array.Empty<string>() });
+        Check(invalidCustomer.StatusCode == HttpStatusCode.Unauthorized, "Invalid customer cookie cannot create an anonymous booking");
         foreach (var email in new[] { "", "not-an-email" })
         {
             using var invalidEmail = await enabledClient.PostAsJsonAsync("/api/bookings", new { requestId = Guid.NewGuid(), modelCode = "test", customerName = "Test",
@@ -71,10 +161,18 @@ internal static partial class IdentityIntegrationRunner
                 .AddScheme<AuthenticationSchemeOptions, BookingStaffTestHandler>("BookingStaffTest", _ => { })));
         using var staff = Client(staffFactory);
         using var staffBookings = await staff.GetAsync("/api/admin/bookings");
+        using var staffDocuments = await staff.GetAsync($"/api/admin/bookings/{Guid.NewGuid()}/documents/");
+        using var staffDocumentUpload = await staff.PostAsync($"/api/admin/bookings/{Guid.NewGuid()}/documents/", new ByteArrayContent([]));
+        Check(staffDocumentUpload.StatusCode == HttpStatusCode.Forbidden, "Staff cannot upload private customer documents");
+        using var staffDocument = await staff.GetAsync($"/api/admin/bookings/{Guid.NewGuid()}/documents/{Guid.NewGuid()}");
+        Check(staffDocuments.StatusCode == HttpStatusCode.Forbidden && staffDocument.StatusCode == HttpStatusCode.Forbidden,
+            "Staff cannot access private customer documents");
         using var staffPayments = await staff.GetAsync("/api/admin/payment-reconciliations");
         using var staffHistory = await staff.GetAsync("/api/admin/payment-reconciliations/1/history");
         using var staffHistoryWrite = await staff.PostAsJsonAsync("/api/admin/payment-reconciliations/1/history", new { requestId = Guid.NewGuid(), expectedSequence = 0, status = "InProgress", note = "test" });
         using var staffFees = await staff.PutAsJsonAsync("/api/admin/delivery-fees", new { bands = Array.Empty<object>(), version = (string?)null });
+        using var staffLocations = await staff.PutAsJsonAsync("/api/admin/booking-locations", new { locations = new[] { "Test" }, version = (string?)null });
+        Check(staffLocations.StatusCode == HttpStatusCode.Forbidden, "Staff cannot change booking locations");
         using var staffBrevo = await staff.PutAsJsonAsync("/api/admin/system-settings/brevo-key", new { apiKey = "synthetic-key", version = (string?)null });
         using var staffTestMail = await staff.PostAsJsonAsync("/api/admin/system-settings/brevo/test", new { requestId = Guid.NewGuid(), recipient = "test@example.test" });
         Check(staffTestMail.StatusCode == HttpStatusCode.Forbidden, "Staff test mail is forbidden");
@@ -92,10 +190,16 @@ internal static partial class IdentityIntegrationRunner
                 .AddScheme<AuthenticationSchemeOptions, ReconciliationAdminHandler>("BrevoAdminTest", _ => { });
         }));
         using var admin = Client(adminFactory);
+        using var disabledDocuments = await admin.GetAsync($"/api/admin/bookings/{Guid.NewGuid()}/documents/");
+        Check(disabledDocuments.StatusCode == HttpStatusCode.ServiceUnavailable, "Customer documents are disabled by default");
         var status = await admin.GetFromJsonAsync<System.Text.Json.JsonElement>("/api/admin/system-settings/brevo-key");
         Check(!status.GetProperty("configured").GetBoolean() && status.GetProperty("version").ValueKind == System.Text.Json.JsonValueKind.Null,
             "Admin status contains no secret");
         using var noCsrf = await admin.PutAsJsonAsync("/api/admin/system-settings/brevo-key", new { apiKey = "synthetic-key", version = (string?)null });
+        using var noLocationCsrf = await admin.PutAsJsonAsync("/api/admin/booking-locations", new { locations = new[] { new { name = "Test", fee = 0 } }, version = (string?)null });
+        using var noDocumentCsrf = await admin.PostAsync($"/api/admin/bookings/{Guid.NewGuid()}/documents/", new MultipartFormDataContent());
+        Check(noDocumentCsrf.StatusCode == HttpStatusCode.BadRequest, "Admin document upload requires CSRF");
+        Check(noLocationCsrf.StatusCode == HttpStatusCode.BadRequest, "Booking location update requires CSRF");
         Check(noCsrf.StatusCode == HttpStatusCode.BadRequest && !File.Exists(secretPath), "Brevo write without CSRF is rejected");
         using var noTestCsrf = await admin.PostAsJsonAsync("/api/admin/system-settings/brevo/test", new { requestId = Guid.NewGuid(), recipient = "test@example.test" });
         using var noSettingsCsrf = await admin.PutAsJsonAsync("/api/admin/system-settings/brevo", new { apiKey = "synthetic-key", senderEmail = "test@example.test", senderName = "Test", version = (string?)null });

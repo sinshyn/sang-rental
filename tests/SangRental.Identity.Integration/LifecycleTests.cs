@@ -61,6 +61,31 @@ internal static partial class IdentityIntegrationRunner
                 "Lifecycle audits retain authenticated actor and reasons exactly once");
         }
 
+        await using (var db = new SangRentalDbContext(options))
+        {
+            var unit = await db.Set<PhysicalVehicle>().SingleAsync(x => x.Id == id);
+            unit.OperationalStatus = "ReturnInspection";
+            await db.SaveChangesAsync();
+        }
+        var pending = (await admin.GetFromJsonAsync<VehicleDetails>(path))!;
+        var checklist = new { raincoat = true, phoneHolder = true, brakes = true, waterproofBag = true };
+        Status(await SendAsync(anonymous, HttpMethod.Post, path + "/return-inspection", checklist, pending.RowVersion), HttpStatusCode.Unauthorized, "Return inspection requires admin");
+        Status(await admin.PostAsJsonAsync(path + "/return-inspection", checklist), HttpStatusCode.BadRequest, "Return inspection requires CSRF");
+        Status(await SendAsync(admin, HttpMethod.Post, path + "/return-inspection", checklist), (HttpStatusCode)428, "Return inspection requires version");
+        Status(await SendAsync(admin, HttpMethod.Post, path + "/return-inspection", new { raincoat = true, phoneHolder = true, brakes = false, waterproofBag = true }, pending.RowVersion), HttpStatusCode.Conflict, "Return inspection requires every checklist item");
+        var inspectionRace = await Task.WhenAll(
+            SendAsync(admin, HttpMethod.Post, path + "/return-inspection", checklist, pending.RowVersion),
+            SendAsync(admin, HttpMethod.Post, path + "/return-inspection", checklist, pending.RowVersion));
+        Check(inspectionRace.Count(x => x.StatusCode == HttpStatusCode.NoContent) == 1
+            && inspectionRace.Count(x => x.StatusCode == HttpStatusCode.PreconditionFailed) == 1, "Concurrent return inspection commits once");
+        restored = (await admin.GetFromJsonAsync<VehicleDetails>(path))!;
+        Check(restored.OperationalStatus == "Ready", "Return inspection restores readiness");
+        await using (var db = new SangRentalDbContext(options))
+        {
+            Check(await db.Set<VehicleInspection>().CountAsync(x => x.PhysicalVehicleId == id && x.InspectionTypeCode == "ReturnInspection" && x.ResultCode == "Passed") == 1, "Return inspection recorded once");
+            Check(await db.Set<CatalogFleetAuditEvent>().CountAsync(x => x.EntityId == id && x.ActionCode == "ReturnInspectionCompleted" && x.ActorReference == actor.ToString()) == 1, "Return inspection audit recorded once");
+        }
+
         // Lifecycle and maintenance must share a lock, not just a rowversion check.
         var race = await Task.WhenAll(
             SendAsync(admin, HttpMethod.Post, path + "/retire", input, restored.RowVersion),
@@ -76,6 +101,7 @@ internal static partial class IdentityIntegrationRunner
                 "No retired vehicle with stranded maintenance after race");
         }
 
+#if LEGACY_BLAZOR
         // Actual SSR form posts: validation, stale version, persistence, no browser simulation.
         var uiCreate = await SubmitSsrAsync(blazor, "/fleet", "fleet-vehicle", new()
             { ["Input.ModelId"] = model.ToString(), ["Input.AssetCode"] = "UI-LIFE-" + suffix });
@@ -106,5 +132,6 @@ internal static partial class IdentityIntegrationRunner
             { ["Input.Reason"] = "UI reinspected", ["Input.ConfirmReview"] = "true", ["Input.RowVersion"] = uiRetired.RowVersion }),
             HttpStatusCode.Redirect, "SSR restoration commits");
         Check((await admin.GetFromJsonAsync<VehicleDetails>($"/api/admin/fleet/vehicles/{uiId}"))!.RecordLifecycle == "Active", "SSR restoration persisted");
+#endif
     }
 }

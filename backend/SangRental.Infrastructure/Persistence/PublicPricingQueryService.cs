@@ -7,6 +7,17 @@ namespace SangRental.Infrastructure.Persistence;
 
 public sealed class PublicPricingQueryService(SangRentalDbContext db, PublicCatalogQueryService catalog)
 {
+    public async Task<IReadOnlyList<PublicVoucherOption>?> GetVoucherOptionsAsync(string modelCode, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(modelCode) || modelCode.Length > 64) throw new CatalogFleetRuleException("pricing.invalid_quote");
+        if (await catalog.GetModelAsync(modelCode, ct) is null) return null;
+        var model = await db.Set<VehicleModel>().AsNoTracking().SingleAsync(x => x.Code == modelCode, ct);
+        var vouchers = await db.Set<Voucher>().AsNoTracking().Where(VoucherScope.VisibleFor(model.Id, model.VehicleCategoryId))
+            .OrderBy(x => x.GroupName).ThenBy(x => x.Code).ToListAsync(ct);
+        return vouchers.Select(x => new PublicVoucherOption(x.Code, x.GroupName, x.EligibilityKind, x.DiscountPercent, x.MinimumChargeableDays,
+            false, null, "0")).ToList();
+    }
+
     public async Task<PublicQuote?> GetQuoteAsync(string modelCode, DateTimeOffset start, DateTimeOffset end,
         IReadOnlyList<string> selectedCodes, string? paymentMethod, CancellationToken ct,
         IReadOnlyDictionary<Guid, int>? reservedCounts = null)
@@ -44,7 +55,8 @@ public sealed class PublicPricingQueryService(SangRentalDbContext db, PublicCata
                 intendsOnlinePayment: paymentMethod == "Online", selectedCodes, usageCounts);
         }
         catch (VoucherSelectionException e) { throw new CatalogFleetRuleException(e.Code); }
-        var options = selection.Options.Select(x => new PublicVoucherOption(x.Code, x.GroupName,
+        var kinds = vouchers.ToDictionary(x => x.Code, x => x.EligibilityKind, StringComparer.Ordinal);
+        var options = selection.Options.Select(x => new PublicVoucherOption(x.Code, x.GroupName, kinds[x.Code],
             x.Percent, x.MinimumDays, x.Eligible, x.UnavailableReason,
             x.RemainingChargeableDays.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture))).ToList();
         try

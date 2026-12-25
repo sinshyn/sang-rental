@@ -1,6 +1,6 @@
 namespace SangRental.Domain.Pricing;
 
-public sealed record EvaluatedVoucher(string Code, string GroupName, decimal Percent, decimal MinimumDays,
+public sealed record EvaluatedVoucher(string Code, string GroupName, string EligibilityKind, decimal Percent, decimal MinimumDays,
     bool Eligible, string? UnavailableReason, decimal RemainingChargeableDays);
 
 public sealed record VoucherSelectionResult(IReadOnlyList<EvaluatedVoucher> Options,
@@ -36,7 +36,7 @@ public static class VoucherSelection
                 : v.EligibilityKind == "OnlinePayment" && !intendsOnlinePayment ? "online_required"
                 : v.EligibilityKind is not ("Duration" or "ReturningCustomer" or "OnlinePayment") ? "unsupported"
                 : null;
-            return new EvaluatedVoucher(v.Code, v.GroupName, v.DiscountPercent, v.MinimumChargeableDays,
+            return new EvaluatedVoucher(v.Code, v.GroupName, v.EligibilityKind, v.DiscountPercent, v.MinimumChargeableDays,
                 reason is null, reason, Math.Max(0m, v.MinimumChargeableDays - chargeableDays));
         }).ToList();
         var selected = selectedCodes.Select(x => x.Trim().ToUpperInvariant()).ToArray();
@@ -44,7 +44,8 @@ public static class VoucherSelection
             throw new VoucherSelectionException("pricing.duplicate_voucher");
         var chosen = options.Where(v => selected.Contains(v.Code, StringComparer.Ordinal)).ToList();
         if (chosen.Count != selected.Length || chosen.Any(v => !v.Eligible)
-            || chosen.GroupBy(v => v.GroupName, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1))
+            || chosen.GroupBy(v => v.GroupName, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1)
+            || chosen.GroupBy(v => v.EligibilityKind, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1))
             throw new VoucherSelectionException("pricing.voucher_not_eligible");
         return new VoucherSelectionResult(options, selected, chosen.Select(v => v.Percent).ToList());
     }

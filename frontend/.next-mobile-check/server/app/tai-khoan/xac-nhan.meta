@@ -1,0 +1,41 @@
+{
+  "status": 404,
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/tai-khoan/layout,_N_T_/tai-khoan/xac-nhan/layout,_N_T_/tai-khoan/xac-nhan/page,_N_T_/tai-khoan/xac-nhan"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_full",
+    "/_index",
+    "/tai-khoan/xac-nhan/__PAGE__"
+  ],
+  "prefetchHints": {
+    "hints": 0,
+    "slots": {
+      "children": {
+        "hints": 64,
+        "slots": {
+          "children": {
+            "hints": 96,
+            "slots": {
+              "children": {
+                "hints": 160,
+                "slots": null
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/566470ff7289474fcbf2f4d2c868c9a06252d7a61c739fe855d401d9b3bcaac7/$/tai-khoan/xac-nhan",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/tai-khoan/xac-nhan/page"
+    },
+    "isFallback": false
+  }
+}

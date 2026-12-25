@@ -1,0 +1,203 @@
+{
+  "version": 3,
+  "pages404": true,
+  "appType": "app",
+  "caseSensitive": false,
+  "basePath": "",
+  "redirects": [
+    {
+      "source": "/:path+/",
+      "destination": "/:path+",
+      "internal": true,
+      "priority": true,
+      "statusCode": 308,
+      "regex": "^(?:/((?:[^/]+?)(?:/(?:[^/]+?))*))/$"
+    }
+  ],
+  "headers": [],
+  "onMatchHeaders": [],
+  "rewrites": {
+    "beforeFiles": [],
+    "afterFiles": [],
+    "fallback": []
+  },
+  "dynamicRoutes": [
+    {
+      "page": "/api/booking-documents/[id]",
+      "regex": "^/api/booking\\-documents/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/api/booking\\-documents/(?<nxtPid>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/api/catalog/[code]/quote",
+      "regex": "^/api/catalog/([^/]+?)/quote(?:/)?$",
+      "routeKeys": {
+        "nxtPcode": "nxtPcode"
+      },
+      "namedRegex": "^/api/catalog/(?<nxtPcode>[^/]+?)/quote(?:/)?$"
+    },
+    {
+      "page": "/api/catalog/[code]/vouchers",
+      "regex": "^/api/catalog/([^/]+?)/vouchers(?:/)?$",
+      "routeKeys": {
+        "nxtPcode": "nxtPcode"
+      },
+      "namedRegex": "^/api/catalog/(?<nxtPcode>[^/]+?)/vouchers(?:/)?$"
+    },
+    {
+      "page": "/api/customer/[...path]",
+      "regex": "^/api/customer/(.+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPpath": "nxtPpath"
+      },
+      "namedRegex": "^/api/customer/(?<nxtPpath>.+?)(?:/)?$"
+    },
+    {
+      "page": "/bai-viet/[slug]",
+      "regex": "^/bai\\-viet/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPslug": "nxtPslug"
+      },
+      "namedRegex": "^/bai\\-viet/(?<nxtPslug>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/bao-gia/[code]",
+      "regex": "^/bao\\-gia/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPcode": "nxtPcode"
+      },
+      "namedRegex": "^/bao\\-gia/(?<nxtPcode>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/dat-xe/[code]",
+      "regex": "^/dat\\-xe/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPcode": "nxtPcode"
+      },
+      "namedRegex": "^/dat\\-xe/(?<nxtPcode>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/media/catalog/[id]/[fileName]",
+      "regex": "^/media/catalog/([^/]+?)/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid",
+        "nxtPfileName": "nxtPfileName"
+      },
+      "namedRegex": "^/media/catalog/(?<nxtPid>[^/]+?)/(?<nxtPfileName>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/media/content/[id]",
+      "regex": "^/media/content/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/media/content/(?<nxtPid>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/media/customer-album/[id]",
+      "regex": "^/media/customer\\-album/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/media/customer\\-album/(?<nxtPid>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/media/customer-review/[id]",
+      "regex": "^/media/customer\\-review/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/media/customer\\-review/(?<nxtPid>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/xe/[code]",
+      "regex": "^/xe/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPcode": "nxtPcode"
+      },
+      "namedRegex": "^/xe/(?<nxtPcode>[^/]+?)(?:/)?$"
+    }
+  ],
+  "staticRoutes": [
+    {
+      "page": "/",
+      "regex": "^/(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/(?:/)?$"
+    },
+    {
+      "page": "/_global-error",
+      "regex": "^/_global\\-error(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/_global\\-error(?:/)?$"
+    },
+    {
+      "page": "/_not-found",
+      "regex": "^/_not\\-found(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/_not\\-found(?:/)?$"
+    },
+    {
+      "page": "/api/booking-locations",
+      "regex": "^/api/booking\\-locations(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/booking\\-locations(?:/)?$"
+    },
+    {
+      "page": "/api/booking-submit",
+      "regex": "^/api/booking\\-submit(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/booking\\-submit(?:/)?$"
+    },
+    {
+      "page": "/api/inquiry-submit",
+      "regex": "^/api/inquiry\\-submit(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/inquiry\\-submit(?:/)?$"
+    },
+    {
+      "page": "/tai-khoan",
+      "regex": "^/tai\\-khoan(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/tai\\-khoan(?:/)?$"
+    },
+    {
+      "page": "/tai-khoan/don-dat-xe",
+      "regex": "^/tai\\-khoan/don\\-dat\\-xe(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/tai\\-khoan/don\\-dat\\-xe(?:/)?$"
+    },
+    {
+      "page": "/tai-khoan/xac-nhan",
+      "regex": "^/tai\\-khoan/xac\\-nhan(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/tai\\-khoan/xac\\-nhan(?:/)?$"
+    },
+    {
+      "page": "/xe",
+      "regex": "^/xe(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/xe(?:/)?$"
+    }
+  ],
+  "dataRoutes": [],
+  "rsc": {
+    "header": "rsc",
+    "varyHeader": "rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch",
+    "prefetchHeader": "next-router-prefetch",
+    "didPostponeHeader": "x-nextjs-postponed",
+    "contentTypeHeader": "text/x-component",
+    "suffix": ".rsc",
+    "prefetchSegmentHeader": "next-router-segment-prefetch",
+    "prefetchSegmentSuffix": ".segment.rsc",
+    "prefetchSegmentDirSuffix": ".segments",
+    "clientParamParsing": false,
+    "dynamicRSCPrerender": false
+  },
+  "rewriteHeaders": {
+    "pathHeader": "x-nextjs-rewritten-path",
+    "queryHeader": "x-nextjs-rewritten-query"
+  }
+}

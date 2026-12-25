@@ -20,7 +20,7 @@ public static class SystemSettingsEndpoints
 {
     private static readonly Regex LogoPath = new(@"\A/media/system-logo/[0-9]{4}/[0-9]{2}/[0-9]{2}/[a-f0-9]{32}\.(webp|jpg)\z", RegexOptions.CultureInvariant);
     public sealed record UpdateSettings(string? CompanyName, string? LogoUrl, string? FacebookUrl, string? YoutubeUrl,
-        string? InstagramUrl, string? Hotline, string? ZaloUrl, string? Email, string? OpeningHours, string? Address, string? Version);
+        string? InstagramUrl, string? Hotline, string? ZaloUrl, string? Email, string? OpeningHours, string? Address, string? DisplayAddress, string? Version);
     public sealed record UpdateBrevoKey(string? ApiKey, string? Version);
     public sealed record UpdateBrevoSettings(string? ApiKey, string? SenderEmail, string? SenderName, string? Version);
     public sealed record TestBrevoEmail(Guid RequestId, string? Recipient);
@@ -124,7 +124,7 @@ public static class SystemSettingsEndpoints
         }).AllowAnonymous();
         app.MapGet("/api/site-settings", async (SangRentalDbContext db, CancellationToken ct) =>
             Results.Ok(await db.Set<SystemSettings>().AsNoTracking().Where(x => x.Id == 1)
-                .Select(x => new { x.CompanyName, x.LogoUrl, x.FacebookUrl, x.YoutubeUrl, x.InstagramUrl, x.Hotline, x.ZaloUrl, x.Email, x.OpeningHours, x.Address }).SingleOrDefaultAsync(ct)))
+                .Select(x => new { x.CompanyName, x.LogoUrl, x.FacebookUrl, x.YoutubeUrl, x.InstagramUrl, x.Hotline, x.ZaloUrl, x.Email, x.OpeningHours, x.Address, x.DisplayAddress }).SingleOrDefaultAsync(ct)))
             .AllowAnonymous();
         app.MapGet("/api/admin/system-settings", async (SangRentalDbContext db, CancellationToken ct) =>
         {
@@ -172,6 +172,7 @@ public static class SystemSettingsEndpoints
             settings.CompanyName = company; settings.LogoUrl = logo; settings.FacebookUrl = facebook; settings.YoutubeUrl = youtube;
             settings.InstagramUrl = instagram; settings.Hotline = hotline; settings.ZaloUrl = zalo; settings.Email = email;
             settings.OpeningHours = hours; settings.Address = address;
+            if (request.DisplayAddress is not null) settings.DisplayAddress = Clean(request.DisplayAddress, 500);
             db.Add(new CatalogFleetAuditEvent { EntityType = "SystemSettings", EntityId = Guid.Empty, ActionCode = "Updated", ActorReference = actor.Reference, OccurredAtUtc = DateTime.UtcNow, CorrelationId = Guid.NewGuid() });
             await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct);
             return Results.NoContent();

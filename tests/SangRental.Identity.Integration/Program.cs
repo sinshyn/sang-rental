@@ -1,7 +1,11 @@
-extern alias ApiHost;
+﻿extern alias ApiHost;
+#if LEGACY_BLAZOR
 extern alias AdminHost;
+#endif
 using ApiEntryPoint = ApiHost::Program;
+#if LEGACY_BLAZOR
 using AdminEntryPoint = AdminHost::Program;
+#endif
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
@@ -29,6 +33,201 @@ internal static partial class IdentityIntegrationRunner
 
     public static async Task<int> Main(string[] args)
     {
+        if (args.Contains("--page-permission-only"))
+        {
+            try { await VerifyPagePermissionsAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL page permissions: {e}"); return 1; }
+        }
+        if (args.Contains("--customer-booking-fixtures-inspect"))
+        {
+            try
+            {
+                var config = new ConfigurationBuilder().AddUserSecrets("SangRental-Api-development").AddEnvironmentVariables().Build();
+                var connection = new SqlConnectionStringBuilder(config.GetConnectionString("SangRental"));
+                if (connection.DataSource is not ("localhost,1436" or "127.0.0.1,1436" or "tcp:127.0.0.1,1436")) throw new InvalidOperationException("Unexpected database host");
+                connection.DataSource = "tcp:127.0.0.1,1436"; connection.InitialCatalog = "sangtest";
+                await using var sql = new SqlConnection(connection.ConnectionString);
+                await sql.OpenAsync();
+                await using var command = sql.CreateCommand();
+                command.CommandText = """
+                    SELECT COUNT(*) FROM sangrental.VehicleModels WHERE CreatedByReference = 'booking-create-test';
+                    SELECT COUNT(*) FROM sangrental.Bookings b JOIN sangrental.BookingHolds h ON h.Id = b.HoldId JOIN sangrental.VehicleModels m ON m.Id = h.VehicleModelId WHERE m.CreatedByReference = 'booking-create-test';
+                    SELECT COUNT(*) FROM sangrental.BookingDocuments d JOIN sangrental.Bookings b ON b.Id = d.BookingId JOIN sangrental.BookingHolds h ON h.Id = b.HoldId JOIN sangrental.VehicleModels m ON m.Id = h.VehicleModelId WHERE m.CreatedByReference = 'booking-create-test';
+                    SELECT OBJECT_SCHEMA_NAME(f.parent_object_id) + '.' + OBJECT_NAME(f.parent_object_id), f.name FROM sys.foreign_keys f WHERE f.referenced_object_id = OBJECT_ID('sangrental.Bookings');
+                    SELECT COUNT(*) FROM sangrental.SePayTransactions s JOIN sangrental.Bookings b ON b.Id = s.BookingId JOIN sangrental.BookingHolds h ON h.Id = b.HoldId JOIN sangrental.VehicleModels m ON m.Id = h.VehicleModelId WHERE m.CreatedByReference = 'booking-create-test';
+                    SELECT OBJECT_SCHEMA_NAME(f.parent_object_id) + '.' + OBJECT_NAME(f.parent_object_id), f.name FROM sys.foreign_keys f WHERE f.referenced_object_id IN (OBJECT_ID('sangrental.BookingHolds'), OBJECT_ID('sangrental.PhysicalVehicles'), OBJECT_ID('sangrental.VehicleModels'));
+                    SELECT Status, COUNT(*) FROM sangrental.NotificationOutbox GROUP BY Status;
+                    """;
+                await using var reader = await command.ExecuteReaderAsync();
+                await reader.ReadAsync(); Console.WriteLine($"Synthetic booking models remaining: {reader.GetInt32(0)}");
+                await reader.NextResultAsync(); await reader.ReadAsync(); Console.WriteLine($"Related bookings remaining: {reader.GetInt32(0)}");
+                await reader.NextResultAsync(); await reader.ReadAsync(); Console.WriteLine($"Related documents remaining: {reader.GetInt32(0)}");
+                await reader.NextResultAsync(); while (await reader.ReadAsync()) Console.WriteLine($"Booking reference: {reader.GetString(0)} ({reader.GetString(1)})");
+                await reader.NextResultAsync(); await reader.ReadAsync(); Console.WriteLine($"Related transactions remaining: {reader.GetInt32(0)}");
+                await reader.NextResultAsync(); while (await reader.ReadAsync()) Console.WriteLine($"Fixture reference: {reader.GetString(0)} ({reader.GetString(1)})");
+                await reader.NextResultAsync(); while (await reader.ReadAsync()) Console.WriteLine($"Outbox {reader.GetString(0)}: {reader.GetInt32(1)}");
+                return 0;
+            }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL fixture inspection: {e.GetType().Name}"); return 1; }
+        }
+        if (args.Contains("--customer-email-exists-sangtest"))
+        {
+            try
+            {
+                var email = Environment.GetEnvironmentVariable("SANGRENTAL_TEST_CUSTOMER_EMAIL")?.Trim().ToUpperInvariant();
+                if (string.IsNullOrEmpty(email)) throw new InvalidOperationException("Email not configured");
+                var config = new ConfigurationBuilder().AddUserSecrets("SangRental-Api-development").AddEnvironmentVariables().Build();
+                var connection = new SqlConnectionStringBuilder(config.GetConnectionString("SangRental"));
+                if (connection.DataSource is not ("localhost,1436" or "127.0.0.1,1436" or "tcp:127.0.0.1,1436")) throw new InvalidOperationException("Unexpected host");
+                connection.DataSource = "tcp:127.0.0.1,1436"; connection.InitialCatalog = "sangtest";
+                var options = new DbContextOptionsBuilder<SangRental.Infrastructure.Persistence.CustomerIdentityDbContext>().UseSqlServer(connection.ConnectionString).Options;
+                await using var db = new SangRental.Infrastructure.Persistence.CustomerIdentityDbContext(options);
+                var count = await db.Users.AsNoTracking().CountAsync(x => x.NormalizedEmail == email);
+                Console.WriteLine($"Matching accounts: {count}"); return 0;
+            }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL email check: {e.GetType().Name}"); return 1; }
+        }
+        if (args.Contains("--customer-review-fixture-read-only"))
+        {
+            try
+            {
+                var config = new ConfigurationBuilder().AddUserSecrets("SangRental-Api-development").AddEnvironmentVariables().Build();
+                var connection = new SqlConnectionStringBuilder(config.GetConnectionString("SangRental"));
+                if (connection.DataSource is not ("localhost,1436" or "127.0.0.1,1436" or "tcp:127.0.0.1,1436")) throw new InvalidOperationException("Unexpected database host");
+                connection.DataSource = "tcp:127.0.0.1,1436"; connection.InitialCatalog = "sangtest";
+                var options = new DbContextOptionsBuilder<SangRentalDbContext>().UseSqlServer(connection.ConnectionString).Options;
+                await using var db = new SangRentalDbContext(options);
+                var count = await db.Set<SangRental.Domain.CatalogFleet.CustomerReview>().CountAsync(x => x.CustomerName == "Synthetic review" && x.Content == "Synthetic review content");
+                Console.WriteLine($"Synthetic review fixtures remaining: {count}"); return count == 0 ? 0 : 1;
+            }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL review fixture inspection: {e.GetType().Name}"); return 1; }
+        }
+        if (args.Contains("--review-avatar-migrate-sangtest"))
+        {
+            try
+            {
+                var config = new ConfigurationBuilder().AddUserSecrets("SangRental-Api-development").AddEnvironmentVariables().Build();
+                var connection = new SqlConnectionStringBuilder(config.GetConnectionString("SangRental"));
+                if (connection.DataSource is not ("localhost,1436" or "127.0.0.1,1436" or "tcp:127.0.0.1,1436")) throw new InvalidOperationException("Unexpected database host");
+                connection.DataSource = "tcp:127.0.0.1,1436"; connection.InitialCatalog = "sangtest";
+                var options = new DbContextOptionsBuilder<SangRentalDbContext>().UseSqlServer(connection.ConnectionString).Options;
+                await using var db = new SangRentalDbContext(options);
+                var pending = (await db.Database.GetPendingMigrationsAsync()).ToArray();
+                Console.WriteLine($"Database: {db.Database.GetDbConnection().Database}; pending: {string.Join(", ", pending)}");
+                if (!pending.SequenceEqual(["20261227000000_CustomerReviewAvatar"])) throw new InvalidOperationException("Unexpected pending migrations");
+                await db.Database.MigrateAsync();
+                if ((await db.Database.GetPendingMigrationsAsync()).Any()) throw new InvalidOperationException("Migration remains pending");
+                Console.WriteLine("PASS review avatar migration on sangtest."); return 0;
+            }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL review avatar migration: {e.GetType().Name}"); return 1; }
+        }
+        if (args.Contains("--customer-review-migrate-sangtest"))
+        {
+            try
+            {
+                var config = new ConfigurationBuilder().AddUserSecrets("SangRental-Api-development").AddEnvironmentVariables().Build();
+                var connection = new SqlConnectionStringBuilder(config.GetConnectionString("SangRental"));
+                if (connection.DataSource is not ("localhost,1436" or "127.0.0.1,1436" or "tcp:127.0.0.1,1436")) throw new InvalidOperationException("Unexpected database host");
+                connection.DataSource = "tcp:127.0.0.1,1436"; connection.InitialCatalog = "sangtest";
+                var options = new DbContextOptionsBuilder<SangRentalDbContext>().UseSqlServer(connection.ConnectionString).Options;
+                await using var db = new SangRentalDbContext(options);
+                if (!(await db.Database.GetPendingMigrationsAsync()).SequenceEqual(["20261226000000_CustomerReviews"])) throw new InvalidOperationException("Unexpected pending migrations");
+                await db.Database.MigrateAsync();
+                if ((await db.Database.GetPendingMigrationsAsync()).Any()) throw new InvalidOperationException("Migration remains pending");
+                Console.WriteLine("PASS customer reviews migration on sangtest."); return 0;
+            }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL review migration: {e.GetType().Name}"); return 1; }
+        }
+        if (args.Contains("--admin-employees-sangtest"))
+        {
+            try { await VerifyAdminEmployeesAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL admin employees: {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
+        }
+        if (args.Contains("--admin-customers-sangtest"))
+        {
+            try { await VerifyAdminCustomersAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL admin customers: {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
+        }
+        if (args.Contains("--customer-review-sangtest"))
+        {
+            try { await VerifyCustomerReviewsAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL customer reviews: {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
+        }
+        if (args.Contains("--customer-album-sangtest"))
+        {
+            try { await VerifyCustomerAlbumAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL customer album: {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
+        }
+        if (args.Contains("--pickup-reminder-only"))
+        {
+            try { await VerifyBookingCreationAsync(reminderOnly: true); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL pickup reminder: {e.Message}"); return 1; }
+        }
+        if (args.Contains("--booking-confirmation-notifications-sql"))
+        {
+            try { await VerifySePayPaymentsAsync(withNotifications: true); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL booking confirmation notifications SQL: {e.GetType().Name}: {e.Message}"); return 1; }
+        }
+        if (args.Contains("--booking-confirmation-notifications-only"))
+        {
+            try { await VerifyBookingConfirmationNotifications(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL booking confirmation notifications: {e.Message}"); return 1; }
+        }
+        if (args.Contains("--booking-document-retention-only"))
+        {
+            try { VerifyBookingDocumentRetention(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL document retention: {e.Message}"); return 1; }
+        }
+        if (args.Contains("--booking-ownership-inspect") || args.Contains("--booking-ownership-apply"))
+        {
+            try { await InspectBookingOwnershipMigrationAsync(args.Contains("--booking-ownership-apply")); return 0; }
+            catch (Exception e)
+            {
+                for (Exception? item = e; item is not null; item = item.InnerException)
+                    Console.Error.WriteLine($"FAIL booking migration: {item.GetType().Name}{(item is SqlException sql ? $" SQL {sql.Number}" : "")}");
+                return 1;
+            }
+        }
+        if (args.Contains("--customer-status-migration-apply"))
+        {
+            try { await ApplyCustomerStatusMigrationAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL customer status migration: {e.GetType().Name}"); return 1; }
+        }
+        if (args.Contains("--customer-outbox-count"))
+        {
+            try { await InspectCustomerOutboxCountsAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL outbox inspection: {e.GetType().Name}"); return 1; }
+        }
+        if (args.Contains("--customer-registration-sangtest"))
+        {
+            try { await VerifyCustomerRegistrationSqlAsync(); return 0; }
+            catch (Exception e)
+            {
+                for (Exception? item = e; item is not null; item = item.InnerException)
+                    Console.Error.WriteLine($"FAIL customer registration at {step}: {item.GetType().Name}{(item is SqlException sql ? $" SQL {sql.Number}" : "")}");
+                return 1;
+            }
+        }
+        if (args.Contains("--customer-migration-inspect") || args.Contains("--customer-migration-apply"))
+        {
+            try { await InspectCustomerMigrationAsync(args.Contains("--customer-migration-apply")); return 0; }
+            catch (Exception e)
+            {
+                for (Exception? item = e; item is not null; item = item.InnerException)
+                    Console.Error.WriteLine($"FAIL customer migration: {item.GetType().Name}{(item is SqlException sql ? $" SQL {sql.Number}" : "")}");
+                return 1;
+            }
+        }
+        if (args.Contains("--customer-identity-only"))
+        {
+            try { await VerifyCustomerIdentityConfigurationAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL customer Identity: {e}"); return 1; }
+        }
+        if (args.Contains("--google-customer-token-only"))
+        {
+            try { await VerifyGoogleCustomerTokenAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL Google customer token: {e}"); return 1; }
+        }
         if (args.Contains("--notification-outbox-migration-sangtest"))
         {
             try
@@ -121,10 +320,63 @@ internal static partial class IdentityIntegrationRunner
             }
             catch (Exception e) { Console.Error.WriteLine($"FAIL reconciliation migration: {e.GetType().Name}"); return 1; }
         }
+        if (args.Contains("--booking-documents-migration-sangtest"))
+        {
+            try
+            {
+                var config = new ConfigurationBuilder().AddUserSecrets("SangRental-Api-development").AddEnvironmentVariables().Build();
+                var connection = new SqlConnectionStringBuilder(config.GetConnectionString("SangRental"));
+                if (connection.DataSource is not ("localhost,1436" or "127.0.0.1,1436" or "tcp:127.0.0.1,1436")) throw new InvalidOperationException("Unexpected database host");
+                connection.DataSource = "tcp:127.0.0.1,1436"; connection.InitialCatalog = "sangtest";
+                var options = new DbContextOptionsBuilder<SangRentalDbContext>().UseSqlServer(connection.ConnectionString).Options;
+                await using var db = new SangRentalDbContext(options);
+                var pending = (await db.Database.GetPendingMigrationsAsync()).ToArray();
+                if (!pending.SequenceEqual(["20261221124755_BookingDocuments"])) throw new InvalidOperationException("Unexpected pending migrations");
+                await db.Database.MigrateAsync();
+                if ((await db.Database.GetPendingMigrationsAsync()).Any()) throw new InvalidOperationException("Migration remains pending");
+                Console.WriteLine("PASS applied BookingDocuments migration on sangtest.");
+                return 0;
+            }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL document migration: {e.GetType().Name}"); return 1; }
+        }
+        if (args.Contains("--booking-location-policy"))
+        {
+            var oldLocations = SangRental.Domain.CatalogFleet.BookingLocationPolicy.Read("[\"Old location\"]");
+            var newLocations = SangRental.Domain.CatalogFleet.BookingLocationPolicy.Read("[{\"name\":\"New location\",\"fee\":20000},{\"name\":\"Free location\",\"fee\":0}]");
+            Check(oldLocations is [{ Name: "Old location", Fee: 0 }], "Legacy location defaults to free");
+            Check(newLocations is [{ Name: "New location", Fee: 20000 }, { Name: "Free location", Fee: 0 }], "Configured and free fees are read correctly");
+            Console.WriteLine("PASS booking location policy"); return 0;
+        }
+        if (args.Contains("--booking-locations-migrate-sangtest"))
+        {
+            try { await VerifyBookingLocationsAsync(migrate: true); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL booking locations migration: {e.GetType().Name}"); return 1; }
+        }
+        if (args.Contains("--booking-locations-sangtest"))
+        {
+            try { await VerifyBookingLocationsAsync(migrate: false); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL booking locations test: {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
+        }
+        if (args.Contains("--booking-documents-sangtest"))
+        {
+            try { await VerifyBookingCreationAsync(documentOnly: true); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL booking documents SQL ({step}): {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
+        }
+        if (args.Contains("--booking-return-sangtest"))
+        {
+            try { await VerifyBookingCreationAsync(returnOnly: true); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL booking return SQL ({step}): {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
+        }
         if (args.Contains("--booking-creation-sangtest"))
         {
             try { await VerifyBookingCreationAsync(); return 0; }
-            catch (Exception e) { Console.Error.WriteLine($"FAIL booking creation SQL: {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
+            catch (Exception e)
+            {
+                var sql = e as SqlException;
+                var constraint = sql is null ? "" : Regex.Match(sql.Message, @"(?:FK|CK|PK)_[A-Za-z0-9_]+").Value;
+                Console.Error.WriteLine($"FAIL booking creation SQL ({step}): {e.GetType().Name}{(sql is null ? "" : $" SQL {sql.Number} line {sql.LineNumber} {constraint}")}: {(e is CheckFailedException ? e.Message : "see test setup")}");
+                return 1;
+            }
         }
         if (args.Contains("--booking-next-migrations-sangtest"))
         {
@@ -352,6 +604,7 @@ internal static partial class IdentityIntegrationRunner
                 Status(invalidPayment, HttpStatusCode.BadRequest, "Quote rejects invalid payment choice before database query");
                 var invalidVoucher = await client.GetAsync("/api/catalog/models/test/quote?start=2026-12-04T00%3A00%3A00%2B07%3A00&end=2026-12-05T00%3A00%3A00%2B07%3A00&voucher=%20%20");
                 Status(invalidVoucher, HttpStatusCode.BadRequest, "Quote rejects whitespace voucher before database query");
+#if LEGACY_BLAZOR
                 await using var adminApp = new WebApplicationFactory<AdminEntryPoint>().WithWebHostBuilder(builder =>
                 {
                     builder.UseContentRoot(Path.GetFullPath("admin/SangRental.Admin"));
@@ -362,6 +615,7 @@ internal static partial class IdentityIntegrationRunner
                 var anonymousPricing = await anonymousAdmin.GetAsync("/pricing");
                 Status(anonymousPricing, HttpStatusCode.Redirect, "Anonymous pricing page redirects to login");
                 Check(anonymousPricing.Headers.Location?.OriginalString.Contains("/account/login", StringComparison.Ordinal) == true, "Pricing redirect targets login");
+#endif
                 Console.WriteLine($"PASS: {checks} pricing HTTP checks (no SQL)."); return 0;
             }
             catch (Exception e) { Console.Error.WriteLine($"FAIL pricing HTTP: {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
@@ -653,6 +907,7 @@ internal static partial class IdentityIntegrationRunner
                 Check(race.Count(x => x.StatusCode == HttpStatusCode.NoContent) == 1 && race.Count(x => x.StatusCode == HttpStatusCode.NotFound) == 1, "Concurrent deletion succeeds exactly once");
                 await using (var verify = new SangRentalDbContext(options))
                     Check(await verify.Set<CatalogFleetAuditEvent>().CountAsync(x => x.EntityType == "VehicleBrand" && x.EntityId == raceBrand && x.ActionCode == "Deleted") == 1, "Concurrent deletion records one audit");
+#if LEGACY_BLAZOR
                 await using var brandAdminFactory = new WebApplicationFactory<AdminEntryPoint>().WithWebHostBuilder(builder =>
                 {
                     builder.UseContentRoot(Path.GetFullPath("admin/SangRental.Admin"));
@@ -681,10 +936,12 @@ internal static partial class IdentityIntegrationRunner
                 Status(await SubmitSsrAsync(brandAdmin, "/catalog/publication", $"visibility-{visibilityModel}-feature", new Dictionary<string, string> { ["Submitted.Version"] = visibilityVersion }), HttpStatusCode.Redirect, "Feature model via Admin form");
                 await using (var db = new SangRentalDbContext(options))
                     Check((await db.Set<VehicleModel>().SingleAsync(x => x.Id == visibilityModel)).IsFeatured, "Feature model is saved");
+#endif
                 Console.WriteLine($"PASS: {checks} identity and brand DELETE integration checks.");
                 return;
             }
 
+#if LEGACY_BLAZOR
             step = "Blazor form and shared cookie";
             await using var adminFactory = new WebApplicationFactory<AdminEntryPoint>().WithWebHostBuilder(builder =>
             {
@@ -756,6 +1013,7 @@ internal static partial class IdentityIntegrationRunner
                 { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
             sharedAdminClient.DefaultRequestHeaders.Add("Cookie", copiedCookie);
             Status(await sharedAdminClient.GetAsync("/auth/session"), HttpStatusCode.NoContent, "API cookie accepted by Blazor");
+#endif
             step = "administrator login and catalog creation";
             var category = await CreateAsync(admin, "/api/admin/catalog/categories", new { vehicleFamilyCode = "Motorcycle", nameVi = "Loại kiểm thử " + suffix, isActive = true });
             await using (var categoryDb = new SangRentalDbContext(options))
@@ -809,12 +1067,16 @@ internal static partial class IdentityIntegrationRunner
             await using (var usedBrandDb = new SangRentalDbContext(options))
                 usedBrandVersion = Convert.ToBase64String((await usedBrandDb.Set<VehicleBrand>().SingleAsync(x => x.Id == brand)).RowVersion);
             Status(await SendAsync(admin, HttpMethod.Delete, $"/api/admin/catalog/brands/{brand}", null, usedBrandVersion), HttpStatusCode.Conflict, "Brand linked to model cannot be deleted");
+#if !LEGACY_BLAZOR
+            HttpClient blazor = null!;
+#endif
             step = "fleet lifecycle API and SSR";
             await VerifyLifecycleAsync(admin, anonymous, blazor, options, model, suffix, createdUsers[0]);
             step = "vehicle profile and registration history";
             await VerifyProfileRegistrationAsync(admin, blazor, options, model, suffix, createdUsers[0]);
             step = "catalog media upload/cache/SSR";
             await VerifyCatalogMediaAsync(admin, anonymous, blazor, factory.Services, options, model, suffix);
+#if LEGACY_BLAZOR
             step = "fleet SSR workflows";
             using var fleetAnonymous = adminFactory.CreateClient(new WebApplicationFactoryClientOptions
                 { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
@@ -884,6 +1146,7 @@ internal static partial class IdentityIntegrationRunner
                 Check(await uiDb.Set<MaintenanceEpisode>().AnyAsync(x => x.Id == uiEpisodeId && x.StatusCode == "Completed" && x.ReleaseInspectionId != null), "SSR release persisted inspection and end state");
             }
             Check(!(await blazor.GetStringAsync(maintenancePath)).Contains("fleet-complete"), "Completed maintenance has no release form");
+#endif
             Status(await SendAsync(admin, HttpMethod.Post, "/api/admin/catalog/brands", new { code = "client-override", displayName = "Integratíon Test " + suffix }),
                 HttpStatusCode.Conflict, "Duplicate business key rejected");
             Status(await SendAsync(admin, HttpMethod.Post, "/api/admin/catalog/brands", new { displayName = "!!!" }),
@@ -971,6 +1234,7 @@ internal static partial class IdentityIntegrationRunner
             Status(await SendAsync(staff, HttpMethod.Post, $"/api/admin/fleet/vehicles/{vehicle}/registrations",
                 new { jurisdictionCode = "VN", plate = "DENIED", reason = "Denied" }, Convert.ToBase64String(new byte[8])), HttpStatusCode.Forbidden, "Staff cannot change plate");
             Status(await staff.GetAsync("/api/admin/fleet/vehicles"), HttpStatusCode.Forbidden, "Staff cannot read fleet");
+#if LEGACY_BLAZOR
             using var staffBlazor = adminFactory.CreateClient(new WebApplicationFactoryClientOptions
                 { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
             using var staffCookieClient = Client(factory);
@@ -980,6 +1244,7 @@ internal static partial class IdentityIntegrationRunner
             Status(await staffBlazor.GetAsync("/catalog"), HttpStatusCode.Redirect, "Staff cannot access Catalog SSR");
             Status(await staffBlazor.GetAsync("/fleet"), HttpStatusCode.Redirect, "Staff cannot access Fleet SSR");
             Status(await staffBlazor.GetAsync(maintenancePath), HttpStatusCode.Redirect, "Staff cannot access maintenance SSR");
+#endif
             Status(await SendAsync(staff, HttpMethod.Post, "/api/admin/catalog/brands", new { code = "denied-" + suffix, displayName = "Denied" }),
                 HttpStatusCode.Forbidden, "Staff cannot mutate catalog");
             Status(await SendAsync(staff, HttpMethod.Delete, $"/api/admin/catalog/brands/{brand}", null, usedBrandVersion), HttpStatusCode.Forbidden, "Staff cannot delete brands");
@@ -1012,7 +1277,9 @@ internal static partial class IdentityIntegrationRunner
             Status(await copied.GetAsync("/auth/session"), HttpStatusCode.OK, "Copied cookie initially valid");
             Status(await SendAsync(admin, HttpMethod.Post, "/auth/logout", null), HttpStatusCode.NoContent, "Logout revokes sessions");
             Status(await copied.GetAsync("/auth/session"), HttpStatusCode.Unauthorized, "Copied cookie rejected after logout");
+#if LEGACY_BLAZOR
             Status(await blazor.GetAsync("/auth/session"), HttpStatusCode.Unauthorized, "API logout also revokes Blazor session");
+#endif
             using (var scope = factory.Services.CreateScope())
             {
                 var users = scope.ServiceProvider.GetRequiredService<UserManager<AdminUser>>();
@@ -1131,3 +1398,4 @@ internal static partial class IdentityIntegrationRunner
 }
 
 internal sealed class CheckFailedException(string message) : Exception(message);
+

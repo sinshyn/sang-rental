@@ -103,6 +103,45 @@ public sealed class R2MediaStorage : IMediaStorage, IDisposable
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception e) when (e is AmazonServiceException or AmazonClientException or IOException or OperationCanceledException) { throw new IOException("Media storage unavailable."); }
     }
+    public async Task DeletePrivateCustomerDocumentAsync(string storageKey, CancellationToken ct = default)
+    {
+        if (!storageKey.StartsWith("private/IdentityDocument/", StringComparison.Ordinal)
+            && !storageKey.StartsWith("private/DrivingLicense/", StringComparison.Ordinal))
+            throw new MediaValidationException("media.invalid_storage_key");
+        Validate(storageKey, false);
+        using var deadline = Deadline(ct);
+        try { await client.DeleteObjectAsync(settings.Bucket, storageKey, deadline.Token); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception e) when (e is AmazonServiceException or AmazonClientException or IOException or OperationCanceledException) { throw new IOException("Media storage unavailable."); }
+    }
+    public string ReservePrivateCustomerDocumentKey(MediaPurpose purpose, string extension)
+        => PrivateCustomerDocumentKey.Reserve(purpose, extension, clock.GetUtcNow());
+
+    public async Task<StoredMedia> SaveReservedPrivateCustomerDocumentAsync(string storageKey, PreparedMedia media, CancellationToken ct = default)
+    {
+        PrivateCustomerDocumentKey.ValidateMedia(storageKey, media);
+        Validate(storageKey, false);
+        var hash = SHA256.HashData(media.Bytes);
+        var encrypted = protector.Protect(media.Bytes);
+        if (encrypted.LongLength > maxBytes) throw new MediaValidationException("media.too_large");
+        using var deadline = Deadline(ct);
+        try
+        {
+            using var stream = new MemoryStream(encrypted, writable: false);
+            await client.PutObjectAsync(new PutObjectRequest { BucketName = settings.Bucket, Key = storageKey,
+                InputStream = stream, ContentType = media.MediaType, AutoCloseStream = false, IfNoneMatch = "*",
+                DisablePayloadSigning = true, DisableDefaultChecksumValidation = true }, deadline.Token);
+        }
+        catch (AmazonS3Exception e) when (e.StatusCode == HttpStatusCode.PreconditionFailed)
+        {
+            var existing = await ReadPrivateOriginalAsync(storageKey, ct);
+            if (!CryptographicOperations.FixedTimeEquals(SHA256.HashData(existing), hash))
+                throw new MediaValidationException("media.document_conflict");
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception e) when (e is AmazonServiceException or AmazonClientException or IOException or OperationCanceledException) { throw new IOException("Media storage unavailable."); }
+        return new(storageKey, hash, media.MediaType, media.Width, media.Height);
+    }
     private CancellationTokenSource Deadline(CancellationToken ct) { var cts = CancellationTokenSource.CreateLinkedTokenSource(ct); cts.CancelAfter(TimeSpan.FromSeconds(settings.TimeoutSeconds)); return cts; }
     private static void Validate(string key, bool catalog)
     {

@@ -70,6 +70,49 @@ public sealed class LocalMediaStorage : IMediaStorage
         return Task.CompletedTask;
     }
 
+    public Task DeletePrivateCustomerDocumentAsync(string storageKey, CancellationToken ct = default)
+    {
+        if (!storageKey.StartsWith("private/IdentityDocument/", StringComparison.Ordinal)
+            && !storageKey.StartsWith("private/DrivingLicense/", StringComparison.Ordinal))
+            throw new MediaValidationException("media.invalid_storage_key");
+        var path = Resolve(storageKey, false);
+        ct.ThrowIfCancellationRequested();
+        File.Delete(path); // File.Delete is idempotent for an already absent file.
+        return Task.CompletedTask;
+    }
+
+    public string ReservePrivateCustomerDocumentKey(MediaPurpose purpose, string extension)
+        => PrivateCustomerDocumentKey.Reserve(purpose, extension, clock.GetUtcNow());
+
+    public async Task<StoredMedia> SaveReservedPrivateCustomerDocumentAsync(string storageKey, PreparedMedia media, CancellationToken ct = default)
+    {
+        PrivateCustomerDocumentKey.ValidateMedia(storageKey, media);
+        var path = Resolve(storageKey, false);
+        var hash = SHA256.HashData(media.Bytes);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var created = false;
+        try
+        {
+            await using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true);
+            created = true;
+            var encrypted = protector.Protect(media.Bytes);
+            await stream.WriteAsync(encrypted, ct);
+            await stream.FlushAsync(ct);
+        }
+        catch (IOException) when (!created && File.Exists(path))
+        {
+            var existing = await ReadPrivateOriginalAsync(storageKey, ct);
+            if (!CryptographicOperations.FixedTimeEquals(SHA256.HashData(existing), hash))
+                throw new MediaValidationException("media.document_conflict");
+        }
+        catch
+        {
+            if (created) File.Delete(path);
+            throw;
+        }
+        return new(storageKey, hash, media.MediaType, media.Width, media.Height);
+    }
+
     private string Resolve(string key, bool catalog)
     {
         const string tail = @"/[0-9]{4}/[0-9]{2}/[0-9]{2}/[a-f0-9]{32}";

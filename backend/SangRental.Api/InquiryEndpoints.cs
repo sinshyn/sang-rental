@@ -42,6 +42,6 @@ public static class InquiryEndpoints
             var rows = await db.Set<Inquiry>().AsNoTracking().OrderByDescending(x => x.CreatedAtUtc).ThenByDescending(x => x.Id)
                 .Skip((p - 1) * size).Take(size + 1).ToListAsync(ct);
             return Results.Ok(new { items = rows.Take(size), hasNext = rows.Count > size });
-        }).RequireAuthorization("AdminAccess");
+        }).RequireAuthorization(SangRental.Infrastructure.Security.AdminIdentityServices.ViewInquiries);
     }
 }

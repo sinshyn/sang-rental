@@ -15,6 +15,7 @@ public sealed class CustomerIdentityDbContext(DbContextOptions<CustomerIdentityD
         builder.Entity<CustomerUser>(entity =>
         {
             entity.ToTable("Users", "customer_identity");
+            entity.Property(user => user.IsActive).HasDefaultValue(true);
             entity.HasIndex(user => user.NormalizedEmail).IsUnique().HasFilter("[NormalizedEmail] IS NOT NULL");
         });
         builder.Entity<IdentityUserClaim<Guid>>().ToTable("UserClaims", "customer_identity");

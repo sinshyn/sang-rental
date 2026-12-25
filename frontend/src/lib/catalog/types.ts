@@ -20,10 +20,12 @@ export type CatalogModelCard = {
   category: CatalogCategory;
   brand: CatalogBrand;
   isFeatured: boolean;
+  dailyRate?: string | null;
   primaryImage: CatalogImage;
 };
 
-export type CatalogModelDetail = CatalogModelCard & {
+export type CatalogModelDetail = Omit<CatalogModelCard, "primaryImage"> & {
+  dailyRate: string | null;
   description: string | null;
   seoTitle: string | null;
   seoDescription: string | null;

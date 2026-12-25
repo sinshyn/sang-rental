@@ -13,5 +13,6 @@ public sealed class SystemSettings
     public string Email { get; set; } = "";
     public string OpeningHours { get; set; } = "";
     public string Address { get; set; } = "";
+    public string DisplayAddress { get; set; } = "";
     public byte[] RowVersion { get; set; } = [];
 }

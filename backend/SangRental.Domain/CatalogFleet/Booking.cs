@@ -5,11 +5,14 @@ public sealed class Booking
 {
     public Guid Id { get; set; } = Guid.CreateVersion7();
     public Guid HoldId { get; set; }
+    public Guid? CustomerId { get; set; }
     public byte[] RequestFingerprint { get; set; } = null!;
     public string PaymentReference { get; set; } = null!;
     public string CustomerName { get; set; } = null!;
     public string Phone { get; set; } = null!;
     public string? Email { get; set; }
+    public string? CustomerNote { get; set; }
+    public DateOnly? DateOfBirth { get; set; }
     public string PickupLocation { get; set; } = null!;
     public string ReturnLocation { get; set; } = null!;
     public decimal DailyRate { get; set; }

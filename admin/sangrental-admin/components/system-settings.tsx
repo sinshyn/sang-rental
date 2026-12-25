@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { apiRequest, ApiError } from "@/services/api-client";
 import { NotificationService } from "@/services/notification-service";
 
-type Settings = { companyName: string; logoUrl: string; facebookUrl: string; youtubeUrl: string; instagramUrl: string; hotline: string; zaloUrl: string; email: string; openingHours: string; address: string };
+type Settings = { companyName: string; logoUrl: string; facebookUrl: string; youtubeUrl: string; instagramUrl: string; hotline: string; zaloUrl: string; email: string; openingHours: string; address: string; displayAddress: string };
 type Response = { settings: Settings | null; version: string | null };
 const fields: { key: keyof Settings; label: string; icon: IconDefinition; type?: string }[] = [
   { key: "companyName", label: "Tên công ty", icon: faBuilding },
@@ -21,8 +21,9 @@ const fields: { key: keyof Settings; label: string; icon: IconDefinition; type?:
   { key: "instagramUrl", label: "Liên kết Instagram", icon: faInstagram, type: "url" }, { key: "hotline", label: "Hotline", icon: faPhone, type: "tel" },
   { key: "zaloUrl", label: "Liên kết Zalo", icon: faLink, type: "url" }, { key: "email", label: "Email", icon: faEnvelope, type: "email" },
   { key: "openingHours", label: "Thời gian mở cửa", icon: faClock }, { key: "address", label: "Địa chỉ hoặc liên kết Google Maps", icon: faLocationDot },
+  { key: "displayAddress", label: "Địa chỉ hiển thị trên trang chủ", icon: faLocationDot },
 ];
-const empty: Settings = { companyName: "", logoUrl: "", facebookUrl: "", youtubeUrl: "", instagramUrl: "", hotline: "", zaloUrl: "", email: "", openingHours: "", address: "" };
+const empty: Settings = { companyName: "", logoUrl: "", facebookUrl: "", youtubeUrl: "", instagramUrl: "", hotline: "", zaloUrl: "", email: "", openingHours: "", address: "", displayAddress: "" };
 
 export function SystemSettingsForm() {
   const [brevo, setBrevo] = useState<{ configured: boolean; version: string | null; senderEmail: string | null; senderName: string | null } | null>(null);
@@ -87,7 +88,7 @@ export function SystemSettingsForm() {
   }
   return <div className="space-y-5"><PageHeader title="Cài đặt hệ thống" /><Card><CardContent>
     {error && <p role="alert" className="mb-4 text-sm text-destructive">{error}</p>}
-    {settings && <form onSubmit={save} className="space-y-5"><div className="grid gap-4 sm:grid-cols-2">{fields.map(field => <Input key={field.key} label={field.label} icon={<FontAwesomeIcon icon={field.icon} aria-hidden="true" className="h-4 w-4" />} type={field.type ?? "text"} value={settings[field.key]} disabled={busy || uploading} onChange={event => setSettings({ ...settings, [field.key]: event.target.value })} />)}</div>
+    {settings && <form onSubmit={save} className="space-y-5"><div className="grid gap-4 sm:grid-cols-2">{fields.map(field => <Input key={field.key} label={field.label} icon={<FontAwesomeIcon icon={field.icon} aria-hidden="true" className="h-4 w-4" />} type={field.type ?? "text"} maxLength={field.key === "displayAddress" ? 500 : undefined} value={settings[field.key] ?? ""} disabled={busy || uploading} onChange={event => setSettings({ ...settings, [field.key]: event.target.value })} />)}</div>
       <div className="space-y-2"><p className="text-sm font-medium"><FontAwesomeIcon icon={faImage} aria-hidden="true" className="mr-2 h-4 w-4 text-muted-foreground" />Logo công ty</p><div className="flex flex-wrap items-center gap-4 rounded-lg border border-dashed border-input p-4">{(preview || settings.logoUrl) && <Image src={preview || settings.logoUrl} alt="Xem trước logo công ty" width={120} height={80} unoptimized className="h-20 w-32 rounded-lg bg-muted object-contain" />}<div className="space-y-2"><input id="system-logo" type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busy || uploading} onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void uploadLogo(file); }} /><label htmlFor="system-logo" className={`inline-flex h-9 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium ${busy || uploading ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-accent"}`}><FontAwesomeIcon icon={faUpload} aria-hidden="true" />{settings.logoUrl ? "Thay logo" : "Chọn logo"}</label><p className="text-xs text-muted-foreground">JPG, PNG hoặc WebP. Bấm Lưu cài đặt để áp dụng.</p>{uploading && <p role="status" className="text-xs">Đang tải logo...</p>}</div>{settings.logoUrl && <Button type="button" variant="ghost" disabled={busy || uploading} onClick={() => { setSettings({ ...settings, logoUrl: "" }); setPreview(null); }}>Bỏ logo</Button>}</div></div>
       <Button type="submit" isLoading={busy} disabled={uploading}>Lưu cài đặt</Button></form>}
   </CardContent></Card><Card><CardContent><div className="space-y-5">

@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using SangRental.Domain.CatalogFleet;
 using SangRental.Domain.Pricing;
+using SangRental.Infrastructure.Notifications;
 
 namespace SangRental.Infrastructure.Persistence;
 
@@ -11,8 +12,14 @@ public sealed record SePayIncomingTransaction(long Id, string? AccountNumber, st
 public enum SePayProcessingResult { Processed, Duplicate }
 
 /// <summary>Processes authenticated SePay events; all changes share a single serializable transaction.</summary>
-public sealed class SePayPaymentService(SangRentalDbContext db, TimeProvider clock)
+public sealed class SePayPaymentService(SangRentalDbContext db, TimeProvider clock, BookingConfirmationNotifications? notifications = null)
 {
+    public static void RecordVoucherUsage(SangRentalDbContext db, Booking booking, DateTime now)
+    {
+        foreach (var voucher in BookingVoucherReservations.ReadSnapshot(booking.VoucherSnapshotJson))
+            db.Add(new VoucherUsage { VoucherId = voucher.VoucherId, BookingId = booking.Id, ConfirmedAtUtc = now });
+    }
+
     public async Task<SePayProcessingResult> ProcessAsync(SePayIncomingTransaction incoming, string expectedAccount, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(incoming);
@@ -33,7 +40,7 @@ public sealed class SePayPaymentService(SangRentalDbContext db, TimeProvider clo
         // A missing, malformed or unknown reference is still persisted for reconciliation.
         var code = incoming.Code?.Trim().ToUpperInvariant();
         Booking? booking = null;
-        if (code is not null && Regex.IsMatch(code, @"\ASR[0-9A-F]{20}\z", RegexOptions.CultureInvariant))
+        if (code is not null && Regex.IsMatch(code, @"\A(?:SR[0-9A-F]{20}|XE[0-9]{9,25})\z", RegexOptions.CultureInvariant))
         {
             await SqlApplicationLock.AcquireAsync(db, $"SangRental:SePay:Reference:{code}", ct);
             booking = await db.Set<Booking>().SingleOrDefaultAsync(b => b.PaymentReference == code, ct);
@@ -64,6 +71,7 @@ public sealed class SePayPaymentService(SangRentalDbContext db, TimeProvider clo
                 foreach (var voucher in BookingVoucherReservations.ReadSnapshot(booking.VoucherSnapshotJson))
                     db.Add(new VoucherUsage { VoucherId = voucher.VoucherId, BookingId = booking.Id, ConfirmedAtUtc = now });
                 hold.Status = "Confirmed";
+                if (notifications is not null) await notifications.EnqueueAsync(booking, incoming.Amount, ct);
                 disposition = "Confirmed";
                 reason = null;
             }

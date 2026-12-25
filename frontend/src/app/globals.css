@@ -22,3 +22,6 @@ body{margin:0;background:var(--background);color:var(--foreground);font-family:A
 .rich-description h2, .rich-description h3 { font-weight: 700; }
 .home-hero-backdrop { background-image: linear-gradient(90deg, rgba(245,250,255,.96), rgba(245,250,255,.78) 50%, rgba(245,250,255,.3)), linear-gradient(0deg, #f5faff, transparent 45%), url('https://lh3.googleusercontent.com/aida-public/AB6AXuDA_6EI3wReXxs6wsJyQfI80UfAqa-O9MLNeURk6N4Xs0lEAT_zyLjNwYuimPRUbu13b1ihLrWnN-Ps1x7GZXvp8DDsr5_4vmAqEpGMBuu9FvS8oPvtzevC9WITE1UbnISKX9UGKGARFJ_IQAQ3viU99Tp88XCzMYngYdAk2sv37vEJBiIxu8OBkafsmHLHqhwfkHLmobh6QBpDWLyghKClDGvmCGXBVEslIzmb8DwB'); background-size: cover; background-position: center; }
 .home-mobile-photo { background: #b9dff8 url('https://lh3.googleusercontent.com/aida-public/AB6AXuCRPtDSHOB0HT7FMGP4ifTPrwrADhVosyyqSSNMqQijGvQ1g6xsdUedqEJ6kiv2IPM17DksXxziyE6k1JlDhaDjYN2MiCt8Ch1YZEEv30UnkOdbidPWyvSTL4Q0tJRB_tAahK1_26T-edp6P7vprYzTGPhP_qecct1pXLBNR49Q3qEPCY98Fb3jMSfVe0u_JTrazu7b8FVgvEgMSl9SE9ZAuNslAKE66eRCaVctjBU7') center / cover; }
+
+.home-reference-hero { background-image: url("https://vnguide.vn/uploads/0000/6/2024/09/01/cau-rong-da-nang.jpeg"); background-position: center; background-size: cover; }
+.home-reference-footer footer { background: #2d3133; color: #eef1f3; }

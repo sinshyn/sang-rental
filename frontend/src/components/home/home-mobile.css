@@ -1,0 +1,33 @@
+/* Keep native date controls and long API content inside narrow home-page cards. */
+.home-page input,
+.home-page select,
+.home-page textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.home-page input[type="datetime-local"] {
+  box-sizing: border-box;
+}
+
+.home-page section[id] {
+  scroll-margin-top: 5rem;
+}
+
+@media (max-width: 639px) {
+  .home-page section:not(.home-reference-hero):not(#tu-van) h2 {
+    font-size: 1.75rem;
+    line-height: 2.125rem;
+    overflow-wrap: anywhere;
+  }
+
+  .home-page #fleet-categories h3,
+  .home-page #doi-xe h3,
+  .home-page #lien-he dd {
+    overflow-wrap: anywhere;
+  }
+
+  .home-page .home-reference-hero > div:first-child {
+    background: linear-gradient(to bottom, rgb(247 250 252 / 96%), rgb(247 250 252 / 86%));
+  }
+}

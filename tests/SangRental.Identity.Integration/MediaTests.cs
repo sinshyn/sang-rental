@@ -82,7 +82,24 @@ internal static partial class IdentityIntegrationRunner
             }
             finally { await File.WriteAllBytesAsync(encryptedPath, ciphertext); }
             Check((await storage.ReadPrivateOriginalAsync(stored.StorageKey)).SequenceEqual(jpeg), "Restored private original remains intact: " + purpose);
+            if (purpose is MediaPurpose.IdentityDocument or MediaPurpose.DrivingLicense)
+            {
+                await storage.DeletePrivateCustomerDocumentAsync(stored.StorageKey);
+                await storage.DeletePrivateCustomerDocumentAsync(stored.StorageKey);
+                Check(!File.Exists(encryptedPath), "Private customer document deletion is idempotent: " + purpose);
+            }
+            else await ExpectAsync<MediaValidationException>(() => storage.DeletePrivateCustomerDocumentAsync(stored.StorageKey));
         }
+        await ExpectAsync<MediaValidationException>(() => storage.DeletePrivateCustomerDocumentAsync(vehicleStored.StorageKey));
+        await ExpectAsync<MediaValidationException>(() => storage.DeletePrivateCustomerDocumentAsync(saved[0].StorageKey));
+        var reserved = storage.ReservePrivateCustomerDocumentKey(MediaPurpose.IdentityDocument, ".jpeg");
+        var identity = await processor.PrepareAsync(new MemoryStream(jpeg), "identity.jpeg", MediaPurpose.IdentityDocument);
+        await storage.SaveReservedPrivateCustomerDocumentAsync(reserved, identity);
+        await storage.SaveReservedPrivateCustomerDocumentAsync(reserved, identity);
+        Check((await storage.ReadPrivateOriginalAsync(reserved)).SequenceEqual(jpeg), "Reserved private document upload is idempotent");
+        await ExpectAsync<MediaValidationException>(() => storage.SaveReservedPrivateCustomerDocumentAsync(reserved, identity with { Bytes = [1, 2, 3] }));
+        await ExpectAsync<MediaValidationException>(() => storage.SaveReservedPrivateCustomerDocumentAsync(reserved, identity with { Purpose = MediaPurpose.DrivingLicense }));
+        await storage.DeletePrivateCustomerDocumentAsync(reserved);
         var jpgProcessor = new ImageProcessingService(Options.Create(new MediaOptions { ContentFormat = "jpg" }));
         var jpg = await jpgProcessor.PrepareAsync(new MemoryStream(png), "alpha.png", MediaPurpose.Catalog);
         using (var codec = SKCodec.Create(SKData.CreateCopy(jpg.Bytes))) Check(codec.EncodedFormat == SKEncodedImageFormat.Jpeg, "JPEG output really is JPEG");
@@ -238,6 +255,7 @@ internal static partial class IdentityIntegrationRunner
             using var retained = await storage.OpenCatalogReadAsync(capture.Saved!.StorageKey);
             Check(retained.Length > 0, "Ambiguous object remains available");
         }
+#if LEGACY_BLAZOR
         var html = await blazor.GetStringAsync(uiPath);
         Check(html.Contains("multipart/form-data") && html.Contains("name=\"file\""), "Admin image page has native multipart form");
         var formToken = Regex.Match(html, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"");
@@ -247,6 +265,7 @@ internal static partial class IdentityIntegrationRunner
         Check(WebUtility.HtmlDecode(await blazor.GetStringAsync(uiPath)).Contains("Ảnh vượt giới hạn"), "Oversized upload validation is inline");
         Status(await Upload(blazor, token: WebUtility.HtmlDecode(formToken.Groups[1].Value), ui: true), HttpStatusCode.Redirect, "Admin native upload redirects after commit");
         Check((await blazor.GetStringAsync(uiPath)).Contains("Ảnh #"), "Admin displays persisted images");
+#endif
         summaries = (await admin.GetFromJsonAsync<List<CatalogImageSummary>>(path))!;
         var current = summaries.Single(x => x.Id == firstId);
         Status(await SendAsync(admin, HttpMethod.Post, path + $"/{firstId}/retire", null, current.RowVersion), HttpStatusCode.NoContent, "Retire keeps image history");
@@ -285,6 +304,9 @@ internal static partial class IdentityIntegrationRunner
         public async Task<StoredMedia> SaveNewAsync(PreparedMedia media, CancellationToken ct = default) => Saved = await storage.SaveNewAsync(media, ct);
         public Task<Stream> OpenCatalogReadAsync(string key, CancellationToken ct = default) => storage.OpenCatalogReadAsync(key, ct);
         public Task<byte[]> ReadPrivateOriginalAsync(string key, CancellationToken ct = default) => storage.ReadPrivateOriginalAsync(key, ct);
+        public Task DeletePrivateCustomerDocumentAsync(string key, CancellationToken ct = default) => storage.DeletePrivateCustomerDocumentAsync(key, ct);
+        public string ReservePrivateCustomerDocumentKey(MediaPurpose purpose, string extension) => storage.ReservePrivateCustomerDocumentKey(purpose, extension);
+        public Task<StoredMedia> SaveReservedPrivateCustomerDocumentAsync(string key, PreparedMedia media, CancellationToken ct = default) => storage.SaveReservedPrivateCustomerDocumentAsync(key, media, ct);
         public async Task DeleteUncommittedAsync(StoredMedia media, CancellationToken ct = default) { await storage.DeleteUncommittedAsync(media, ct); Cleaned = true; }
     }
 }

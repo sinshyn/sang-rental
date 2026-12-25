@@ -18,6 +18,10 @@ public static class AdminIdentityServices
     public const string ManageFleet = "fleet.manage";
     public const string ApproveFleet = "fleet.approve";
     public const string PublishCatalog = "catalog.publish";
+    public const string ViewInquiries = "page.inquiries";
+    public const string ManageCustomerAlbum = "page.customer-album";
+    public const string ManageCustomerReviews = "page.customer-reviews";
+    public static readonly string[] PagePermissions = [ViewInquiries, ManageCustomerAlbum, ManageCustomerReviews];
 
     public static IServiceCollection AddAdminIdentity(
         this IServiceCollection services,
@@ -80,6 +84,10 @@ public static class AdminIdentityServices
         services.AddAuthorization(options =>
         {
             options.AddPolicy("AdminAccess", policy => policy.RequireAuthenticatedUser().RequireRole("Admin"));
+            foreach (var pagePermission in PagePermissions)
+                options.AddPolicy(pagePermission, policy => policy.RequireAuthenticatedUser().RequireAssertion(context =>
+                    context.User.IsInRole("Admin") || (context.User.IsInRole("Manager") || context.User.IsInRole("Staff"))
+                    && context.User.HasClaim(PermissionClaim, pagePermission)));
             foreach (var permission in new[] { ManageFleet, ApproveFleet, PublishCatalog })
                 options.AddPolicy(permission, policy => policy.RequireAuthenticatedUser().RequireAssertion(context =>
                     context.User.IsInRole("Admin") || context.User.IsInRole("Manager")
@@ -105,7 +113,9 @@ public sealed class AdminCookieEvents(ISecurityStampValidator stampValidator, Us
         await stampValidator.ValidateAsync(context);
         if (context.Principal?.Identity?.IsAuthenticated != true) return;
         var user = await users.GetUserAsync(context.Principal);
-        if (user is null || !user.IsActive || await users.IsLockedOutAsync(user)) context.RejectPrincipal();
+        var stamp = context.Principal.FindFirst(users.Options.ClaimsIdentity.SecurityStampClaimType)?.Value;
+        if (user is null || !user.IsActive || await users.IsLockedOutAsync(user)
+            || string.IsNullOrEmpty(stamp) || stamp != await users.GetSecurityStampAsync(user)) context.RejectPrincipal();
     }
 
     public override Task RedirectToLogin(RedirectContext<CookieAuthenticationOptions> context)

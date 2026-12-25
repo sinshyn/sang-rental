@@ -9,6 +9,7 @@ using SangRental.Application.Media;
 using SangRental.Infrastructure.Media;
 using SangRental.Infrastructure.Maps;
 using SangRental.Infrastructure.Notifications;
+using SangRental.Infrastructure.Security;
 namespace SangRental.Infrastructure;
 public static class DependencyInjection
 {
@@ -30,8 +31,15 @@ public static class DependencyInjection
         services.AddScoped<BookingInventoryService>();
         services.AddScoped<IBookingDeliveryQuoteProvider, BookingDeliveryQuoteProvider>();
         services.AddScoped<BookingCreationService>();
+        services.AddScoped<BookingDocumentRetentionService>();
+        services.AddScoped<BookingDocumentUploadService>();
+        services.AddScoped<BookingDocumentUploadToken>();
+        services.AddHostedService<BookingDocumentRetentionWorker>();
         services.AddScoped<NotificationOutboxService>();
+        services.AddScoped<BookingConfirmationNotifications>();
+        services.AddScoped<BookingPickupReminderService>();
         services.AddHostedService<NotificationOutboxWorker>();
+        services.AddHostedService<BookingPickupReminderWorker>();
         services.AddHttpClient<GoogleRoutesDistanceService>(client => client.Timeout = TimeSpan.FromSeconds(8));
         services.AddHttpClient<BrevoEmailSender>(client => client.Timeout = TimeSpan.FromSeconds(15))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });

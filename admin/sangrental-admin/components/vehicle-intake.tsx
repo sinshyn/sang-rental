@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faImage, faUpload, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { useRouter } from "next/navigation";
 import { ModelImagePicker } from "@/components/model-image-picker";
 import { PageHeader } from "@/components/layout/page-header";
@@ -47,10 +49,14 @@ export function VehicleIntake() {
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
+  const [documentPreview, setDocumentPreview] = useState<string | null>(null);
+  const [documentName, setDocumentName] = useState("");
+  const documentInput = useRef<HTMLInputElement>(null);
   const [identifierErrors, setIdentifierErrors] = useState<{ plate: string; vin: string }>({ plate: "", vin: "" });
   const checkSequence = useRef({ plate: 0, vin: 0 });
   const lock = useRef(false);
   useEffect(() => { let active = true; void Promise.resolve().then(() => { if (active) setPending(sessionStorage.getItem(pendingKey)); }); apiRequest<Model[]>("/api/admin/catalog/management/models").then(data => { if (active) setModels(data); }).catch(() => { if (active) setLoadError(true); }); return () => { active = false; }; }, []);
+  useEffect(() => () => { if (documentPreview) URL.revokeObjectURL(documentPreview); }, [documentPreview]);
   const model = models.find(item => item.id === modelId);
   function clearIdentifierError(kind: "plate" | "vin") {
     checkSequence.current[kind]++;
@@ -119,7 +125,25 @@ export function VehicleIntake() {
         <Input label="Số máy" name="engine" maxLength={100} />
       </div></CardContent></Card>
       <Card><CardHeader><CardTitle>Tình trạng và vận hành</CardTitle></CardHeader><CardContent><div className="space-y-4"><Select label="Tình trạng xe" name="mode" value={mode} onChange={event => setMode(event.target.value)}><option value="draft">Chờ kiểm tra (nháp)</option><option value="ready">Sẵn sàng cho thuê</option></Select><Input label="Trạng thái khai thác" value={mode === "ready" ? "Đang khai thác" : "Nháp"} readOnly /><label className="flex gap-2 text-sm"><input type="checkbox" name="inspectionConfirmed" />Tôi đã kiểm tra và xác nhận xe đủ điều kiện sẵn sàng cho thuê.</label><p className="text-sm text-muted-foreground">Chọn sẵn sàng chỉ sau khi kiểm tra xe; hệ thống sẽ ghi nhận kết quả kiểm tra.</p></div></CardContent></Card>
-      <Card><CardHeader><CardTitle>Hồ sơ pháp lý</CardTitle></CardHeader><CardContent><div className="grid gap-4 sm:grid-cols-2"><div className="sm:col-span-2"><Input label="Ảnh giấy đăng ký xe (cà vẹt)" type="file" name="document" accept="image/*" /></div><InsuranceDatePicker />{model?.vehicleFamilyCode === "Car" && <Input label="Hạn đăng kiểm" type="date" name="inspection" className="h-11 min-w-0 cursor-pointer bg-background px-4 text-foreground [color-scheme:light] dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-60 [&::-webkit-calendar-picker-indicator]:hover:opacity-100" />}</div></CardContent></Card>
+      <Card><CardHeader><CardTitle>Hồ sơ pháp lý</CardTitle></CardHeader><CardContent><div className="grid gap-4 sm:grid-cols-2"><div className="space-y-2 sm:col-span-2">
+        <p className="text-sm font-medium">Ảnh giấy đăng ký xe (cà vẹt)</p>
+        <div className="flex flex-wrap items-center gap-4 rounded-xl border border-dashed border-input bg-muted/30 p-4">
+          {documentPreview ? (
+            // Ảnh xem trước dùng URL tạm của tệp được chọn trên máy.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={documentPreview} alt="Xem trước ảnh giấy đăng ký xe đã chọn" className="h-24 w-36 rounded-lg border border-border bg-background object-contain" />
+          ) : <div aria-hidden="true" className="flex h-24 w-36 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground"><FontAwesomeIcon icon={faImage} className="h-7 w-7" /></div>}
+          <div className="min-w-0 flex-1 space-y-2">
+            <p className="break-all text-sm font-medium">{documentName || "Chưa chọn ảnh"}</p>
+            <p id="vehicle-document-hint" className="text-xs text-muted-foreground">Chọn ảnh giấy đăng ký xe, tối đa 10 MB.</p>
+            <div className="flex flex-wrap gap-2">
+              <input ref={documentInput} id="vehicle-document" className="peer sr-only" type="file" name="document" accept="image/*" disabled={busy} aria-label="Ảnh giấy đăng ký xe (cà vẹt)" aria-describedby="vehicle-document-hint" onChange={event => { const file = event.currentTarget.files?.[0]; setDocumentName(file?.name || ""); setDocumentPreview(file ? URL.createObjectURL(file) : null); }} />
+              <label htmlFor="vehicle-document" className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-sm font-medium hover:bg-accent peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary peer-disabled:cursor-not-allowed peer-disabled:opacity-50"><FontAwesomeIcon icon={faUpload} aria-hidden="true" />{documentPreview ? "Thay ảnh" : "Chọn ảnh"}</label>
+              {documentPreview && <button type="button" disabled={busy} className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-accent disabled:opacity-50" onClick={() => { if (documentInput.current) documentInput.current.value = ""; setDocumentName(""); setDocumentPreview(null); }}><FontAwesomeIcon icon={faXmark} aria-hidden="true" />Bỏ ảnh</button>}
+            </div>
+          </div>
+        </div>
+      </div><InsuranceDatePicker />{model?.vehicleFamilyCode === "Car" && <Input label="Hạn đăng kiểm" type="date" name="inspection" className="h-11 min-w-0 cursor-pointer bg-background px-4 text-foreground [color-scheme:light] dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-60 [&::-webkit-calendar-picker-indicator]:hover:opacity-100" />}</div></CardContent></Card>
     </div><div className="space-y-5"><Card><CardHeader><CardTitle>Hình ảnh xe thực tế</CardTitle></CardHeader><CardContent><div className="space-y-4"><p className="text-sm text-muted-foreground">Tối đa 10 ảnh, mỗi ảnh không quá 10 MB (JPG, PNG, WebP, GIF, BMP)</p><ModelImagePicker disabled={busy} accept="image/*" /></div>
     </CardContent></Card><Card><CardHeader><CardTitle>Thông tin bổ sung</CardTitle></CardHeader><CardContent><label className="block text-sm" htmlFor="vehicle-notes">Ghi chú</label><textarea id="vehicle-notes" name="notes" maxLength={5000} rows={5} className="mt-2 w-full rounded-lg border border-input bg-transparent p-3 text-sm" /></CardContent></Card></div></div>
       <div className="flex justify-end gap-3"><Link href="/fleet" className="rounded-lg border border-border px-4 py-2 text-sm">Hủy</Link><Button type="submit" isLoading={busy} disabled={busy || !!pending || !model?.vehicleFamilyCode}>Lưu xe</Button></div>

@@ -5,17 +5,24 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
+using System.Security.Claims;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text;
+using System.Security.Cryptography;
 using SangRental.Application.CatalogFleet;
 using SangRental.Domain.CatalogFleet;
 using SangRental.Domain.Pricing;
 using SangRental.Infrastructure.Persistence;
+using SangRental.Infrastructure.Security;
 
 internal static partial class IdentityIntegrationRunner
 {
-    private static async Task VerifyBookingCreationAsync()
+    private static async Task VerifyBookingCreationAsync(bool returnOnly = false, bool documentOnly = false, bool reminderOnly = false)
     {
         var config = new ConfigurationBuilder().AddUserSecrets("SangRental-Api-development").AddEnvironmentVariables().Build();
         var connection = new SqlConnectionStringBuilder(config.GetConnectionString("SangRental"));
@@ -23,9 +30,14 @@ internal static partial class IdentityIntegrationRunner
         connection.DataSource = "tcp:127.0.0.1,1436"; connection.InitialCatalog = "sangtest";
         var options = new DbContextOptionsBuilder<SangRentalDbContext>().UseSqlServer(connection.ConnectionString).Options;
         var suffix = Guid.NewGuid().ToString("N")[..12]; var modelId = Guid.CreateVersion7(); var vehicleId = Guid.CreateVersion7();
-        var code = "create-test-" + suffix; var requestId = Guid.NewGuid(); var secondId = Guid.NewGuid(); var httpId = Guid.NewGuid();
+        var code = "create-test-" + suffix; var requestId = Guid.NewGuid(); var secondId = Guid.NewGuid(); var httpId = Guid.NewGuid(); var ownedHttpId = Guid.NewGuid();
         var voucherId = Guid.NewGuid(); var voucherCode = "BOOK" + suffix.ToUpperInvariant();
         var voucherBookingIds = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
+        var sequenceBookingIds = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
+        var validationBookingIds = Enumerable.Range(0, 7).Select(_ => Guid.NewGuid()).ToArray();
+        var customerId = Guid.NewGuid(); var otherCustomerId = Guid.NewGuid();
+        var customerName = "bookingcustomer" + suffix; var otherName = "bookingother" + suffix;
+        var customerStamp = Guid.NewGuid().ToString("N"); var otherStamp = Guid.NewGuid().ToString("N");
         await using (var db = new SangRentalDbContext(options))
         {
             if ((await db.Database.GetPendingMigrationsAsync()).Any()) throw new InvalidOperationException("Pending migrations");
@@ -51,9 +63,17 @@ internal static partial class IdentityIntegrationRunner
         }
         try
         {
-            var start = DateTimeOffset.UtcNow.AddDays(7);
+            var customerOptions = new DbContextOptionsBuilder<CustomerIdentityDbContext>().UseSqlServer(connection.ConnectionString).Options;
+            await using (var identityDb = new CustomerIdentityDbContext(customerOptions))
+            {
+                identityDb.Users.AddRange(
+                    new CustomerUser { Id = customerId, UserName = customerName, NormalizedUserName = customerName.ToUpperInvariant(), Email = customerName + "@example.invalid", NormalizedEmail = (customerName + "@example.invalid").ToUpperInvariant(), EmailConfirmed = true, SecurityStamp = customerStamp },
+                    new CustomerUser { Id = otherCustomerId, UserName = otherName, NormalizedUserName = otherName.ToUpperInvariant(), Email = otherName + "@example.invalid", NormalizedEmail = (otherName + "@example.invalid").ToUpperInvariant(), EmailConfirmed = true, SecurityStamp = otherStamp });
+                await identityDb.SaveChangesAsync();
+            }
+            var start = new DateTimeOffset(DateTime.UtcNow.Date.AddDays(7).AddHours(3), TimeSpan.Zero);
             var request = new BookingCreationRequest(requestId, code, "Test Customer", "0900000000", "booking@example.test", "Test pickup", "Test return",
-                start, start.AddHours(2), BookingPaymentChoice.Advance, []);
+                start, start.AddHours(2), BookingPaymentChoice.Advance, [], customerId, new DateOnly(1995, 6, 15), "Synthetic customer note");
             async Task<Booking?> Create(BookingCreationRequest input)
             {
                 await using var db = new SangRentalDbContext(options);
@@ -62,18 +82,90 @@ internal static partial class IdentityIntegrationRunner
                     new BookingInventoryService(db, TimeProvider.System), new SyntheticDeliveryQuoteProvider(db), TimeProvider.System)
                     .CreateAsync(input, CancellationToken.None);
             }
+            await using (var voucherDb = new SangRentalDbContext(options))
+            {
+                var pricing = new PublicPricingQueryService(voucherDb, new PublicCatalogQueryService(voucherDb));
+                var visibleVouchers = await pricing.GetVoucherOptionsAsync(code, CancellationToken.None);
+                Check(visibleVouchers?.Any(x => x.Code == voucherCode && !x.Eligible) == true, "Visible vouchers are listed without asserting eligibility before rental dates");
+                var quote = await pricing.GetQuoteAsync(code, start, start.AddHours(2), [], "Online", CancellationToken.None);
+                Check(quote?.Vouchers.Any(x => x.Code == voucherCode && x.Eligible) == true, "Quote evaluates voucher eligibility for rental dates");
+            }
             var results = await Task.WhenAll(Create(request), Create(request));
             Check(results.All(x => x?.Id == requestId), "Concurrent repeat returns same booking");
+            if (reminderOnly)
+            {
+                await VerifyPickupReminderAsync(options, requestId, results[0]!.HoldId, start);
+                return;
+            }
+            if (returnOnly)
+            {
+                await VerifyBookingReturnAsync(connection.ConnectionString, options, requestId, results[0]!.HoldId, vehicleId, start.AddMinutes(1));
+                return;
+            }
+            if (documentOnly)
+            {
+                await VerifyBookingDocumentSqlAsync(options, requestId);
+                await VerifyBookingDocumentHttpSqlAsync(connection.ConnectionString, options, requestId);
+                return;
+            }
+            step = "booking validation and ownership checks";
             Check(results[0]!.DeliveryFee == 20000 && results[0]!.DueNow == 100000
                 && results[0]!.DueAtPickup == results[0]!.TotalAmount - 100000, "Booking stores server price and payment plan");
             await ExpectAsync<CatalogFleetRuleException>(() => Create(request with { Phone = "0900000001" }));
             await ExpectAsync<CatalogFleetRuleException>(() => Create(request with { Email = "other@example.test" }));
+            await ExpectAsync<CatalogFleetRuleException>(() => Create(request with { DateOfBirth = new DateOnly(1996, 6, 15) }));
+            await ExpectAsync<CatalogFleetRuleException>(() => Create(request with { CustomerNote = "Changed note" }));
+            await ExpectAsync<System.ComponentModel.DataAnnotations.ValidationException>(() => Create(request with { CustomerNote = new string('x', 1001) }));
+            await ExpectAsync<CatalogFleetRuleException>(() => Create(request with { CustomerId = otherCustomerId }));
+            await ExpectAsync<CatalogFleetRuleException>(() => Create(request with { CustomerId = null }));
             await ExpectAsync<System.ComponentModel.DataAnnotations.ValidationException>(() => Create(request with { Email = "invalid" }));
-            Check(results[0]!.Email == "booking@example.test", "Booking stores customer email");
+            await ExpectAsync<System.ComponentModel.DataAnnotations.ValidationException>(() => Create(request with { DateOfBirth = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(2)) }));
+            Check(results[0]!.DateOfBirth == request.DateOfBirth, "Booking stores date of birth");
+            var sixAm = new DateTimeOffset(start.ToOffset(TimeSpan.FromHours(7)).Date.AddHours(6), TimeSpan.FromHours(7));
+            await ExpectAsync<System.ComponentModel.DataAnnotations.ValidationException>(() => Create(request with { RequestId = validationBookingIds[0], Pickup = sixAm.AddMinutes(-1), Return = sixAm.AddHours(2) }));
+            Check(await Create(request with { RequestId = validationBookingIds[1], Pickup = sixAm, Return = start.AddHours(2) }) is null, "06:00 pickup passes validation and reaches inventory");
+            var eightPm = sixAm.AddHours(14);
+            await ExpectAsync<System.ComponentModel.DataAnnotations.ValidationException>(() => Create(request with { RequestId = validationBookingIds[2], Pickup = eightPm.AddMinutes(1), Return = eightPm.AddDays(1) }));
+            await ExpectAsync<System.ComponentModel.DataAnnotations.ValidationException>(() => Create(request with { RequestId = validationBookingIds[3], Pickup = sixAm, Return = eightPm.AddMinutes(1) }));
+            await ExpectAsync<System.ComponentModel.DataAnnotations.ValidationException>(() => Create(request with { RequestId = validationBookingIds[4], Pickup = sixAm, Return = sixAm.AddDays(1).AddMinutes(-1) }));
+            Check(await Create(request with { RequestId = validationBookingIds[5], Pickup = sixAm, Return = eightPm }) is null, "20:00 return passes validation and reaches inventory");
+            Check(await Create(request with { RequestId = validationBookingIds[6], Pickup = eightPm, Return = sixAm.AddDays(1) }) is not null, "20:00 pickup and 06:00 return create a non-overlapping booking");
+            Check(results[0]!.Email == "booking@example.test" && results[0]!.CustomerId == customerId, "Booking stores customer email and owner");
             Check(await Create(request with { RequestId = secondId }) is null, "A separate booking cannot hold the last vehicle twice");
+            var beforeMidnight = new DateTimeOffset(2087, 1, 1, 16, 59, 0, TimeSpan.Zero);
+            var afterMidnight = beforeMidnight.AddMinutes(2);
+            async Task<Booking?> CreateSequence(int index, DateTimeOffset now)
+            {
+                await using var db = new SangRentalDbContext(options);
+                var clock = new BookingTestClock(now);
+                var pickup = now.AddDays(10 + index * 3).AddHours(10);
+                return await new BookingCreationService(db, new PublicPricingQueryService(db, new PublicCatalogQueryService(db)),
+                    new BookingInventoryService(db, clock), new SyntheticDeliveryQuoteProvider(db), clock)
+                    .CreateAsync(request with { RequestId = sequenceBookingIds[index], Pickup = pickup, Return = pickup.AddHours(2) }, CancellationToken.None);
+            }
+            await using (var sequenceCheck = new SangRentalDbContext(options))
+                if (await sequenceCheck.Set<Booking>().AnyAsync(x => x.PaymentReference.StartsWith("XE870101") || x.PaymentReference.StartsWith("XE870102")))
+                    throw new InvalidOperationException("Sequence fixture dates already used");
+            step = "concurrent daily reference allocation";
+            var concurrent = await Task.WhenAll(CreateSequence(0, beforeMidnight), CreateSequence(1, beforeMidnight));
+            Check(concurrent.All(x => x is not null) && concurrent.Select(x => x!.PaymentReference).Order().SequenceEqual(new[] { "XE870101001", "XE870101002" }),
+                "Concurrent distinct bookings receive consecutive unique daily references");
+            step = "sequence fixture adjustment";
+            await using (var adjust = new SangRentalDbContext(options))
+            {
+                var updated = await adjust.Set<Booking>().Where(x => x.Id == sequenceBookingIds[0])
+                    .ExecuteUpdateAsync(update => update.SetProperty(x => x.PaymentReference, "XE870101999"));
+                Check(updated == 1, "Only the synthetic sequence fixture was adjusted");
+            }
+            step = "reference above 999";
+            Check((await CreateSequence(2, beforeMidnight))?.PaymentReference == "XE8701011000", "Sequence continues past 999");
+            step = "Vietnam date rollover";
+            Check((await CreateSequence(3, afterMidnight))?.PaymentReference == "XE870102001", "Sequence resets at midnight in Vietnam");
+            step = "booking HTTP and payment regression";
             await using var verify = new SangRentalDbContext(options);
             Check(await verify.Set<Booking>().CountAsync(x => x.Id == requestId) == 1, "One booking is persisted");
-            Check(await verify.Set<BookingHold>().CountAsync(x => x.VehicleModelId == modelId) == 1, "One hold is persisted");
+            Check(await verify.Set<Booking>().Where(x => x.Id == requestId).Select(x => x.CustomerNote).SingleAsync() == "Synthetic customer note", "Customer note is persisted");
+            Check(await verify.Set<BookingHold>().CountAsync(x => x.Id == results[0]!.HoldId && x.VehicleModelId == modelId) == 1, "One hold is persisted");
             var laterClock = new BookingTestClock(start.AddMinutes(1));
             var lateRetry = await new BookingCreationService(verify, new PublicPricingQueryService(verify, new PublicCatalogQueryService(verify)),
                 new BookingInventoryService(verify, laterClock), new SyntheticDeliveryQuoteProvider(verify), laterClock)
@@ -87,8 +179,8 @@ internal static partial class IdentityIntegrationRunner
             {
                 builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?>
                 {
-                    ["Booking:Enabled"] = "true", ["SePay:WebhookEnabled"] = "true", ["SePay:WebhookApiKey"] = "synthetic-test-secret",
-                    ["SePay:AccountNumber"] = "TESTACCOUNT", ["SePay:BankCode"] = "TPBank"
+                    ["Booking:Enabled"] = "true", ["SePay:WebhookEnabled"] = "true", ["SePay:WebhookAuthMode"] = "ApiKey", ["SePay:WebhookApiKey"] = "synthetic-test-secret",
+                    ["SePay:AccountNumber"] = "TESTACCOUNT", ["SePay:BankCode"] = "TPBank", ["CustomerIdentity:Enabled"] = "true"
                 }));
                 builder.ConfigureServices(services =>
                 {
@@ -106,6 +198,40 @@ internal static partial class IdentityIntegrationRunner
             var created = await createdResponse.Content.ReadFromJsonAsync<JsonElement>();
             Check(created.GetProperty("status").GetString() == "Held" && created.GetProperty("qrUrl").ValueKind == JsonValueKind.String,
                 "HTTP booking returns pending status and payment QR");
+            string CustomerCookie(Guid id, string username, string stamp)
+            {
+                var claims = new[] { new Claim(ClaimTypes.NameIdentifier, id.ToString("D")), new Claim(ClaimTypes.Name, username),
+                    new Claim(new IdentityOptions().ClaimsIdentity.SecurityStampClaimType, stamp) };
+                var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, CustomerIdentityServices.Scheme));
+                var options = factory.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(CustomerIdentityServices.Scheme);
+                var ticket = new AuthenticationTicket(principal, new AuthenticationProperties { IssuedUtc = DateTimeOffset.UtcNow, ExpiresUtc = DateTimeOffset.UtcNow.AddMinutes(5) }, CustomerIdentityServices.Scheme);
+                return "__Host-SangRental.Customer=" + options.TicketDataFormat!.Protect(ticket);
+            }
+            using var ownerClient = Client(factory);
+            var ownerCookie = CustomerCookie(customerId, customerName, customerStamp);
+            ownerClient.DefaultRequestHeaders.Add("Cookie", ownerCookie);
+            var ownerStart = httpStart.AddDays(20);
+            var ownerPayload = new { requestId = ownedHttpId, modelCode = code, customerName = "Test Customer", phone = "0900000000", email = "booking@example.test",
+                pickupLocation = "Test pickup", returnLocation = "Test return", pickup = ownerStart, @return = ownerStart.AddHours(2),
+                paymentChoice = "Advance", voucherCodes = Array.Empty<string>() };
+            using var missingCsrf = await ownerClient.PostAsJsonAsync("/api/bookings", ownerPayload);
+            Check(missingCsrf.StatusCode == HttpStatusCode.BadRequest, "Authenticated booking without CSRF is rejected");
+            using var csrfResponse = await ownerClient.GetAsync("/auth/csrf");
+            var csrfToken = (await csrfResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("requestToken").GetString();
+            var csrfCookie = csrfResponse.Headers.GetValues("Set-Cookie").Single(x => x.StartsWith("__Host-SangRental.Antiforgery=", StringComparison.Ordinal)).Split(';')[0];
+            using var authenticatedRequest = new HttpRequestMessage(HttpMethod.Post, "/api/bookings") { Content = JsonContent.Create(ownerPayload) };
+            authenticatedRequest.Headers.Add("Cookie", ownerCookie + "; " + csrfCookie);
+            authenticatedRequest.Headers.Add("X-CSRF-TOKEN", csrfToken);
+            using var ownerBooking = await ownerClient.SendAsync(authenticatedRequest);
+            Check(ownerBooking.StatusCode == HttpStatusCode.OK, "Authenticated booking with CSRF succeeds");
+            var ownedHistory = await ownerClient.GetFromJsonAsync<JsonElement>("/api/customer/bookings");
+            Check(ownedHistory.GetProperty("items").EnumerateArray().Any(x => x.GetProperty("id").GetGuid() == requestId), "Owner sees their booking");
+            Check(ownedHistory.GetProperty("items").EnumerateArray().Any(x => x.GetProperty("id").GetGuid() == ownedHttpId), "Owner sees booking created through authenticated API");
+            Check(!ownedHistory.GetProperty("items").EnumerateArray().Any(x => x.GetProperty("id").GetGuid() == httpId), "Owner does not see anonymous booking");
+            using var otherClient = Client(factory);
+            otherClient.DefaultRequestHeaders.Add("Cookie", CustomerCookie(otherCustomerId, otherName, otherStamp));
+            var otherHistory = await otherClient.GetFromJsonAsync<JsonElement>("/api/customer/bookings");
+            Check(!otherHistory.GetProperty("items").EnumerateArray().Any(x => x.GetProperty("id").GetGuid() == requestId), "Other customer cannot see owner booking");
             await using var adminFactory = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
                 services.AddAuthentication(options => { options.DefaultAuthenticateScheme = "BookingListAdmin"; options.DefaultChallengeScheme = "BookingListAdmin"; })
                     .AddScheme<AuthenticationSchemeOptions, ReconciliationAdminHandler>("BookingListAdmin", _ => { })));
@@ -113,13 +239,31 @@ internal static partial class IdentityIntegrationRunner
             var list = await admin.GetFromJsonAsync<JsonElement>("/api/admin/bookings?page=1&pageSize=100");
             var listed = list.GetProperty("items").EnumerateArray().Single(x => x.GetProperty("id").GetGuid() == httpId);
             Check(listed.GetProperty("email").GetString() == "booking@example.test", "Admin booking list returns saved email");
+            await using (var imageDb = new SangRentalDbContext(options))
+            {
+                var imageId = await imageDb.Set<VehicleModelImage>().Where(x => x.VehicleModelId == modelId && x.IsPrimary).Select(x => x.Id).SingleAsync();
+                Check(listed.GetProperty("modelId").GetGuid() == modelId && listed.GetProperty("modelImageId").GetGuid() == imageId, "Admin booking list returns model and primary image IDs");
+            }
             var paymentId = Random.Shared.NextInt64(1_000_000_000_000, long.MaxValue - 10);
             var payment = new { id = paymentId, accountNumber = "TESTACCOUNT", code = created.GetProperty("paymentReference").GetString(), transferType = "in", transferAmount = 100000 };
             using var denied = await client.PostAsJsonAsync("/api/payments/webhooks/sepay", payment);
             Check(denied.StatusCode == HttpStatusCode.Unauthorized, "Anonymous HTTP payment cannot confirm");
-            client.DefaultRequestHeaders.TryAddWithoutValidation("Authorization", "Apikey synthetic-test-secret");
-            using var paid = await client.PostAsJsonAsync("/api/payments/webhooks/sepay", payment);
-            using var duplicate = await client.PostAsJsonAsync("/api/payments/webhooks/sepay", payment);
+            await using var hmacFactory = factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, configuration) =>
+                configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["SePay:WebhookAuthMode"] = "HmacSha256", ["SePay:WebhookSecret"] = "synthetic-hmac-secret" })));
+            using var hmacClient = Client(hmacFactory);
+            var rawPayment = JsonSerializer.Serialize(payment);
+            async Task<HttpResponseMessage> SendSignedPayment()
+            {
+                var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
+                var digest = HMACSHA256.HashData(Encoding.UTF8.GetBytes("synthetic-hmac-secret"), Encoding.UTF8.GetBytes(timestamp + "." + rawPayment));
+                using var message = new HttpRequestMessage(HttpMethod.Post, "/api/payments/webhooks/sepay");
+                message.Content = new StringContent(rawPayment, Encoding.UTF8, "application/json");
+                message.Headers.Add("X-SePay-Timestamp", timestamp);
+                message.Headers.Add("X-SePay-Signature", "sha256=" + Convert.ToHexStringLower(digest));
+                return await hmacClient.SendAsync(message);
+            }
+            using var paid = await SendSignedPayment();
+            using var duplicate = await SendSignedPayment();
             Check(paid.StatusCode == HttpStatusCode.Created && duplicate.StatusCode == HttpStatusCode.Created, "HTTP webhook accepts verified and duplicate event");
             using var refreshedResponse = await client.PostAsJsonAsync("/api/bookings", payload);
             var refreshed = await refreshedResponse.Content.ReadFromJsonAsync<JsonElement>();
@@ -157,8 +301,14 @@ internal static partial class IdentityIntegrationRunner
             Check(await TryVoucher(loser) is null, "Confirmed voucher usage prevents another reservation");
             Console.WriteLine("PASS booking creation SQL checks.");
         }
+        catch (SqlException exception)
+        {
+            Console.Error.WriteLine($"SQL error during {step}: number {exception.Number}, line {exception.LineNumber}");
+            throw;
+        }
         finally
         {
+            step = "synthetic booking cleanup";
             await using var db = new SangRentalDbContext(options);
             await using var transaction = await db.Database.BeginTransactionAsync();
             var model = await db.Set<VehicleModel>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == modelId);
@@ -166,9 +316,25 @@ internal static partial class IdentityIntegrationRunner
             if (model is null || vehicle is null || model.Code != code || vehicle.AssetCode != code
                 || model.CreatedByReference != "booking-create-test" || vehicle.CreatedByReference != "booking-create-test" || vehicle.VehicleModelId != modelId)
                 throw new InvalidOperationException("Synthetic fixture ownership verification failed");
+            if (documentOnly)
+                await db.Set<CatalogFleetAuditEvent>().Where(x => x.EntityType == "Booking" && x.EntityId == requestId && (x.ActionCode == "PrivateDocumentViewed" || x.ActionCode == "PrivateDocumentListViewed")).ExecuteDeleteAsync();
+            if (reminderOnly)
+            {
+                var notificationIds = await db.Set<CatalogFleetAuditEvent>().Where(x => x.EntityType == "Booking" && x.EntityId == requestId && (x.ActionCode == "PickupReminderCustomerQueued" || x.ActionCode == "PickupReminderAdminQueued")).Select(x => x.CorrelationId).ToListAsync();
+                await db.Set<CatalogFleetAuditEvent>().Where(x => x.EntityType == "Booking" && x.EntityId == requestId && (x.ActionCode == "PickupReminderCustomerQueued" || x.ActionCode == "PickupReminderAdminQueued")).ExecuteDeleteAsync();
+                await db.Set<SangRental.Domain.Notifications.NotificationOutbox>().Where(x => notificationIds.Contains(x.Id)).ExecuteDeleteAsync();
+                await db.Set<CatalogFleetAuditEvent>().Where(x => x.EntityType == "Booking" && x.EntityId == requestId && x.ActionCode == "ManualPaymentConfirmed" && x.ActorReference == "reminder-test").ExecuteDeleteAsync();
+                await db.Set<BookingDocument>().Where(x => x.BookingId == requestId).ExecuteDeleteAsync();
+            }
+            if (returnOnly)
+            {
+                await db.Set<BookingDocument>().Where(x => x.BookingId == requestId).ExecuteDeleteAsync();
+                await db.Set<CatalogFleetAuditEvent>().Where(x => x.EntityType == "Booking" && x.EntityId == requestId && x.ActionCode == "VehicleReturned").ExecuteDeleteAsync();
+                await db.Set<VehicleOperationalStatusHistory>().Where(x => x.PhysicalVehicleId == vehicleId && x.SourceCode == "Admin" && x.Reason == "Vehicle returned").ExecuteDeleteAsync();
+            }
             await db.Set<SePayTransaction>().Where(x => x.BookingId == httpId || x.BookingId != null && voucherBookingIds.Contains(x.BookingId.Value)).ExecuteDeleteAsync();
             await db.Set<VoucherUsage>().Where(x => x.VoucherId == voucherId).ExecuteDeleteAsync();
-            await db.Set<Booking>().Where(x => x.Id == requestId || x.Id == secondId || x.Id == httpId || voucherBookingIds.Contains(x.Id)).ExecuteDeleteAsync();
+            await db.Set<Booking>().Where(x => x.Id == requestId || x.Id == secondId || x.Id == httpId || x.Id == ownedHttpId || voucherBookingIds.Contains(x.Id) || sequenceBookingIds.Contains(x.Id) || validationBookingIds.Contains(x.Id)).ExecuteDeleteAsync();
             await db.Set<BookingHold>().Where(x => x.VehicleModelId == modelId && x.PhysicalVehicleId == vehicleId).ExecuteDeleteAsync();
             await db.Set<PhysicalVehicle>().Where(x => x.Id == vehicleId && x.CreatedByReference == "booking-create-test").ExecuteDeleteAsync();
             await db.Set<VehicleModelTranslation>().Where(x => x.VehicleModelId == modelId).ExecuteDeleteAsync();
@@ -176,9 +342,13 @@ internal static partial class IdentityIntegrationRunner
             await db.Set<ModelDailyPrice>().Where(x => x.VehicleModelId == modelId && x.CreatedByReference == "booking-create-test").ExecuteDeleteAsync();
             await db.Set<Voucher>().Where(x => x.Id == voucherId && x.CreatedByReference == "booking-create-test").ExecuteDeleteAsync();
             await db.Set<VehicleModel>().Where(x => x.Id == modelId && x.CreatedByReference == "booking-create-test").ExecuteDeleteAsync();
+            await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM [customer_identity].[Users] WHERE ([Id] = {customerId} AND [NormalizedUserName] = {customerName.ToUpperInvariant()}) OR ([Id] = {otherCustomerId} AND [NormalizedUserName] = {otherName.ToUpperInvariant()})");
             await transaction.CommitAsync();
+            await using (var identityCheck = new CustomerIdentityDbContext(new DbContextOptionsBuilder<CustomerIdentityDbContext>().UseSqlServer(connection.ConnectionString).Options))
+                if (await identityCheck.Users.AsNoTracking().AnyAsync(x => x.Id == customerId || x.Id == otherCustomerId))
+                    throw new InvalidOperationException("Synthetic customer cleanup verification failed");
             if (await db.Set<SePayTransaction>().AnyAsync(x => x.BookingId == httpId)
-                || await db.Set<Booking>().AnyAsync(x => x.Id == requestId || x.Id == secondId || x.Id == httpId)
+                || await db.Set<Booking>().AnyAsync(x => x.Id == requestId || x.Id == secondId || x.Id == httpId || x.Id == ownedHttpId || sequenceBookingIds.Contains(x.Id))
                 || await db.Set<BookingHold>().AnyAsync(x => x.VehicleModelId == modelId)
                 || await db.Set<PhysicalVehicle>().AnyAsync(x => x.Id == vehicleId) || await db.Set<VehicleModel>().AnyAsync(x => x.Id == modelId)
                 || await db.Set<VehicleModelImage>().AnyAsync(x => x.VehicleModelId == modelId) || await db.Set<ModelDailyPrice>().AnyAsync(x => x.VehicleModelId == modelId)

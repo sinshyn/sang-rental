@@ -19,7 +19,7 @@ export default function LoginPage() {
       await apiRequest<void>("/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: data.get("username"), password: data.get("password") }) });
       router.replace("/dashboard"); router.refresh();
     } catch (err) {
-      setError(err instanceof ApiError && err.status === 401 ? "Tên đăng nhập hoặc mật khẩu không hợp lệ." : "Không thể đăng nhập. Vui lòng thử lại.");
+      setError(err instanceof ApiError && err.status === 401 ? "Không thể đăng nhập. Vui lòng kiểm tra tên đăng nhập, mật khẩu hoặc liên hệ quản trị viên." : "Không thể đăng nhập. Vui lòng thử lại.");
     } finally { setPending(false); }
   }
   return <div className="w-full max-w-sm space-y-6"><AuthBrand className="mx-auto" /><div className="text-center"><h1 className="text-2xl font-bold">Đăng nhập</h1><p className="mt-1 text-sm text-muted-foreground">Quản trị SangRental</p></div><form onSubmit={submit} className="space-y-4"><Input label="Tên đăng nhập" name="username" autoComplete="username" required maxLength={256} /><Input label="Mật khẩu" name="password" type="password" autoComplete="current-password" required maxLength={256} />{error && <p role="alert" className="text-sm text-destructive">{error}</p>}<Button type="submit" className="w-full" isLoading={pending}>Đăng nhập</Button></form></div>;

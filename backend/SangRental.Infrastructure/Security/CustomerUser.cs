@@ -6,4 +6,6 @@ namespace SangRental.Infrastructure.Security;
 public sealed class CustomerUser : IdentityUser<Guid>
 {
     public CustomerUser() => Id = Guid.CreateVersion7();
+    public DateTime? CreatedAtUtc { get; set; }
+    public bool IsActive { get; set; } = true;
 }

@@ -104,6 +104,18 @@ public static class AdminEndpoints
             await service.UpdateVehicleProfileAsync(id, request, Version(context), ct);
             return Results.NoContent();
         }).RequireAuthorization("AdminAccess").AddEndpointFilter<SecureMutationFilter>();
+        fleet.MapPut("/vehicles/{id:guid}/profile-with-registration", async (Guid id, UpdateVehicleProfileRequest request,
+            HttpContext context, CatalogFleetCommandService service, CancellationToken ct) =>
+        {
+            if (request.Registration is null) return Results.BadRequest();
+            await service.UpdateVehicleProfileAsync(id, request, Version(context), ct);
+            return Results.NoContent();
+        }).RequireAuthorization("AdminAccess").AddEndpointFilter<SecureMutationFilter>();
+        fleet.MapDelete("/vehicles/{id:guid}", async (Guid id, HttpContext context, CatalogFleetCommandService service, CancellationToken ct) =>
+        {
+            await service.DeleteVehicleAsync(id, Version(context), ct);
+            return Results.NoContent();
+        }).RequireAuthorization("AdminAccess").AddEndpointFilter<SecureMutationFilter>();
         fleet.MapGet("/vehicles/{id:guid}/registrations", async (Guid id, SangRentalDbContext db, int? page, CancellationToken ct) =>
             await db.Set<VehicleRegistration>().AsNoTracking().Where(x => x.PhysicalVehicleId == id)
                 .OrderByDescending(x => x.ValidFromUtc).ThenByDescending(x => x.Id).Skip(Skip(page)).Take(50)
@@ -133,7 +145,14 @@ public static class AdminEndpoints
             await service.RestoreVehicleAsync(id, request, Version(context), ct);
             return Results.NoContent();
         }).RequireAuthorization("AdminAccess").AddEndpointFilter<SecureMutationFilter>();
-        fleet.MapGet("/vehicles", async (SangRentalDbContext db, int? page, int? pageSize, bool? includeNext, string? modelIds, CancellationToken ct) =>
+        fleet.MapPost("/vehicles/{id:guid}/return-inspection", async (Guid id, ReturnInspectionRequest request,
+            HttpContext context, CatalogFleetCommandService service, CancellationToken ct) =>
+        {
+            await service.CompleteReturnInspectionAsync(id, request.Raincoat, request.PhoneHolder, request.Brakes,
+                request.WaterproofBag, Version(context), ct);
+            return Results.NoContent();
+        }).RequireAuthorization("AdminAccess").AddEndpointFilter<SecureMutationFilter>();
+        fleet.MapGet("/vehicles", async (SangRentalDbContext db, int? page, int? pageSize, bool? includeNext, string? modelIds, string? statuses, TimeProvider clock, CancellationToken ct) =>
         {
             var query = db.Set<PhysicalVehicle>().AsNoTracking();
             if (!string.IsNullOrWhiteSpace(modelIds))
@@ -143,13 +162,31 @@ public static class AdminEndpoints
                 var ids = parts.Select(Guid.Parse).Distinct().ToArray();
                 query = query.Where(vehicle => ids.Contains(vehicle.VehicleModelId));
             }
+            var now = clock.GetUtcNow().UtcDateTime;
+            if (!string.IsNullOrWhiteSpace(statuses))
+            {
+                var selected = statuses.Split(',');
+                string[] allowed = ["Draft", "Retired", "Ready", "Rented", "Maintenance", "PendingInspection", "ReturnInspection", "Suspended", "LostLocked", "AccidentLocked"];
+                if (selected.Length > allowed.Length || selected.Any(status => !allowed.Contains(status))) return Results.BadRequest();
+                query = query.Where(x => selected.Contains(x.RecordLifecycle == "Draft" ? "Draft" : x.RecordLifecycle == "Retired" ? "Retired" :
+                    x.OperationalStatus == "Ready" && (from hold in db.Set<BookingHold>()
+                        join booking in db.Set<Booking>() on hold.Id equals booking.HoldId
+                        where hold.PhysicalVehicleId == x.Id && hold.Status == "Confirmed" && hold.PickupUtc <= now
+                            && !db.Set<CatalogFleetAuditEvent>().Any(a => a.EntityType == "Booking" && a.EntityId == booking.Id && a.ActionCode == "VehicleReturned")
+                        select hold.Id).Any() ? "Rented" : x.OperationalStatus));
+            }
             var vehicles = await query.OrderBy(x => x.CreatedAtUtc).ThenBy(x => x.Id).Skip((Skip(page) / 50) * FleetPageSize(pageSize)).Take(FleetPageSize(pageSize) + (includeNext == true ? 1 : 0))
                 .Select(x => new VehicleSummary(x.Id, x.VehicleModelId, x.AssetCode, x.RecordLifecycle,
                     x.OperationalStatus, Convert.ToBase64String(x.RowVersion), db.Set<PhysicalVehicleMedia>()
                         .Where(media => media.PhysicalVehicleId == x.Id && media.Kind == "VehiclePhoto" && media.IsPrimary && media.RetiredAtUtc == null)
                         .Select(media => (Guid?)media.Id).FirstOrDefault(), db.Set<VehicleRegistration>()
                         .Where(registration => registration.PhysicalVehicleId == x.Id && registration.ValidToUtc == null)
-                        .Select(registration => registration.PlateDisplay).FirstOrDefault(), x.ColorName)).ToListAsync(ct);
+                        .Select(registration => registration.PlateDisplay).FirstOrDefault(), x.ColorName,
+                    (from hold in db.Set<BookingHold>()
+                     join booking in db.Set<Booking>() on hold.Id equals booking.HoldId
+                     where hold.PhysicalVehicleId == x.Id && hold.Status == "Confirmed" && hold.PickupUtc <= now
+                         && !db.Set<CatalogFleetAuditEvent>().Any(a => a.EntityType == "Booking" && a.EntityId == booking.Id && a.ActionCode == "VehicleReturned")
+                     select hold.Id).Any())).ToListAsync(ct);
             return Results.Ok(vehicles);
         });
         fleet.MapPost("/vehicles", async (CreateVehicleRequest request, CatalogFleetSetupService setup,
@@ -229,6 +266,8 @@ public static class AdminEndpoints
 
 public sealed record LoginRequest(string Username, string Password);
 public sealed class PreconditionRequiredException : Exception;
+
+public sealed record ReturnInspectionRequest(bool Raincoat, bool PhoneHolder, bool Brakes, bool WaterproofBag);
 
 public sealed class SecureMutationFilter : IEndpointFilter
 {

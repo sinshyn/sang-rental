@@ -79,7 +79,14 @@ public sealed class NotificationOutboxService(SangRentalDbContext db, IDataProte
         try
         {
             var email = JsonSerializer.Deserialize<BrevoEmail>(protector.Unprotect(payload));
-            result = email is not null && email.MessageId == id ? await sender.SendAsync(email, ct) : new(BrevoSendStatus.Unknown);
+            if (email is null || email.MessageId != id) result = new(BrevoSendStatus.Unknown);
+            else if (email.PickupReminderBookingId is Guid bookingId && (email.PickupReminderDeadlineUtc is null
+                || clock.GetUtcNow().UtcDateTime >= email.PickupReminderDeadlineUtc
+                || !await (from booking in db.Set<Booking>().AsNoTracking() join hold in db.Set<BookingHold>().AsNoTracking() on booking.HoldId equals hold.Id
+                    where booking.Id == bookingId && hold.Status == "Confirmed" && hold.PickupUtc == email.PickupReminderDeadlineUtc
+                        && !db.Set<CatalogFleetAuditEvent>().Any(a => a.EntityType == "Booking" && a.EntityId == booking.Id && a.ActionCode == "VehicleReturned")
+                    select booking.Id).AnyAsync(ct))) result = new(BrevoSendStatus.Rejected);
+            else result = await sender.SendAsync(email, ct);
         }
         catch (Exception) { result = new(BrevoSendStatus.Unknown); }
         // A caller cancellation after dispatch cannot prove whether the provider accepted the message.

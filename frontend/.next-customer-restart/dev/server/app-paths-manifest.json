@@ -1,0 +1,5 @@
+{
+  "/api/customer/[...path]/route": "app/api/customer/[...path]/route.js",
+  "/media/system-logo/[year]/[month]/[day]/[file]/route": "app/media/system-logo/[year]/[month]/[day]/[file]/route.js",
+  "/tai-khoan/page": "app/tai-khoan/page.js"
+}

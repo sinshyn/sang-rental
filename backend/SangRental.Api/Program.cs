@@ -16,6 +16,7 @@ builder.Logging.AddJsonConsole();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddAdminIdentity(builder.Configuration, builder.Environment.IsDevelopment(), !builder.Environment.IsDevelopment());
+builder.Services.AddCustomerIdentity();
 builder.Services.AddSingleton<DevelopmentBrevoSecretStore>();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddRateLimiter(options =>
@@ -77,10 +78,16 @@ if (app.Environment.IsDevelopment())
     });
 }
 app.MapAdminEndpoints();
+app.MapCustomerAuthEndpoints();
+app.MapAdminCustomerEndpoints();
+app.MapAdminEmployeeEndpoints();
 app.MapCatalogManagementEndpoints();
 app.MapArticleEndpoints();
+app.MapCustomerAlbumEndpoints();
+app.MapCustomerReviewEndpoints();
 app.MapSystemSettingsEndpoints();
 app.MapDeliveryFeeEndpoints();
+app.MapBookingLocationEndpoints();
 app.MapInquiryEndpoints();
 app.MapCatalogOrderEndpoint();
 app.MapFleetReadEndpoints();
@@ -89,6 +96,7 @@ app.MapPublicCatalogEndpoints();
 app.MapPublicPricingEndpoints();
 app.MapSePayWebhookEndpoints();
 app.MapBookingEndpoints();
+app.MapBookingDocumentEndpoints();
 app.MapNotificationEndpoints();
 app.MapContentMediaEndpoints();
 app.MapBrandDeleteEndpoint();

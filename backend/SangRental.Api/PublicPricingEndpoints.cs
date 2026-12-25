@@ -7,6 +7,12 @@ public static class PublicPricingEndpoints
 {
     public static void MapPublicPricingEndpoints(this WebApplication app)
     {
+        app.MapGet("/api/catalog/models/{code}/vouchers", async (string code, HttpContext context, PublicPricingQueryService service, CancellationToken ct) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            var result = await service.GetVoucherOptionsAsync(code, ct);
+            return result is null ? Results.NotFound() : Results.Ok(result);
+        }).AllowAnonymous();
         app.MapGet("/api/catalog/models/{code}/quote", async (string code, DateTimeOffset start, DateTimeOffset end,
             string[]? voucher, string? paymentMethod, HttpContext context, PublicPricingQueryService service, CancellationToken ct) =>
         {

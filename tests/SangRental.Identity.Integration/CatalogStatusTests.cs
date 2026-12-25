@@ -1,5 +1,9 @@
+#if LEGACY_BLAZOR
 extern alias AdminHost;
+#endif
+#if LEGACY_BLAZOR
 using AdminEntryPoint = AdminHost::Program;
+#endif
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -83,6 +87,7 @@ internal static partial class IdentityIntegrationRunner
         Status(await SendAsync(admin, HttpMethod.Put, $"/api/admin/catalog/categories/{category}/status", new { status = "Active" }, version), HttpStatusCode.PreconditionFailed, "Stale status rejected");
         await using (var db = new SangRentalDbContext(options))
             Check((await db.Set<VehicleModel>().SingleAsync(x => x.Id == model)).Status == "Paused", "API pause cascaded");
+#if LEGACY_BLAZOR
         step = "status SSR form";
         await using var adminApp = new WebApplicationFactory<AdminEntryPoint>().WithWebHostBuilder(builder =>
         {
@@ -173,7 +178,8 @@ internal static partial class IdentityIntegrationRunner
             Check(await db.Set<VehicleModelTranslation>().AnyAsync(x => x.VehicleModelId == created.Id && x.Locale == "vi" && x.TranslationStatus == "Reviewed"),
                 "Model publication completed for active category");
         }
-        Console.WriteLine($"PASS: {checks} isolated status API, authorization, concurrency and SSR checks. Fixtures retained in SangRentalAdminNextTest_20261206 for inspection.");
+#endif
+        Console.WriteLine($"PASS: {checks} isolated status checks. Fixtures retained in SangRentalAdminNextTest_20261206 for inspection.");
         }
         finally
         {

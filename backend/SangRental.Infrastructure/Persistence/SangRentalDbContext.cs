@@ -59,6 +59,32 @@ public sealed class SangRentalDbContext(DbContextOptions<SangRentalDbContext> op
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.HasDefaultSchema("sangrental");
+        modelBuilder.HasSequence<long>("CustomerAlbumDisplayOrder", "sangrental");
+        modelBuilder.Entity<CustomerAlbumPhoto>(e =>
+        {
+            e.ToTable("CustomerAlbumPhotos");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.StorageKey).HasMaxLength(500).IsRequired();
+            e.Property(x => x.MediaType).HasMaxLength(100).IsRequired();
+            e.Property(x => x.Caption).HasMaxLength(200).IsRequired();
+            e.Property(x => x.CreatedByReference).HasMaxLength(200).IsRequired();
+            e.Property(x => x.DisplayOrder).HasDefaultValueSql("NEXT VALUE FOR [sangrental].[CustomerAlbumDisplayOrder]").ValueGeneratedOnAdd();
+            e.Property(x => x.RowVersion).IsRowVersion();
+            e.HasIndex(x => new { x.IsPublished, x.CreatedAtUtc });
+        });
+        modelBuilder.Entity<CustomerReview>(e =>
+        {
+            e.Property(x => x.AvatarStorageKey).HasMaxLength(500);
+            e.Property(x => x.AvatarMediaType).HasMaxLength(100);
+            e.ToTable("CustomerReviews", t => t.HasCheckConstraint("CK_CustomerReviews_Rating", "[Rating] BETWEEN 1 AND 5"));
+            e.HasKey(x => x.Id);
+            e.Property(x => x.CustomerName).HasMaxLength(120).IsRequired();
+            e.Property(x => x.Content).HasMaxLength(2000).IsRequired();
+            e.Property(x => x.Source).HasMaxLength(500).IsRequired();
+            e.Property(x => x.CreatedByReference).HasMaxLength(200).IsRequired();
+            e.Property(x => x.RowVersion).IsRowVersion();
+            e.HasIndex(x => new { x.IsPublished, x.CreatedAtUtc });
+        });
         modelBuilder.Entity<NotificationOutbox>(e =>
         {
             e.ToTable("NotificationOutbox", t =>
@@ -117,6 +143,7 @@ public sealed class SangRentalDbContext(DbContextOptions<SangRentalDbContext> op
         });
         modelBuilder.Entity<Booking>(e =>
         {
+            e.HasIndex(x => x.CustomerId);
             e.ToTable("Bookings", t =>
             {
                 t.HasCheckConstraint("CK_Bookings_Amounts", "[DailyRate] > 0 AND [ChargeableDays] > 0 AND [RentalAmount] >= 0 AND [DiscountAmount] >= 0 AND [DiscountAmount] <= [RentalAmount] AND [DeliveryFee] >= 0 AND [TotalAmount] = [RentalAmount] - [DiscountAmount] + [DeliveryFee] AND [DueNow] > 0 AND [DueAtPickup] >= 0 AND [DueNow] + [DueAtPickup] = [TotalAmount]");
@@ -130,12 +157,32 @@ public sealed class SangRentalDbContext(DbContextOptions<SangRentalDbContext> op
             e.Property(x => x.CustomerName).HasMaxLength(150).IsRequired();
             e.Property(x => x.Phone).HasMaxLength(30).IsRequired();
             e.Property(x => x.Email).HasMaxLength(254);
+            e.Property(x => x.CustomerNote).HasMaxLength(1000);
             e.Property(x => x.PickupLocation).HasMaxLength(500).IsRequired();
             e.Property(x => x.ReturnLocation).HasMaxLength(500).IsRequired();
             e.Property(x => x.PaymentChoice).HasMaxLength(16).IsRequired();
             e.Property(x => x.ChargeableDays).HasPrecision(10, 4);
             foreach (var name in new[] { nameof(Booking.DailyRate), nameof(Booking.RentalAmount), nameof(Booking.DiscountAmount), nameof(Booking.DeliveryFee), nameof(Booking.TotalAmount), nameof(Booking.DueNow), nameof(Booking.DueAtPickup) })
                 e.Property<decimal>(name).HasPrecision(18, 2);
+        });
+        modelBuilder.Entity<BookingDocument>(e =>
+        {
+            e.ToTable("BookingDocuments", t =>
+            {
+                t.HasCheckConstraint("CK_BookingDocuments_Kind", "[Kind] IN ('IdentityDocument','DrivingLicense')");
+                t.HasCheckConstraint("CK_BookingDocuments_DeleteDates", "[DeletedAtUtc] IS NULL OR ([DeleteAfterUtc] IS NOT NULL AND [DeletedAtUtc] >= [DeleteAfterUtc])");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Kind).HasMaxLength(20).IsUnicode(false).IsRequired();
+            e.Property(x => x.StorageKey).HasMaxLength(256).IsUnicode(false).IsRequired();
+            e.Property(x => x.MediaType).HasMaxLength(64).IsUnicode(false).IsRequired();
+            e.Property(x => x.ContentHash).HasColumnType("binary(32)").IsRequired();
+            e.Property(x => x.RowVersion).IsRowVersion();
+            e.HasOne<Booking>().WithMany().HasForeignKey(x => x.BookingId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.BookingId, x.Kind }).IsUnique();
+            e.HasIndex(x => x.StorageKey).IsUnique();
+            e.HasIndex(x => x.DeleteAfterUtc).HasFilter("[DeletedAtUtc] IS NULL AND [DeleteAfterUtc] IS NOT NULL");
         });
         modelBuilder.Entity<SePayTransaction>(e =>
         {
@@ -167,6 +214,14 @@ public sealed class SangRentalDbContext(DbContextOptions<SangRentalDbContext> op
             e.Property(x => x.ActorReference).HasMaxLength(128).IsRequired();
             e.HasIndex(x => new { x.TransactionId, x.Sequence }).IsUnique();
             e.HasOne<SePayTransaction>().WithMany().HasForeignKey(x => x.TransactionId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<BookingLocationSettings>(e =>
+        {
+            e.ToTable("BookingLocationSettings", t => t.HasCheckConstraint("CK_BookingLocationSettings_Singleton", "[Id] = 1"));
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.LocationsJson).HasMaxLength(25000).IsRequired();
+            e.Property(x => x.RowVersion).IsRowVersion();
         });
         modelBuilder.Entity<DeliveryFeeSettings>(e =>
         {
@@ -202,6 +257,7 @@ public sealed class SangRentalDbContext(DbContextOptions<SangRentalDbContext> op
             e.Property(x => x.Email).HasMaxLength(254);
             e.Property(x => x.OpeningHours).HasMaxLength(500);
             e.Property(x => x.Address).HasMaxLength(500);
+            e.Property(x => x.DisplayAddress).HasMaxLength(500);
             e.Property(x => x.RowVersion).IsRowVersion();
         });
         modelBuilder.Entity<Article>(e =>

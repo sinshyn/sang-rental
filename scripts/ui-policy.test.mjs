@@ -13,7 +13,7 @@ test("application code uses only the approved notification and icon libraries", 
   for (const name of ["sonner", "react-hot-toast", "react-toastify", "lucide-react", "@radix-ui/react-toast"]) assert.equal(dependencies[name], undefined);
   assert.ok(dependencies.sweetalert2);
   assert.ok(dependencies["@fortawesome/react-fontawesome"]);
-  const appFiles = ["frontend/src", "admin/SangRental.Admin/Components", "admin/SangRental.Admin/Services"].flatMap(path => files(resolve(root, path)));
+  const appFiles = ["frontend/src"].flatMap(path => files(resolve(root, path)));
   for (const file of appFiles.filter(file => /\.(tsx?|razor|cs|js)$/.test(file))) {
     const source = readFileSync(file, "utf8");
     const name = relative(root, file);
@@ -29,9 +29,6 @@ test("all six dictionaries have identical complete keys", () => {
     assert.ok(Object.values(dictionary).every(value => typeof value === "string" && value.trim().length > 0));
   }
 });
-test("admin uses the same design tokens and locale assets as Next", () => {
-  assert.equal(read("admin/SangRental.Admin/wwwroot/vendor/coastal.css"), read("frontend/src/design/coastal.css"));
-  assert.equal(read("admin/SangRental.Admin/wwwroot/vendor/notifications.json"), read("frontend/src/messages/notifications.json"));
-  assert.match(read("admin/SangRental.Admin/Components/App.razor"), /vendor\/coastal\.css/);
+test("frontend imports the coastal design tokens", () => {
   assert.match(read("frontend/src/app/globals.css"), /design\/coastal\.css/);
 });

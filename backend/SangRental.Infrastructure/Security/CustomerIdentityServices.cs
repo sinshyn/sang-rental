@@ -9,6 +9,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Logging;
 using System.Security.Claims;
 using SangRental.Infrastructure.Persistence;
+using SangRental.Infrastructure.Notifications;
 
 namespace SangRental.Infrastructure.Security;
 
@@ -35,7 +36,7 @@ public static class CustomerIdentityServices
         services.AddScoped<UserManager<CustomerUser>>(sp =>
         {
             var options = new IdentityOptions();
-            options.Password.RequiredLength = 12;
+            options.Password.RequiredLength = 8;
             options.Password.RequireUppercase = true;
             options.Password.RequireLowercase = true;
             options.Password.RequireDigit = true;
@@ -49,6 +50,10 @@ public static class CustomerIdentityServices
             return ActivatorUtilities.CreateInstance<UserManager<CustomerUser>>(sp, Options.Create(options));
         });
         services.AddScoped<CustomerRegistrationService>();
+        services.AddScoped<CustomerSignInService>();
+        services.AddScoped<CustomerGoogleSignInService>();
+        services.AddScoped<CustomerGoogleRegistrationNotifications>();
+        services.AddSingleton<GoogleIdTokenVerifier>();
         services.AddAuthentication().AddCookie(Scheme, options =>
         {
             options.Cookie.Name = "__Host-SangRental.Customer";
@@ -66,7 +71,7 @@ public static class CustomerIdentityServices
                     var id = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
                     var stamp = context.Principal?.FindFirstValue(manager.Options.ClaimsIdentity.SecurityStampClaimType);
                     var user = id is null ? null : await manager.FindByIdAsync(id);
-                    if (user is null || !user.EmailConfirmed || await manager.IsLockedOutAsync(user)
+                    if (user is null || !user.IsActive || await manager.IsLockedOutAsync(user)
                         || string.IsNullOrEmpty(stamp) || stamp != await manager.GetSecurityStampAsync(user))
                         context.RejectPrincipal();
                 },

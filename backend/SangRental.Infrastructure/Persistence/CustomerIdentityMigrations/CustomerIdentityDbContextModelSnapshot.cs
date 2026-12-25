@@ -92,6 +92,9 @@ namespace SangRental.Infrastructure.Persistence.CustomerIdentityMigrations
 
             modelBuilder.Entity("SangRental.Infrastructure.Security.CustomerUser", b =>
                 {
+                    b.Property<DateTime?>("CreatedAtUtc").HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive").ValueGeneratedOnAdd().HasColumnType("bit").HasDefaultValue(true);
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");

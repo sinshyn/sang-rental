@@ -21,7 +21,7 @@ internal static partial class IdentityIntegrationRunner
         var options = new DbContextOptionsBuilder<SangRentalDbContext>().UseSqlServer(connection.ConnectionString).Options;
         var directory = Path.Combine(Path.GetTempPath(), "sangrental-outbox-test-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
-        var ids = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
+        var ids = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
         var requestIds = new[] { Guid.NewGuid(), Guid.NewGuid() };
         var handler = new OutboxMockHandler();
         using var http = new HttpClient(handler);
@@ -54,6 +54,15 @@ internal static partial class IdentityIntegrationRunner
                 Check(item.Status == "Accepted" && item.Attempts == 1 && item.ProviderMessageId == "synthetic-id", "Accepted outcome is persisted");
                 Check(!System.Text.Encoding.UTF8.GetString(item.EncryptedPayload).Contains("customer@example.test"), "Payload is encrypted");
             }
+            await using (var db = new SangRentalDbContext(options))
+            {
+                new NotificationOutboxService(db, protection, sender, TimeProvider.System).Enqueue(new BrevoEmail(ids[4], "customer@example.test", "Pickup", "Synthetic", Guid.NewGuid(), DateTime.UtcNow.AddMinutes(-1)));
+                await db.SaveChangesAsync();
+            }
+            var callsBeforeExpired = handler.Calls;
+            await Dispatch(ids[4]);
+            await using (var db = new SangRentalDbContext(options))
+                Check(handler.Calls == callsBeforeExpired && (await db.Set<NotificationOutbox>().SingleAsync(x => x.Id == ids[4])).Status == "Rejected", "Expired pickup reminder is not sent");
             handler.Status = HttpStatusCode.TooManyRequests;
             await Enqueue(ids[1]); await Dispatch(ids[1]);
             await using (var db = new SangRentalDbContext(options))
