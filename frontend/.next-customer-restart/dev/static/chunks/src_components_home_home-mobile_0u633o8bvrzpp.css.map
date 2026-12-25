@@ -1,6 +1,0 @@
-{
-  "version": 3,
-  "sources": [],
-  "sections": [
-    {"offset": {"line": 1, "column": 0}, "map": {"version":3,"sources":["file:///D:/dotNet/Project-DotNet/fullproject/sangrental/frontend/src/components/home/home-mobile.css"],"sourcesContent":["/* Keep native date controls and long API content inside narrow home-page cards. */\n.home-page input,\n.home-page select,\n.home-page textarea {\n  min-width: 0;\n  max-width: 100%;\n}\n\n.home-page input[type=\"datetime-local\"] {\n  box-sizing: border-box;\n}\n\n.home-page section[id] {\n  scroll-margin-top: 5rem;\n}\n\n@media (max-width: 639px) {\n  .home-page section:not(.home-reference-hero):not(#tu-van) h2 {\n    font-size: 1.75rem;\n    line-height: 2.125rem;\n    overflow-wrap: anywhere;\n  }\n\n  .home-page #fleet-categories h3,\n  .home-page #doi-xe h3,\n  .home-page #lien-he dd {\n    overflow-wrap: anywhere;\n  }\n\n  .home-page .home-reference-hero > div:first-child {\n    background: linear-gradient(to bottom, rgb(247 250 252 / 96%), rgb(247 250 252 / 86%));\n  }\n}\n"],"names":[],"mappings":"AACA;;;;;AAOA;;;;AAIA;;;;AAIA;EACE;;;;;;EAMA;;;;EAMA"}}]
-}

@@ -67,3 +67,6 @@ Thumbs.db
 # Local private customer files
 /private-media/
 /private-documents/
+# Custom build output folders
+**/.test-build*/
+**/.next-*/

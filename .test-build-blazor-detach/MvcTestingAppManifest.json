@@ -1,6 +1,0 @@
-{
-  "SangRental.Api, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null": "D:\\dotNet\\Project-DotNet\\fullproject\\sangrental\\backend\\SangRental.Api",
-  "SangRental.Application, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null": "D:\\dotNet\\Project-DotNet\\fullproject\\sangrental\\backend\\SangRental.Application",
-  "SangRental.Domain, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null": "D:\\dotNet\\Project-DotNet\\fullproject\\sangrental\\backend\\SangRental.Domain",
-  "SangRental.Infrastructure, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null": "D:\\dotNet\\Project-DotNet\\fullproject\\sangrental\\backend\\SangRental.Infrastructure"
-}
