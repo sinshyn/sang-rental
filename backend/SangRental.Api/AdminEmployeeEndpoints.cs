@@ -23,7 +23,7 @@ public static class AdminEmployeeEndpoints
 
     public static void MapAdminEmployeeEndpoints(this WebApplication app)
     {
-        var group = app.MapGroup("/api/admin/employees").RequireAuthorization("AdminAccess");
+        var group = app.MapGroup("/api/admin/employees").RequireAuthorization(AdminIdentityServices.ManageEmployees);
         group.MapGet("/", async (HttpContext context, SangRentalDbContext db, UserManager<AdminUser> users, int? page, CancellationToken ct) =>
         {
             context.Response.Headers.CacheControl = "no-store";
@@ -46,7 +46,6 @@ public static class AdminEmployeeEndpoints
         group.MapPost("/", async (CreateEmployee request, SangRentalDbContext db, UserManager<AdminUser> users, RoleManager<IdentityRole<Guid>> roles, ICatalogFleetActorSource actors, CancellationToken ct) =>
         {
             var actor = actors.GetRequiredActor();
-            if (!actor.IsAdmin) return Results.Forbid();
             if (!Valid(request.UserName, request.Email, request.Role, request.Permissions) || string.IsNullOrEmpty(request.Password) || request.Password.Length is < 12 or > 256
                 || !request.Password.Any(c => c is >= 'A' and <= 'Z') || !request.Password.Any(c => c is >= 'a' and <= 'z')
                 || !request.Password.Any(c => c is >= '0' and <= '9') || !request.Password.Any(c => !char.IsAsciiLetterOrDigit(c))) return Results.BadRequest();
@@ -60,11 +59,10 @@ public static class AdminEmployeeEndpoints
                 if (!(await users.AddClaimAsync(user, new System.Security.Claims.Claim(AdminIdentityServices.PermissionClaim, permission))).Succeeded) return Results.Conflict();
             db.Add(Audit(user.Id, "EmployeeCreated", actor.Reference, $"Role={request.Role}; Active=true; Permissions={string.Join(',', request.Permissions!)}")); await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct);
             return Results.Created($"/api/admin/employees/{user.Id}", new { user.Id });
-        }).AddEndpointFilter<SecureMutationFilter>();
+        }).RequireAuthorization("AdminAccess").AddEndpointFilter<SecureMutationFilter>();
         group.MapPut("/{id:guid}", async (Guid id, UpdateEmployee request, SangRentalDbContext db, UserManager<AdminUser> users, RoleManager<IdentityRole<Guid>> roles, ICatalogFleetActorSource actors, CancellationToken ct) =>
         {
             var actor = actors.GetRequiredActor();
-            if (!actor.IsAdmin) return Results.Forbid();
             if (!Valid(request.UserName, request.Email, request.Role, request.Permissions) || string.IsNullOrWhiteSpace(request.Version) || request.Version.Length > 128) return Results.BadRequest();
             if (!await roles.RoleExistsAsync(request.Role!)) return Results.Conflict();
             await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
@@ -83,11 +81,10 @@ public static class AdminEmployeeEndpoints
             if (!(await users.UpdateSecurityStampAsync(user)).Succeeded) return Results.Conflict();
             db.Add(Audit(user.Id, "EmployeeUpdated", actor.Reference, $"Role={request.Role}; Active={request.IsActive}; Permissions={string.Join(',', request.Permissions!)}")); await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct);
             return Results.NoContent();
-        }).AddEndpointFilter<SecureMutationFilter>();
+        }).RequireAuthorization("AdminAccess").AddEndpointFilter<SecureMutationFilter>();
         group.MapDelete("/{id:guid}", async (Guid id, [FromBody] DeleteEmployee request, SangRentalDbContext db, UserManager<AdminUser> users, ICatalogFleetActorSource actors, CancellationToken ct) =>
         {
             var actor = actors.GetRequiredActor();
-            if (!actor.IsAdmin) return Results.Forbid();
             if (string.IsNullOrWhiteSpace(request.Version) || request.Version.Length > 128) return Results.BadRequest();
             await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
             var user = await users.FindByIdAsync(id.ToString());

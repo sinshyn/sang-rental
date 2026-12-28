@@ -171,7 +171,15 @@ export function Sidebar({ isAdmin, permissions }: { isAdmin: boolean; permission
         {/* Nav */}
         <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Main navigation">
           <div className="space-y-6">
-            {navigation.map((group) => ({ ...group, items: group.items.filter(item => isAdmin || pagePermissions.some(page => page.href === item.href && permissions.includes(page.value))) })).filter(group => group.items.length > 0).map((group) => (
+            {navigation.map((group) => ({ ...group, items: group.items.flatMap(item => {
+              if (isAdmin) return [item];
+              const allowed = (href: string) => pagePermissions.some(page => page.href === href && permissions.includes(page.value));
+              if (item.children) {
+                const children = item.children.filter(child => allowed(child.href));
+                return children.length ? [{ ...item, href: children[0].href, children }] : [];
+              }
+              return allowed(item.href) ? [item] : [];
+            }) })).filter(group => group.items.length > 0).map((group) => (
               <div key={group.label}>
                 {!isCollapsed && (
                   <p className="mb-1.5 px-3 text-2xs font-semibold uppercase tracking-widest text-muted-foreground">

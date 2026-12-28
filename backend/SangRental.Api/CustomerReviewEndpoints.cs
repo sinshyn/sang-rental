@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using SangRental.Application.CatalogFleet;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using SangRental.Application.Media;
 using SangRental.Infrastructure.Media;
@@ -14,6 +15,8 @@ public static class CustomerReviewEndpoints
 {
     public sealed record CreateReview(string? CustomerName, string? Content, int Rating, string? Source, bool ConfirmedAuthentic);
     public sealed record ChangePublication(bool IsPublished, string? Version, bool ConfirmedAuthentic);
+    public sealed record UpdateContent(string? Content, string? Version);
+    public sealed record DeleteReview(string? Version);
 
     public static void MapCustomerReviewEndpoints(this WebApplication app)
     {
@@ -73,6 +76,32 @@ public static class CustomerReviewEndpoints
             db.Add(Audit(review.Id, "Published", actor.Reference));
             await db.SaveChangesAsync(ct);
             return Results.Created($"/api/admin/customer-reviews/{review.Id}", new { review.Id });
+        }).AddEndpointFilter<SecureMutationFilter>();
+        admin.MapPut("/{id:guid}/content", async (Guid id, UpdateContent request, SangRentalDbContext db, ICatalogFleetActorSource actors, CancellationToken ct) =>
+        {
+            var actor = actors.GetRequiredActor();
+            var content = request.Content?.Trim() ?? "";
+            if (content.Length is < 1 or > 2000 || string.IsNullOrWhiteSpace(request.Version)) return Results.BadRequest();
+            var review = await db.Set<CustomerReview>().SingleOrDefaultAsync(x => x.Id == id, ct);
+            if (review is null) return Results.NotFound();
+            if (Convert.ToBase64String(review.RowVersion) != request.Version) return Results.Conflict();
+            if (review.Content == content) return Results.NoContent();
+            review.Content = content;
+            db.Add(Audit(id, "ContentUpdated", actor.Reference));
+            try { await db.SaveChangesAsync(ct); } catch (DbUpdateConcurrencyException) { return Results.Conflict(); }
+            return Results.NoContent();
+        }).AddEndpointFilter<SecureMutationFilter>();
+        admin.MapDelete("/{id:guid}", async (Guid id, [FromBody] DeleteReview request, SangRentalDbContext db, ICatalogFleetActorSource actors, CancellationToken ct) =>
+        {
+            var actor = actors.GetRequiredActor();
+            if (string.IsNullOrWhiteSpace(request.Version) || request.Version.Length > 128) return Results.BadRequest();
+            var review = await db.Set<CustomerReview>().SingleOrDefaultAsync(x => x.Id == id, ct);
+            if (review is null) return Results.NotFound();
+            if (Convert.ToBase64String(review.RowVersion) != request.Version) return Results.Conflict();
+            db.Remove(review);
+            db.Add(Audit(id, "Deleted", actor.Reference));
+            try { await db.SaveChangesAsync(ct); } catch (DbUpdateConcurrencyException) { return Results.Conflict(); }
+            return Results.NoContent();
         }).AddEndpointFilter<SecureMutationFilter>();
         admin.MapPut("/{id:guid}/publication", async (Guid id, ChangePublication request, SangRentalDbContext db, ICatalogFleetActorSource actors, CancellationToken ct) =>
         {

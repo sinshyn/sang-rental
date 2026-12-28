@@ -63,6 +63,21 @@ internal static partial class IdentityIntegrationRunner
             }
             var list = await admin.GetFromJsonAsync<JsonElement>("/api/admin/customer-reviews");
             var version = list.EnumerateArray().Single(x => x.GetProperty("id").GetGuid() == id).GetProperty("version").GetString();
+            var editUrl = $"/api/admin/customer-reviews/{id}/content";
+            var editBody = new { content = "Updated synthetic review", version };
+            Check((await staff.PutAsJsonAsync(editUrl, editBody)).StatusCode == HttpStatusCode.Forbidden, "Review edit requires permission");
+            Check((await admin.PutAsJsonAsync(editUrl, editBody)).StatusCode == HttpStatusCode.BadRequest, "Review edit requires CSRF");
+            using (var emptyEdit = await Send(HttpMethod.Put, editUrl, new { content = "  ", version })) Check(emptyEdit.StatusCode == HttpStatusCode.BadRequest, "Review edit rejects empty content");
+            using (var longEdit = await Send(HttpMethod.Put, editUrl, new { content = new string('x', 2001), version })) Check(longEdit.StatusCode == HttpStatusCode.BadRequest, "Review edit rejects oversized content");
+            var concurrentEdits = await Task.WhenAll(Send(HttpMethod.Put, editUrl, new { content = "Updated synthetic review A", version }), Send(HttpMethod.Put, editUrl, new { content = "Updated synthetic review B", version }));
+            Check(concurrentEdits.Count(x => x.StatusCode == HttpStatusCode.NoContent) == 1 && concurrentEdits.Count(x => x.StatusCode == HttpStatusCode.Conflict) == 1, "Concurrent review edits reject stale version");
+            foreach (var response in concurrentEdits) response.Dispose();
+            var afterEdit = await admin.GetFromJsonAsync<JsonElement>("/api/customer-reviews");
+            Check(afterEdit.EnumerateArray().Any(x => x.GetProperty("id").GetGuid() == id && x.GetProperty("content").GetString()!.StartsWith("Updated synthetic review ")), "Published review displays edited content");
+            await using (var auditDb = new SangRentalDbContext(options))
+                Check(await auditDb.Set<CatalogFleetAuditEvent>().CountAsync(x => x.EntityType == "CustomerReview" && x.EntityId == id && x.ActionCode == "ContentUpdated") == 1, "Review edit audited once");
+            list = await admin.GetFromJsonAsync<JsonElement>("/api/admin/customer-reviews");
+            version = list.EnumerateArray().Single(x => x.GetProperty("id").GetGuid() == id).GetProperty("version").GetString();
             async Task<HttpStatusCode> UploadAvatar(HttpClient client, string? v, byte[] bytes, bool includeCsrf = true)
             {
                 using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/admin/customer-reviews/{id}/avatar");
@@ -92,6 +107,25 @@ internal static partial class IdentityIntegrationRunner
             Check(publicAfter.GetArrayLength() <= 5 && publicAfter.EnumerateArray().Any(x => x.GetProperty("id").GetGuid() == id && !x.TryGetProperty("source", out _)), "Published review visible without private source");
             Check(publicAfter.EnumerateArray().Any(x => x.GetProperty("id").GetGuid() == id && x.GetProperty("hasAvatar").GetBoolean()), "Published review reports avatar");
             Check((await staff.GetAsync($"/api/customer-reviews/{id}/avatar")).StatusCode == HttpStatusCode.OK, "Published avatar can be retrieved");
+            list = await admin.GetFromJsonAsync<JsonElement>("/api/admin/customer-reviews");
+            version = list.EnumerateArray().Single(x => x.GetProperty("id").GetGuid() == id).GetProperty("version").GetString();
+            var deleteUrl = $"/api/admin/customer-reviews/{id}";
+            using (var unauthorizedDelete = new HttpRequestMessage(HttpMethod.Delete, deleteUrl) { Content = JsonContent.Create(new { version }) })
+                Check((await staff.SendAsync(unauthorizedDelete)).StatusCode == HttpStatusCode.Forbidden, "Review deletion requires permission");
+            using (var noCsrf = new HttpRequestMessage(HttpMethod.Delete, deleteUrl) { Content = JsonContent.Create(new { version }) })
+                Check((await admin.SendAsync(noCsrf)).StatusCode == HttpStatusCode.BadRequest, "Review deletion requires CSRF");
+            using (var staleDelete = await Send(HttpMethod.Delete, deleteUrl, new { version = "stale" })) Check(staleDelete.StatusCode == HttpStatusCode.Conflict, "Stale review deletion rejected");
+            var deletes = await Task.WhenAll(Send(HttpMethod.Delete, deleteUrl, new { version }), Send(HttpMethod.Delete, deleteUrl, new { version }));
+            Check(deletes.Count(x => x.StatusCode == HttpStatusCode.NoContent) == 1 && deletes.Count(x => x.StatusCode is HttpStatusCode.Conflict or HttpStatusCode.NotFound) == 1, "Concurrent review deletion succeeds once");
+            foreach (var response in deletes) response.Dispose();
+            var afterDelete = await admin.GetFromJsonAsync<JsonElement>("/api/customer-reviews");
+            Check(!afterDelete.EnumerateArray().Any(x => x.GetProperty("id").GetGuid() == id), "Deleted review not public");
+            Check((await admin.GetAsync($"/api/customer-reviews/{id}/avatar")).StatusCode == HttpStatusCode.NotFound, "Deleted review avatar inaccessible");
+            await using (var auditDb = new SangRentalDbContext(options))
+            {
+                Check(!await auditDb.Set<CustomerReview>().AnyAsync(x => x.Id == id), "Review deleted from database");
+                Check(await auditDb.Set<CatalogFleetAuditEvent>().CountAsync(x => x.EntityType == "CustomerReview" && x.EntityId == id && x.ActionCode == "Deleted") == 1, "Review deletion audited once");
+            }
             Console.WriteLine("PASS customer reviews validation, authorization, CSRF, publication and concurrency.");
         }
         finally

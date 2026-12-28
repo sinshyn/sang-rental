@@ -13,6 +13,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SangRental.Domain.Pricing;
 using SangRental.Infrastructure.Persistence;
+using SangRental.Infrastructure.Security;
 
 internal static partial class IdentityIntegrationRunner
 {
@@ -76,6 +77,24 @@ internal static partial class IdentityIntegrationRunner
             var audit = await verify.Set<PaymentReconciliationEvent>().FirstAsync(x => x.TransactionId == id);
             audit.Note = "tamper";
             await ExpectAsync<InvalidOperationException>(() => verify.SaveChangesAsync());
+            await using var grantedFactory = baseFactory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+                services.AddAuthentication(o => { o.DefaultAuthenticateScheme = "ReconcilePage"; o.DefaultChallengeScheme = "ReconcilePage"; })
+                    .AddScheme<AuthenticationSchemeOptions, PageGuardHandler>("ReconcilePage", _ => { })));
+            using var grantedStaff = Client(grantedFactory); using var grantedManager = Client(grantedFactory);
+            grantedStaff.DefaultRequestHeaders.Add("X-Test-Role", "Staff"); grantedStaff.DefaultRequestHeaders.Add("X-Test-Permission", AdminIdentityServices.ManageReconciliations);
+            grantedManager.DefaultRequestHeaders.Add("X-Test-Role", "Manager"); grantedManager.DefaultRequestHeaders.Add("X-Test-Permission", AdminIdentityServices.ManageReconciliations);
+            var third = new { requestId = Guid.NewGuid(), expectedSequence = 2, status = firstWon ? "Reopened" : "InProgress", note = "Synthetic granted page" };
+            var rival = new { requestId = Guid.NewGuid(), expectedSequence = 2, status = firstWon ? "Reopened" : "Handled", note = "Synthetic competing page" };
+            var pageResponses = await Task.WhenAll(SendAsync(grantedStaff, HttpMethod.Post, path, third), SendAsync(grantedManager, HttpMethod.Post, path, rival));
+            Check(pageResponses.Count(x => x.StatusCode == HttpStatusCode.NoContent) == 1 && pageResponses.Count(x => x.StatusCode == HttpStatusCode.Conflict) == 1, "Granted staff and manager concurrent updates serialize");
+            var staffWon = pageResponses[0].StatusCode == HttpStatusCode.NoContent;
+            var pageWinner = staffWon ? third : rival;
+            foreach (var response in pageResponses) response.Dispose();
+            using var pageReplay = await SendAsync(staffWon ? grantedStaff : grantedManager, HttpMethod.Post, path, pageWinner);
+            Check(pageReplay.StatusCode == HttpStatusCode.NoContent, "Granted page request replay remains idempotent");
+            using var otherActorReplay = await SendAsync(staffWon ? grantedManager : grantedStaff, HttpMethod.Post, path, pageWinner);
+            Check(otherActorReplay.StatusCode == HttpStatusCode.Conflict, "A different actor cannot replay another user's request");
+            Check(await verify.Set<PaymentReconciliationEvent>().AsNoTracking().CountAsync(x => x.TransactionId == id) == 3, "Granted page adds exactly one audited event");
             Console.WriteLine("PASS payment reconciliation HTTP and SQL checks.");
         }
         finally

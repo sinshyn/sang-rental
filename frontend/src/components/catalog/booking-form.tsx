@@ -125,7 +125,7 @@ export function BookingForm({ code, modelName, modelCategory, modelBrand, dailyR
     if (!pending || result?.status !== "Confirmed" || notifiedBooking.current === result.bookingId) return;
     notifiedBooking.current = result.bookingId;
     void NotificationService.bookingConfirmed().then(action => {
-      if (action === "browse") router.push("/xe");
+      if (action === "browse") router.push("/#doi-xe");
       if (action === "order") document.getElementById("booking-result-details")?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   }, [pending, result?.bookingId, result?.status, router]);
@@ -195,7 +195,7 @@ export function BookingForm({ code, modelName, modelCategory, modelBrand, dailyR
     const form = new FormData(event.currentTarget);
     const value = (key: string) => String(form.get(key) ?? "").trim();
     const selectedDocuments = Object.values(documentFiles).filter((file): file is File => file !== null);
-    if (selectedDocuments.some(file => file.size === 0 || file.size > 10 * 1024 * 1024 || (file.type && !["image/jpeg", "image/png", "image/webp"].includes(file.type)))) {
+    if (selectedDocuments.some(file => file.size === 0 || file.size > 10 * 1024 * 1024)) {
       setError(text.documentInvalidFile); return;
     }
     const pickup = `${value("pickup")}:00+07:00`, dropoff = `${value("return")}:00+07:00`;

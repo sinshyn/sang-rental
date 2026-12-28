@@ -1,8 +1,45 @@
 {
-  "vi": { "heading": "Tin tức và bài viết", "readMore": "Đọc bài viết" },
-  "en": { "heading": "News and articles", "readMore": "Read article" },
-  "ko": { "heading": "뉴스 및 소식", "readMore": "자세히 보기" },
-  "zh-CN": { "heading": "新闻与文章", "readMore": "阅读文章" },
-  "ja": { "heading": "ニュースと記事", "readMore": "記事を読む" },
-  "th": { "heading": "ข่าวสารและบทความ", "readMore": "อ่านบทความ" }
+  "vi": {
+    "heading": "Tin tức và bài viết",
+    "readMore": "Đọc bài viết",
+    "eyebrow": "Tin tức SangRental",
+    "description": "Khám phá tin tức và những chia sẻ hữu ích cho hành trình của bạn.",
+    "badge": "Tin tức",
+    "previous": "Bài viết trước",
+    "next": "Bài viết tiếp theo",
+    "pause": "Dừng tự trượt",
+    "resume": "Bật tự trượt",
+    "published": "Ngày đăng",
+    "tableOfContents": "Mục lục"
+  },
+  "en": {
+    "heading": "News and articles",
+    "readMore": "Read article",
+    "published": "Published",
+    "tableOfContents": "Contents"
+  },
+  "ko": {
+    "heading": "뉴스 및 소식",
+    "readMore": "자세히 보기",
+    "published": "게시일",
+    "tableOfContents": "목차"
+  },
+  "zh-CN": {
+    "heading": "新闻与文章",
+    "readMore": "阅读文章",
+    "published": "发布日期",
+    "tableOfContents": "目录"
+  },
+  "ja": {
+    "heading": "ニュースと記事",
+    "readMore": "記事を読む",
+    "published": "公開日",
+    "tableOfContents": "目次"
+  },
+  "th": {
+    "heading": "ข่าวสารและบทความ",
+    "readMore": "อ่านบทความ",
+    "published": "วันที่เผยแพร่",
+    "tableOfContents": "สารบัญ"
+  }
 }

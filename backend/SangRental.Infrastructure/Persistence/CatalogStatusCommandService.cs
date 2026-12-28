@@ -8,7 +8,7 @@ public sealed partial class CatalogFleetCommandService
 {
     public async Task ChangeCategoryStatusAsync(Guid id, string status, byte[] version, CancellationToken ct = default)
     {
-        var actor = RequireActor(a => a.IsAdmin);
+        var actor = RequireActor(a => a.IsAdmin || a.CanManageCategories);
         if (!CatalogStatus.IsValid(status) || version.Length != 8) throw new CatalogFleetRuleException("catalog.invalid");
         await InTransactionAsync(async () =>
         {
@@ -46,7 +46,7 @@ public sealed partial class CatalogFleetCommandService
 
     public async Task ChangeModelStatusAsync(Guid id, string status, byte[] version, CancellationToken ct = default)
     {
-        var actor = RequireActor(a => a.IsAdmin);
+        var actor = RequireActor(a => a.IsAdmin || a.CanManageModels);
         if (!CatalogStatus.IsValid(status) || version.Length != 8) throw new CatalogFleetRuleException("catalog.invalid");
         await InTransactionAsync(async () =>
         {

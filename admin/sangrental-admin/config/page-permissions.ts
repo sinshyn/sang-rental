@@ -1,5 +1,18 @@
 export const pagePermissions = [
+  { value: "page.system-settings", label: "C\u00e0i \u0111\u1eb7t h\u1ec7 th\u1ed1ng", href: "/system-settings" },
+  { value: "page.payment-reconciliations", label: "Giao d\u1ecbch c\u1ea7n \u0111\u1ed1i so\u00e1t", href: "/payment-reconciliations" },
+  { value: "page.orders", label: "\u0110\u01a1n \u0111\u1eb7t xe", href: "/orders" },
+  { value: "page.catalog-models", label: "M\u1eabu xe", href: "/catalog/models" },
+  { value: "page.vouchers", label: "Voucher", href: "/vouchers" },
+  { value: "page.fleet", label: "Kho xe", href: "/fleet" },
+  { value: "page.catalog-categories", label: "Lo\u1ea1i xe", href: "/catalog/categories" },
+  { value: "page.catalog-brands", label: "H\u00e3ng xe", href: "/catalog/brands" },
   { value: "page.inquiries", label: "Yêu cầu liên hệ", href: "/inquiries" },
+  { value: "page.articles", label: "Tin tức, bài viết", href: "/articles" },
+  { value: "page.rentals", label: "Xe đang cho thuê", href: "/rentals" },
+  { value: "page.customers", label: "Tài khoản khách hàng", href: "/customers" },
   { value: "page.customer-album", label: "Album khách hàng", href: "/customer-album" },
   { value: "page.customer-reviews", label: "Đánh giá khách hàng", href: "/customer-reviews" },
+  { value: "page.employees", label: "Tài khoản nhân viên và phân quyền", href: "/employees" },
+  { value: "page.booking-locations", label: "Cài đặt nơi nhận / trả xe", href: "/booking-locations" },
 ] as const;

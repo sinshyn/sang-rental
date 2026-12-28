@@ -6,6 +6,7 @@ using SangRental.Application.CatalogFleet;
 using SangRental.Domain.CatalogFleet;
 using SangRental.Domain.Pricing;
 using SangRental.Infrastructure.Persistence;
+using SangRental.Infrastructure.Security;
 
 namespace SangRental.Api;
 
@@ -23,13 +24,13 @@ public static class DeliveryFeeEndpoints
                 : JsonSerializer.Deserialize<DeliveryFeeBand[]>(settings.BandsJson);
             if (bands is null) return Results.Problem(statusCode: 503);
             return Results.Ok(new { bands, version = settings is null ? null : Convert.ToBase64String(settings.RowVersion) });
-        }).RequireAuthorization("AdminAccess");
+        }).RequireAuthorization(AdminIdentityServices.ManageBookingLocations);
 
         app.MapPut("/api/admin/delivery-fees", async (UpdateDeliveryFee request, SangRentalDbContext db,
             ICatalogFleetActorSource actors, CancellationToken ct) =>
         {
             var actor = actors.GetRequiredActor();
-            if (!actor.IsAdmin) return Results.Forbid();
+            if (!actor.IsAdmin && !actor.CanManageBookingLocations) return Results.Forbid();
             if (request.Bands is not { Length: >= 1 and <= 10 }
                 || request.Bands.Any(b => b is null || b.Fee > 1_000_000_000m || decimal.Truncate(b.Fee) != b.Fee))
                 throw new ValidationException();
@@ -48,6 +49,6 @@ public static class DeliveryFeeEndpoints
                 ActionCode = "Updated", ActorReference = actor.Reference, OccurredAtUtc = DateTime.UtcNow, CorrelationId = Guid.NewGuid() });
             await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct);
             return Results.NoContent();
-        }).RequireAuthorization("AdminAccess").AddEndpointFilter<SecureMutationFilter>();
+        }).RequireAuthorization(AdminIdentityServices.ManageBookingLocations).AddEndpointFilter<SecureMutationFilter>();
     }
 }

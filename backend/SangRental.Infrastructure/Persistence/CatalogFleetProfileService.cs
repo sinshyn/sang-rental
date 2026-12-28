@@ -10,7 +10,7 @@ public sealed partial class CatalogFleetCommandService
     public async Task UpdateVehicleProfileAsync(Guid vehicleId, UpdateVehicleProfileRequest request,
         byte[] expectedVersion, CancellationToken ct = default)
     {
-        var actor = RequireActor(a => a.IsAdmin);
+        var actor = RequireActor(a => a.IsAdmin || a.CanManageVehicleRecords);
         CatalogFleetSetupService.Validate(request);
         if (request.Registration is not null) CatalogFleetSetupService.Validate(request.Registration);
         if (request.ManufacturingYear is <= 0) throw new ValidationException("vehicle.invalid_year");
@@ -57,7 +57,7 @@ public sealed partial class CatalogFleetCommandService
     public async Task ChangeVehicleRegistrationAsync(Guid vehicleId, ChangeVehicleRegistrationRequest request,
         byte[] expectedVersion, CancellationToken ct = default)
     {
-        var actor = RequireActor(a => a.IsAdmin);
+        var actor = RequireActor(a => a.IsAdmin || a.CanManageVehicleRecords);
         CatalogFleetSetupService.Validate(request);
         await InTransactionAsync(async () =>
         {

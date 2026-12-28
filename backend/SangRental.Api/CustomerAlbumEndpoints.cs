@@ -15,6 +15,7 @@ namespace SangRental.Api;
 public static class CustomerAlbumEndpoints
 {
     public sealed record ChangePublication(bool IsPublished, string Version);
+    public sealed record ChangeCaption(string? Caption, string? Version);
     public sealed record RemovePhoto(string Version);
     public sealed record AlbumOrderItem(Guid Id, string Version);
     public sealed record ChangeAlbumOrder(AlbumOrderItem[] Items);
@@ -83,6 +84,21 @@ public static class CustomerAlbumEndpoints
             db.Add(Audit(photo.Id, "Uploaded", actor.Reference));
             await db.SaveChangesAsync(ct);
             return Results.Created($"/api/admin/customer-album/{photo.Id}", new { photo.Id });
+        }).AddEndpointFilter<SecureMutationFilter>();
+        admin.MapPut("/{id:guid}/caption", async (Guid id, ChangeCaption request, SangRentalDbContext db, ICatalogFleetActorSource actors, CancellationToken ct) =>
+        {
+            var caption = request.Caption?.Trim();
+            if (string.IsNullOrEmpty(caption) || caption.Length > 200 || string.IsNullOrEmpty(request.Version)) return Results.BadRequest();
+            var actor = actors.GetRequiredActor();
+            var photo = await db.Set<CustomerAlbumPhoto>().SingleOrDefaultAsync(x => x.Id == id, ct);
+            if (photo is null || await db.Set<CatalogFleetAuditEvent>().AnyAsync(a => a.EntityType == "CustomerAlbumPhoto" && a.EntityId == id && a.ActionCode == "Removed", ct)) return Results.NotFound();
+            if (Convert.ToBase64String(photo.RowVersion) != request.Version) return Results.Conflict();
+            if (photo.Caption == caption) return Results.NoContent();
+            photo.Caption = caption;
+            db.Add(Audit(id, "CaptionUpdated", actor.Reference));
+            try { await db.SaveChangesAsync(ct); }
+            catch (DbUpdateConcurrencyException) { return Results.Conflict(); }
+            return Results.NoContent();
         }).AddEndpointFilter<SecureMutationFilter>();
         admin.MapPut("/{id:guid}/publication", async (Guid id, ChangePublication request, SangRentalDbContext db, ICatalogFleetActorSource actors, CancellationToken ct) =>
         {

@@ -115,9 +115,9 @@ export function FleetList() {
       {error && <p role="alert" className="p-4 text-destructive">{error}</p>}
       {!vehicles && !error && <p className="p-4">Đang tải...</p>}
       {vehicles && <>
-        <div className="overflow-x-auto">
-          <table className="data-table w-full min-w-[900px] text-left text-sm">
-            <thead className="border-b border-border bg-muted/40"><tr>
+        <div className="overflow-x-auto rounded-xl border border-border">
+          <table className="admin-data-table data-table w-full min-w-[900px] text-left text-sm">
+            <thead className="border-b border-border"><tr>
               <th className="px-4 py-3">Ảnh xe</th><th className="px-4 py-3"><div className="flex items-center gap-2">Mẫu xe <HeaderFilter label="mẫu xe" options={models.map(m => ({ value: m.id, label: m.name }))} value={modelIds} onApply={value => { setPage(1); setModelIds(value); }} /></div></th><th className="px-4 py-3 text-center">Biển số</th><th className="px-4 py-3">Màu sắc</th><th className="px-4 py-3"><div className="flex items-center gap-2">Trạng thái <HeaderFilter label="trạng thái xe" options={[
                 { value: "Ready", label: "Sẵn sàng" }, { value: "Rented", label: "Đang cho thuê" }, { value: "Maintenance", label: "Bảo trì" }, { value: "Draft", label: "Xe nháp" }, { value: "Retired", label: "Ngừng khai thác" }, { value: "PendingInspection", label: "Chờ kiểm tra" }, { value: "ReturnInspection", label: "Kiểm tra sau thu hồi" }, { value: "Suspended", label: "Tạm ngừng" }, { value: "LostLocked", label: "Khóa do mất xe" }, { value: "AccidentLocked", label: "Khóa do tai nạn" },
               ]} value={statuses} onApply={value => { setPage(1); setStatuses(value); }} /></div></th><th className="px-4 py-3">Thao tác</th>

@@ -152,7 +152,7 @@ public sealed class CatalogImageService(SangRentalDbContext db, ICatalogFleetAct
     private CatalogFleetActor Admin()
     {
         var actor = actors.GetRequiredActor();
-        if (!actor.IsAdmin) throw new UnauthorizedAccessException();
+        if (!actor.IsAdmin && !actor.CanManageModels) throw new UnauthorizedAccessException();
         return actor;
     }
     private void Audit(Guid id, string action, string actor) => db.Add(new CatalogFleetAuditEvent

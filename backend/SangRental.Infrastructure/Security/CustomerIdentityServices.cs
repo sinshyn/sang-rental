@@ -17,6 +17,7 @@ public static class CustomerIdentityServices
 {
     public const string Scheme = "SangRental.Customer";
     private const string EmailTokenProvider = "CustomerEmail";
+    private const string PasswordResetTokenProvider = "CustomerPasswordReset";
 
     // Customer options and token-provider registrations are scoped to this UserManager,
     // so registering the customer store cannot change the existing admin Identity options.
@@ -33,6 +34,7 @@ public static class CustomerIdentityServices
         services.AddScoped<IUserValidator<CustomerUser>, UserValidator<CustomerUser>>();
         services.AddScoped<IPasswordValidator<CustomerUser>, PasswordValidator<CustomerUser>>();
         services.AddScoped<CustomerEmailTokenProvider>();
+        services.AddScoped<CustomerPasswordResetTokenProvider>();
         services.AddScoped<UserManager<CustomerUser>>(sp =>
         {
             var options = new IdentityOptions();
@@ -47,9 +49,13 @@ public static class CustomerIdentityServices
             options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
             options.Tokens.ProviderMap[EmailTokenProvider] = new TokenProviderDescriptor(typeof(CustomerEmailTokenProvider));
             options.Tokens.EmailConfirmationTokenProvider = EmailTokenProvider;
+            options.Tokens.ProviderMap[PasswordResetTokenProvider] = new TokenProviderDescriptor(typeof(CustomerPasswordResetTokenProvider));
+            options.Tokens.PasswordResetTokenProvider = PasswordResetTokenProvider;
             return ActivatorUtilities.CreateInstance<UserManager<CustomerUser>>(sp, Options.Create(options));
         });
         services.AddScoped<CustomerRegistrationService>();
+        services.AddScoped<CustomerPasswordResetService>();
+        services.AddScoped<ICustomerPasswordResetCommit, CustomerPasswordResetCommit>();
         services.AddScoped<CustomerSignInService>();
         services.AddScoped<CustomerGoogleSignInService>();
         services.AddScoped<CustomerGoogleRegistrationNotifications>();
@@ -90,4 +96,11 @@ public sealed class CustomerEmailTokenProvider(IDataProtectionProvider protectio
     {
         Name = "SangRental.Customer.EmailConfirmation.v1",
         TokenLifespan = TimeSpan.FromHours(24)
+    }), logger);
+
+public sealed class CustomerPasswordResetTokenProvider(IDataProtectionProvider protection, ILogger<DataProtectorTokenProvider<CustomerUser>> logger)
+    : DataProtectorTokenProvider<CustomerUser>(protection, Microsoft.Extensions.Options.Options.Create(new DataProtectionTokenProviderOptions
+    {
+        Name = "SangRental.Customer.PasswordReset.v1",
+        TokenLifespan = TimeSpan.FromMinutes(30)
     }), logger);

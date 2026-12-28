@@ -2,9 +2,11 @@
 using Microsoft.EntityFrameworkCore;
 using System.Globalization;
 using SangRental.Application.CatalogFleet;
+using SangRental.Application.Media;
 using SangRental.Domain.CatalogFleet;
 using SangRental.Domain.Pricing;
 using SangRental.Infrastructure.Persistence;
+using SangRental.Infrastructure.Security;
 
 namespace SangRental.Api;
 
@@ -12,7 +14,7 @@ public static class CatalogManagementEndpoints
 {
     public static void MapCatalogManagementEndpoints(this WebApplication app)
     {
-        var group = app.MapGroup("/api/admin/catalog/management").RequireAuthorization("AdminAccess");
+        var group = app.MapGroup("/api/admin/catalog/management").RequireAuthorization(AdminIdentityServices.CatalogPageAccess);
         group.MapGet("/categories", async (SangRentalDbContext db, int? page, int? pageSize, string? q, string? status, string? family, string? sort, CancellationToken ct) =>
         {
             var index = Page(page);
@@ -49,14 +51,14 @@ public static class CatalogManagementEndpoints
             };
             var brands = await ordered
                 .Skip((index - 1) * size).Take(size + 1).ToListAsync(ct);
-            return Results.Ok(new { page = index, hasNext = brands.Count > size, items = brands.Take(size).Select(x => new { x.Id, x.Code, name = x.DisplayName, status = x.LifecycleStatus, rowVersion = Convert.ToBase64String(x.RowVersion) }) });
+            return Results.Ok(new { page = index, hasNext = brands.Count > size, items = brands.Take(size).Select(x => new { x.Id, x.Code, name = x.DisplayName, x.LogoUrl, status = x.LifecycleStatus, rowVersion = Convert.ToBase64String(x.RowVersion) }) });
         });
         group.MapPut("/categories/{id:guid}", async (Guid id, CategoryEdit request, HttpContext context, CatalogFleetCommandService service, CancellationToken ct) =>
         { await service.ManageCategoryAsync(id, "edit", request.Name, request.Family, Version(context), ct); return Results.NoContent(); }).AddEndpointFilter<SecureMutationFilter>();
         group.MapDelete("/categories/{id:guid}", async (Guid id, HttpContext context, CatalogFleetCommandService service, CancellationToken ct) =>
         { await service.ManageCategoryAsync(id, "delete", null, null, Version(context), ct); return Results.NoContent(); }).AddEndpointFilter<SecureMutationFilter>();
-        group.MapPut("/brands/{id:guid}", async (Guid id, BrandEdit request, HttpContext context, CatalogFleetCommandService service, CancellationToken ct) =>
-        { await service.ManageBrandAsync(id, "edit", request.Name, Version(context), ct); return Results.NoContent(); }).AddEndpointFilter<SecureMutationFilter>();
+        group.MapPut("/brands/{id:guid}", async (Guid id, BrandEdit request, HttpContext context, CatalogFleetCommandService service, IMediaStorage storage, CancellationToken ct) =>
+        { await BrandLogoValidation.ValidateAsync(request.LogoUrl, storage, ct); await service.ManageBrandAsync(id, "edit", request.Name, Version(context), ct, request.LogoUrl); return Results.NoContent(); }).AddEndpointFilter<SecureMutationFilter>();
         group.MapPut("/brands/{id:guid}/status", async (Guid id, BrandStatusChange request, HttpContext context, CatalogFleetCommandService service, CancellationToken ct) =>
         { await service.ChangeBrandStatusAsync(id, request.Status, Version(context), ct); return Results.NoContent(); }).AddEndpointFilter<SecureMutationFilter>();
         group.MapGet("/models", async (SangRentalDbContext db, TimeProvider clock, CancellationToken ct) =>
@@ -166,7 +168,7 @@ public static class CatalogManagementEndpoints
         catch (FormatException) { throw new ValidationException("concurrency.invalid_etag"); }
     }
     public sealed record CategoryEdit(string Name, string Family);
-    public sealed record BrandEdit(string Name);
+    public sealed record BrandEdit(string Name, string? LogoUrl = null);
     public sealed record BrandStatusChange(string Status);
     public sealed record VisibilityChange(string Action);
     public sealed record PriceEdit(string Rate);

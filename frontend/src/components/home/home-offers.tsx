@@ -1,10 +1,57 @@
+import Image from "next/image";
 import Link from "next/link";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faArrowRight, faTruckFast, faIdCard, faHelmetSafety, faHeadset, faGift } from "@fortawesome/free-solid-svg-icons";
+import { faArrowRight, faBolt, faCalendarDays, faCheck, faCrown, faGift, faHeadset, faIdCard, faTruckFast } from "@fortawesome/free-solid-svg-icons";
 import messages from "@/messages/home-offers.json";
-export function HomeOffers() {
- const t = messages.vi;
- return <section id="uu-dai" className="bg-[#f7fafc] py-8 sm:py-12 lg:py-16"><div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 sm:gap-8 sm:px-6"><div className="flex flex-col justify-between gap-4 md:flex-row md:items-end"><div className="max-w-2xl"><p className="text-sm font-semibold text-[#a63b00]">{t.eyebrow}</p><h2 className="mt-1 text-[32px] font-bold leading-10 text-[#181c1e]">{t.title}</h2><p className="mt-1 text-sm leading-[22px] text-[#3f484c]">{t.description}</p></div><a href="#tu-van" className="text-sm font-semibold text-[#005267] hover:underline">{t.quote} <FontAwesomeIcon icon={faArrowRight} aria-hidden="true" /></a></div>
- <div className="grid gap-6 md:grid-cols-2">{([ [t.shortTag,t.shortTitle,false], [t.longTag,t.longTitle,true] ] as const).map(([tag,title,dark]) => <article key={title} className={`flex min-h-72 flex-col justify-between gap-6 rounded-3xl border p-5 sm:p-8 ${dark ? "border-[#005267] bg-[#005267] text-white" : "border-[#bfc8cd] bg-white text-[#181c1e]"}`}><div><span className={`rounded-full px-3 py-1 text-xs font-semibold ${dark ? "bg-white/15" : "bg-[#dbe4e9] text-[#005267]"}`}>{tag}</span><h3 className="mt-6 text-2xl font-bold">{title}</h3><p className={`mt-3 text-sm leading-6 ${dark ? "text-[#b2e8ff]" : "text-[#3f484c]"}`}>{t.details}</p></div><Link href="/xe" className={`rounded-full px-6 py-3 text-center text-sm font-semibold ${dark ? "bg-[#a63b00] text-white" : "border border-[#bfc8cd] bg-[#f1f4f6] text-[#005267]"}`}>{t.button} <FontAwesomeIcon icon={faArrowRight} aria-hidden="true" /></Link></article>)}</div>
- <div className="flex flex-col gap-4 rounded-3xl border border-[#eab18f] bg-white p-5 shadow-lg shadow-[#123c50]/5 sm:p-6"><div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e1e7e9] pb-4"><div className="flex items-start gap-3"><FontAwesomeIcon icon={faGift} className="mt-1 text-2xl text-[#c64c00]" aria-hidden="true" /><h3 className="text-xl font-extrabold leading-tight text-[#092f3b] sm:text-2xl">{t.benefitsTitle} <span className="text-[#c64c00]">{t.benefitsHighlight}</span></h3></div><span className="rounded-full bg-gradient-to-r from-[#ff9900] to-[#e10b22] px-4 py-2 text-sm font-bold text-white">{t.benefitsValue}</span></div><div className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-4">{([[faTruckFast,t.deliveryBadge,t.deliveryTitle,t.deliveryDescription,false,true],[faIdCard,t.paperworkBadge,t.paperworkTitle,t.paperworkDescription,false,false],[faHelmetSafety,t.accessoriesBadge,t.accessoriesTitle,t.accessoriesDescription,true,true],[faHeadset,t.supportBadge,t.supportTitle,t.supportDescription,false,false]] as const).map(([icon,badge,title,description,orange,orangeBadge]) => <div key={title} className="flex h-full flex-col gap-3 rounded-2xl border border-[#dce3e6] bg-[#f1f4f6] p-4"><div className="flex items-center justify-between gap-2"><span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white ${orange ? "bg-[#c64c00]" : "bg-[#006069]"}`}><FontAwesomeIcon icon={icon} className="text-xl" aria-hidden="true" /></span><span className={`rounded-full px-3 py-1.5 text-xs font-bold ${orangeBadge ? "bg-[#ffe0ca] text-[#bc4a00]" : "bg-[#d3f1ec] text-[#008b78]"}`}>{badge}</span></div><div className="flex flex-col gap-2"><h4 className="text-lg font-bold leading-tight text-[#092f3b]">{title}</h4><p className="text-sm font-medium leading-6 text-[#5d6b73]">{description}</p></div></div>)}</div></div></div></section>;
+import homeMessages from "@/messages/home-hero.json";
+import type { PublicSiteSettings } from "@/lib/catalog/api";
+
+export function HomeOffers({ settings }: { settings: PublicSiteSettings | null }) {
+  const t = messages.vi;
+  const offers = [
+    { tag: settings?.offerOneTag || t.shortTag, title: settings?.offerOneTitle || t.shortTitle, details: settings?.offerOneDescription ? [settings.offerOneDescription] : t.shortDetails, percent: settings?.offerOnePercent ?? 5, dark: false, image: "/images/offer-scooter.png" },
+    { tag: settings?.offerTwoTag || t.longTag, title: settings?.offerTwoTitle || t.longTitle, details: settings?.offerTwoDescription ? [settings.offerTwoDescription] : t.longDetails, percent: settings?.offerTwoPercent ?? 20, dark: true, image: "/images/offer-car.png" },
+  ];
+  return <section id="uu-dai" className="overflow-hidden bg-[#edf5fb] py-8 sm:py-12 lg:py-14"><div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
+    <a href="#doi-xe" aria-label={homeMessages.vi.fleetTitle} className="mb-5 block overflow-hidden rounded-3xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#005267]">
+      <Image src="/images/offer-banner.png" alt="" width={2048} height={756} sizes="(max-width: 1440px) 100vw, 1376px" className="h-auto w-full" />
+    </a>
+    <div className="grid gap-5 md:grid-cols-[0.9fr_1.1fr]">{offers.map(({tag,title,details,percent,dark,image}, index) => {
+      return <article key={index} className={`relative isolate flex min-h-[350px] flex-col overflow-hidden rounded-[30px] border-2 px-5 pb-5 pt-6 shadow-[0_7px_18px_rgba(12,57,75,0.13)] sm:min-h-[400px] sm:px-7 sm:pb-7 ${dark ? "border-white bg-gradient-to-br from-[#008b91] via-[#005e68] to-[#004953] text-white" : "border-[#f3cfbb] bg-gradient-to-br from-white via-[#fffaf6] to-[#ffe7d2] text-[#0b2d45]"}`}>
+        <div aria-hidden="true" className={`absolute -bottom-20 -right-16 -z-10 h-64 w-64 rounded-full ${dark ? "bg-[#0da5a1]/30" : "bg-[#ffc99f]/50"}`} />
+        <div className="flex max-w-[65%] flex-wrap items-center gap-2"><div className={`inline-flex items-center gap-3 rounded-2xl px-3 py-2 text-sm font-extrabold sm:text-base ${dark ? "bg-[#007f89] text-white" : "bg-[#fff0e4] text-[#a74112]"}`}><FontAwesomeIcon icon={faCalendarDays} aria-hidden="true" className={`h-6 w-6 shrink-0 ${dark ? "text-[#ffe665]" : "text-[#df6d1b]"}`} /><span>{tag}</span></div>{dark && <span className="inline-flex items-center gap-1 rounded-full bg-[#ffdf47] px-3 py-1 text-[10px] font-black uppercase text-[#163b48]"><FontAwesomeIcon icon={faCrown} aria-hidden="true" />{t.bestOffer}</span>}</div>
+        <div className={`absolute right-3 top-3 max-w-[37%] rotate-3 rounded-2xl px-3 py-2 text-center font-black shadow-lg sm:right-5 sm:px-5 ${dark ? "border-4 border-[#ffd63b] bg-[#ffe45e] text-[#a61c0c]" : "border-4 border-[#ff8a73] bg-[#d92720] text-[#ffe66b]"}`}><span className="block text-[10px] uppercase sm:text-xs">{dark ? t.longDiscountLabel : t.discountLabel}</span><span className="block text-2xl leading-none sm:text-4xl">{percent}%{!dark && <FontAwesomeIcon icon={faBolt} aria-hidden="true" className="ml-1 text-[#ffe000]" />}</span></div>
+        <h3 className="mt-5 max-w-[90%] text-2xl font-black leading-tight tracking-tight sm:text-3xl">{title.replaceAll("{percent}", `${percent}%`)}</h3>
+        <div className="mt-4 mb-5 grid grid-cols-[minmax(0,1fr)_minmax(75px,30%)] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(110px,32%)]"><ul className={`min-w-0 space-y-2 text-sm leading-6 sm:text-base ${dark ? "text-[#e4f8f6]" : "text-[#395266]"}`}>{details.map((detail, detailIndex) => <li key={detailIndex} className="flex items-start gap-2"><FontAwesomeIcon icon={faCheck} aria-hidden="true" className={`mt-1 shrink-0 rounded-full p-1 ${dark ? "bg-[#75d99b] text-white" : "bg-[#ec801f] text-white"}`} /><span>{detail.replaceAll("{percent}", `${percent}%`)}</span></li>)}</ul><Image src={image} alt="" width={320} height={260} className="pointer-events-none h-auto w-full object-contain" /></div>
+        <Link href="/#doi-xe" className={`relative mt-auto flex min-h-12 w-[min(100%,27rem)] items-center justify-center gap-3 rounded-full px-4 py-3 text-center text-sm font-extrabold focus-visible:outline-2 focus-visible:outline-offset-2 sm:text-base ${dark ? "bg-gradient-to-b from-[#ffe76d] to-[#ffc800] text-[#073645] hover:brightness-105 focus-visible:outline-white" : "border-2 border-[#ed742e] bg-white/90 text-[#ae310e] hover:bg-[#fff1e5] focus-visible:outline-[#ae310e]"}`}>{(dark ? t.longButton : t.shortButton).replaceAll("{percent}", `${percent}%`)}<FontAwesomeIcon icon={faArrowRight} aria-hidden="true" /></Link>
+      </article>;
+    })}</div>
+  </div></section>;
+}
+
+export function HomeBenefits() {
+  const t = messages.vi;
+  const benefits = [
+    { icon: faTruckFast, title: t.benefitDeliveryTitle, badge: t.benefitDeliveryBadge, description: t.benefitDeliveryDescription, tone: "orange" },
+    { icon: faIdCard, title: t.benefitPaperworkTitle, badge: t.benefitPaperworkBadge, description: t.benefitPaperworkDescription, tone: "green" },
+    { icon: faGift, title: t.benefitAccessoriesTitle, badge: t.benefitAccessoriesBadge, description: t.benefitAccessoriesDescription, tone: "coral" },
+    { icon: faHeadset, title: t.supportTitle, badge: t.supportBadge, description: t.benefitSupportDescription, tone: "blue" },
+  ];
+  const badges: Record<string, string> = { orange: "bg-[#ffe6d3] text-[#b94b15]", green: "bg-[#d4f3ed] text-[#176f64]", coral: "bg-[#fce8e0] text-[#c55433]", blue: "bg-[#e0f0f2] text-[#196778]" };
+  return <div className="relative z-10 mx-auto -mt-4 max-w-[1440px] px-4 sm:-mt-5 sm:px-6 lg:px-8"><div className="rounded-[22px] border border-[#d9e7e9] bg-[#fbfdfd] px-4 py-3 shadow-[0_5px_14px_rgba(18,60,80,0.12)] sm:px-5 sm:py-4 lg:px-6">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center gap-3 sm:gap-5">
+        <span className="inline-flex items-center gap-2 rounded-full bg-[#278b98] px-4 py-2 text-xs font-extrabold text-white sm:text-sm"><FontAwesomeIcon icon={faGift} aria-hidden="true" />{t.benefitLabel}</span>
+        <span aria-hidden="true" className="hidden h-7 w-px bg-[#d9e7e9] sm:block" />
+        <h3 className="text-lg font-bold leading-tight text-[#123c50] sm:text-xl lg:text-2xl">{t.benefitHeading}</h3>
+      </div>
+      <span className="rounded-full border-2 border-white bg-gradient-to-r from-[#1D4ED8] to-[#0284C7] px-4 py-2 text-sm font-bold text-white shadow-[0_5px_14px_rgba(255,143,0,0.28)] sm:text-base">{t.benefitValueCompact} <FontAwesomeIcon icon={faArrowRight} aria-hidden="true" className="ml-1" /></span>
+    </div>
+    <div className="mt-3 grid gap-y-3 sm:grid-cols-2 xl:grid-cols-4">
+      {benefits.map(({ icon, title, badge, description, tone }, index) => <div key={title} className={`flex min-w-0 items-center gap-2 sm:px-3 ${index > 0 ? "xl:border-l xl:border-[#dce9eb]" : "sm:pl-0"}`}>
+        <span className={`flex h-10 w-8 shrink-0 items-center justify-center ${tone === "coral" ? "text-[#e77b57]" : tone === "blue" ? "text-[#e05252]" : tone === "orange" ? "text-[#55b8d9]" : "text-[#278593]"}`}><FontAwesomeIcon icon={icon} className="text-base" aria-hidden="true" /></span>
+        <div className="min-w-0"><div className="flex flex-wrap items-center gap-x-1 gap-y-1 sm:flex-nowrap"><h4 className="whitespace-nowrap text-sm font-bold leading-tight text-[#123c50]">{title}</h4><span aria-hidden="true" className="text-xs text-[#a8b9bc]">&bull;</span><span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${badges[tone]}`}>{badge}</span></div><p className="mt-0.5 text-sm leading-5 text-[#50606a]">{description}</p></div>
+      </div>)}
+    </div>
+  </div></div>;
 }

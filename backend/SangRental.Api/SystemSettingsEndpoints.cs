@@ -20,7 +20,7 @@ public static class SystemSettingsEndpoints
 {
     private static readonly Regex LogoPath = new(@"\A/media/system-logo/[0-9]{4}/[0-9]{2}/[0-9]{2}/[a-f0-9]{32}\.(webp|jpg)\z", RegexOptions.CultureInvariant);
     public sealed record UpdateSettings(string? CompanyName, string? LogoUrl, string? FacebookUrl, string? YoutubeUrl,
-        string? InstagramUrl, string? Hotline, string? ZaloUrl, string? Email, string? OpeningHours, string? Address, string? DisplayAddress, string? Version);
+        string? InstagramUrl, string? Hotline, string? ZaloUrl, string? Email, string? OpeningHours, string? Address, string? DisplayAddress, string? Version, string? OfferOneTag, string? OfferOneTitle, string? OfferOneDescription, string? OfferTwoTag, string? OfferTwoTitle, string? OfferTwoDescription, bool UpdateOfferOnePercent, bool UpdateOfferTwoPercent, decimal? OfferOnePercent, decimal? OfferTwoPercent, string? TaxCode);
     public sealed record UpdateBrevoKey(string? ApiKey, string? Version);
     public sealed record UpdateBrevoSettings(string? ApiKey, string? SenderEmail, string? SenderName, string? Version);
     public sealed record TestBrevoEmail(Guid RequestId, string? Recipient);
@@ -35,11 +35,11 @@ public static class SystemSettingsEndpoints
                 var status = await store.GetStatusAsync(ct);
                 var sender = await store.ReadSenderAsync(ct);
                 return Results.Ok(new { configured = status.Configured, version = status.Version, senderEmail = sender.Email, senderName = sender.Name });
-            }).RequireAuthorization("AdminAccess");
+            }).RequireAuthorization(AdminIdentityServices.ManageSystemSettings);
             app.MapPut("/api/admin/system-settings/brevo", async (UpdateBrevoSettings request, DevelopmentBrevoSecretStore store, SangRentalDbContext db, ICatalogFleetActorSource actors, CancellationToken ct) =>
             {
                 var actor = actors.GetRequiredActor();
-                if (!actor.IsAdmin) return Results.Forbid();
+                if (!actor.IsAdmin && !actor.CanManageSystemSettings) return Results.Forbid();
                 var email = request.SenderEmail?.Trim(); var name = request.SenderName?.Trim();
                 if (string.IsNullOrWhiteSpace(email) || email.Length > 254 || !new EmailAddressAttribute().IsValid(email) || string.IsNullOrWhiteSpace(name) || name.Length > 100 || name.Any(char.IsControl)
                     || (request.ApiKey is not null && (request.ApiKey.Length is < 8 or > 512 || request.ApiKey.Any(c => char.IsWhiteSpace(c) || char.IsControl(c))))) throw new ValidationException();
@@ -47,11 +47,11 @@ public static class SystemSettingsEndpoints
                 await db.SaveChangesAsync(ct);
                 if (!await store.SetSettingsAsync(request.ApiKey, email, name, request.Version, ct)) return Results.Conflict();
                 return Results.NoContent();
-            }).RequireAuthorization("AdminAccess").AddEndpointFilter<SecureMutationFilter>();
+            }).RequireAuthorization(AdminIdentityServices.ManageSystemSettings).AddEndpointFilter<SecureMutationFilter>();
             app.MapPost("/api/admin/system-settings/brevo/test", async (TestBrevoEmail request, NotificationOutboxService outbox, SangRentalDbContext db, ICatalogFleetActorSource actors, CancellationToken ct) =>
             {
                 var actor = actors.GetRequiredActor();
-                if (!actor.IsAdmin) return Results.Forbid();
+                if (!actor.IsAdmin && !actor.CanManageSystemSettings) return Results.Forbid();
                 var recipient = request.Recipient?.Trim();
                 if (request.RequestId == Guid.Empty || string.IsNullOrWhiteSpace(recipient) || recipient.Length > 254 || !new EmailAddressAttribute().IsValid(recipient)) throw new ValidationException();
                 var existing = await db.Set<NotificationOutbox>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == request.RequestId, ct);
@@ -69,18 +69,18 @@ public static class SystemSettingsEndpoints
                 }
                 var status = await db.Set<NotificationOutbox>().AsNoTracking().Where(x => x.Id == request.RequestId).Select(x => x.Status).SingleAsync(CancellationToken.None);
                 return Results.Ok(new { status });
-            }).RequireAuthorization("AdminAccess").AddEndpointFilter<SecureMutationFilter>().RequireRateLimiting("brevo-test");
+            }).RequireAuthorization(AdminIdentityServices.ManageSystemSettings).AddEndpointFilter<SecureMutationFilter>().RequireRateLimiting("brevo-test");
             app.MapGet("/api/admin/system-settings/brevo-key", async (DevelopmentBrevoSecretStore store, HttpContext context, CancellationToken ct) =>
             {
                 context.Response.Headers.CacheControl = "no-store";
                 var status = await store.GetStatusAsync(ct);
                 return Results.Ok(new { configured = status.Configured, version = status.Version });
-            }).RequireAuthorization("AdminAccess");
+            }).RequireAuthorization(AdminIdentityServices.ManageSystemSettings);
             app.MapPut("/api/admin/system-settings/brevo-key", async (UpdateBrevoKey request, DevelopmentBrevoSecretStore store,
                 SangRentalDbContext db, ICatalogFleetActorSource actors, CancellationToken ct) =>
             {
                 var actor = actors.GetRequiredActor();
-                if (!actor.IsAdmin) return Results.Forbid();
+                if (!actor.IsAdmin && !actor.CanManageSystemSettings) return Results.Forbid();
                 if (request.ApiKey is null || request.ApiKey.Length is < 8 or > 512 || request.ApiKey.Any(c => char.IsWhiteSpace(c) || char.IsControl(c)))
                     throw new ValidationException();
                 db.Add(new CatalogFleetAuditEvent { EntityType = "BrevoSettings", EntityId = Guid.Empty, ActionCode = "KeyUpdateRequested",
@@ -88,11 +88,11 @@ public static class SystemSettingsEndpoints
                 await db.SaveChangesAsync(ct);
                 if (!await store.SetAsync(request.ApiKey, request.Version, ct)) return Results.Conflict();
                 return Results.NoContent();
-            }).RequireAuthorization("AdminAccess").AddEndpointFilter<SecureMutationFilter>();
+            }).RequireAuthorization(AdminIdentityServices.ManageSystemSettings).AddEndpointFilter<SecureMutationFilter>();
         }
         app.MapPost("/api/admin/system-settings/logo", async (HttpContext context, IMediaStorage storage, IImageProcessingService images, IOptions<MediaOptions> options, ICatalogFleetActorSource actors, CancellationToken ct) =>
         {
-            if (!actors.GetRequiredActor().IsAdmin) return Results.Forbid();
+            if (!actors.GetRequiredActor().IsAdmin && !actors.GetRequiredActor().CanManageBrands && !actors.GetRequiredActor().CanManageSystemSettings) return Results.Forbid();
             if (!options.Value.Enabled) return Results.StatusCode(503);
             if (!context.Request.HasFormContentType || context.Request.ContentLength > options.Value.MaxUploadBytes + 65536) return Results.BadRequest();
             var limit = options.Value.MaxUploadBytes + 65536;
@@ -102,16 +102,18 @@ public static class SystemSettingsEndpoints
             var form = await context.Request.ReadFormAsync(ct);
             if (form.Files.Count != 1 || form.Files[0].Name != "upload" || form.Files[0].Length <= 0 || form.Files[0].Length > options.Value.MaxUploadBytes) return Results.BadRequest();
             var file = form.Files[0];
-            if (Path.GetExtension(file.FileName).ToLowerInvariant() is not (".jpg" or ".jpeg" or ".png" or ".webp")) return Results.BadRequest();
             await using var stream = file.OpenReadStream();
-            var prepared = (await images.PrepareAsync(stream, file.FileName, MediaPurpose.Catalog, ct)) with { Purpose = MediaPurpose.Content };
+            var original = await images.PrepareAsync(stream, file.FileName, MediaPurpose.HandoverEvidence, ct);
+            if (original.MediaType is not ("image/jpeg" or "image/png" or "image/webp")) return Results.BadRequest();
+            await using var verifiedStream = new MemoryStream(original.Bytes);
+            var prepared = (await images.PrepareAsync(verifiedStream, file.FileName, MediaPurpose.Catalog, ct)) with { Purpose = MediaPurpose.Content };
             var stored = await storage.SaveNewAsync(prepared, ct);
             return Results.Ok(new { url = "/media/system-logo/" + stored.StorageKey["content/".Length..] });
-        }).RequireAuthorization("AdminAccess").AddEndpointFilter<SecureMutationFilter>();
+        }).RequireAuthorization(AdminIdentityServices.LogoUploadAccess).AddEndpointFilter<SecureMutationFilter>();
         app.MapGet("/media/system-logo/{year}/{month}/{day}/{file}", async (string year, string month, string day, string file, SangRentalDbContext db, IMediaStorage storage, HttpContext context, CancellationToken ct) =>
         {
             var path = $"/media/system-logo/{year}/{month}/{day}/{file}";
-            if (!LogoPath.IsMatch(path) || !await db.Set<SystemSettings>().AsNoTracking().AnyAsync(x => x.Id == 1 && x.LogoUrl == path, ct)) return Results.NotFound();
+            if (!LogoPath.IsMatch(path) || !(await db.Set<SystemSettings>().AsNoTracking().AnyAsync(x => x.Id == 1 && x.LogoUrl == path, ct) || await db.Set<VehicleBrand>().AsNoTracking().AnyAsync(x => x.LogoUrl == path, ct))) return Results.NotFound();
             try
             {
                 var stream = await storage.OpenCatalogReadAsync("content/" + path["/media/system-logo/".Length..], ct);
@@ -124,18 +126,18 @@ public static class SystemSettingsEndpoints
         }).AllowAnonymous();
         app.MapGet("/api/site-settings", async (SangRentalDbContext db, CancellationToken ct) =>
             Results.Ok(await db.Set<SystemSettings>().AsNoTracking().Where(x => x.Id == 1)
-                .Select(x => new { x.CompanyName, x.LogoUrl, x.FacebookUrl, x.YoutubeUrl, x.InstagramUrl, x.Hotline, x.ZaloUrl, x.Email, x.OpeningHours, x.Address, x.DisplayAddress }).SingleOrDefaultAsync(ct)))
+                .Select(x => new { x.CompanyName, x.TaxCode, x.LogoUrl, x.FacebookUrl, x.YoutubeUrl, x.InstagramUrl, x.Hotline, x.ZaloUrl, x.Email, x.OpeningHours, x.Address, x.DisplayAddress, x.OfferOneTag, x.OfferOneTitle, x.OfferOneDescription, x.OfferTwoTag, x.OfferTwoTitle, x.OfferTwoDescription, x.OfferOnePercent, x.OfferTwoPercent }).SingleOrDefaultAsync(ct)))
             .AllowAnonymous();
         app.MapGet("/api/admin/system-settings", async (SangRentalDbContext db, CancellationToken ct) =>
         {
             var settings = await db.Set<SystemSettings>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == 1, ct);
             return Results.Ok(new { settings, version = settings is null ? null : Convert.ToBase64String(settings.RowVersion) });
-        }).RequireAuthorization("AdminAccess");
+        }).RequireAuthorization(AdminIdentityServices.ManageSystemSettings);
 
         app.MapPut("/api/admin/system-settings", async (UpdateSettings request, SangRentalDbContext db, IMediaStorage storage, ICatalogFleetActorSource actors, CancellationToken ct) =>
         {
             var actor = actors.GetRequiredActor();
-            if (!actor.IsAdmin) return Results.Forbid();
+            if (!actor.IsAdmin && !actor.CanManageSystemSettings) return Results.Forbid();
             string Clean(string? value, int max)
             {
                 var result = value?.Trim() ?? "";
@@ -172,10 +174,25 @@ public static class SystemSettingsEndpoints
             settings.CompanyName = company; settings.LogoUrl = logo; settings.FacebookUrl = facebook; settings.YoutubeUrl = youtube;
             settings.InstagramUrl = instagram; settings.Hotline = hotline; settings.ZaloUrl = zalo; settings.Email = email;
             settings.OpeningHours = hours; settings.Address = address;
+            if (request.TaxCode is not null) settings.TaxCode = Clean(request.TaxCode, 50);
             if (request.DisplayAddress is not null) settings.DisplayAddress = Clean(request.DisplayAddress, 500);
+            if (request.OfferOneTag is not null) settings.OfferOneTag = Clean(request.OfferOneTag, 200);
+            if (request.OfferOneTitle is not null) settings.OfferOneTitle = Clean(request.OfferOneTitle, 200);
+            if (request.OfferOneDescription is not null) settings.OfferOneDescription = Clean(request.OfferOneDescription, 500);
+            if (request.OfferTwoTag is not null) settings.OfferTwoTag = Clean(request.OfferTwoTag, 200);
+            if (request.OfferTwoTitle is not null) settings.OfferTwoTitle = Clean(request.OfferTwoTitle, 200);
+            if (request.OfferTwoDescription is not null) settings.OfferTwoDescription = Clean(request.OfferTwoDescription, 500);
+            if (request.UpdateOfferOnePercent || request.UpdateOfferTwoPercent)
+            {
+                if (request.OfferOnePercent is < 0 or > 100 || request.OfferTwoPercent is < 0 or > 100
+                    || (request.OfferOnePercent is decimal one && decimal.Round(one, 2) != one)
+                    || (request.OfferTwoPercent is decimal two && decimal.Round(two, 2) != two)) throw new ValidationException();
+                if (request.UpdateOfferOnePercent) settings.OfferOnePercent = request.OfferOnePercent;
+                if (request.UpdateOfferTwoPercent) settings.OfferTwoPercent = request.OfferTwoPercent;
+            }
             db.Add(new CatalogFleetAuditEvent { EntityType = "SystemSettings", EntityId = Guid.Empty, ActionCode = "Updated", ActorReference = actor.Reference, OccurredAtUtc = DateTime.UtcNow, CorrelationId = Guid.NewGuid() });
             await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct);
             return Results.NoContent();
-        }).RequireAuthorization("AdminAccess").AddEndpointFilter<SecureMutationFilter>();
+        }).RequireAuthorization(AdminIdentityServices.ManageSystemSettings).AddEndpointFilter<SecureMutationFilter>();
     }
 }

@@ -38,8 +38,7 @@ public sealed class ImageProcessingService(IOptions<MediaOptions> options) : IIm
                 _ => throw new MediaValidationException("media.unsupported_format")
             };
             var extension = Path.GetExtension(originalName).ToLowerInvariant();
-            if (purpose == MediaPurpose.VehicleMedia) extension = extensions[0];
-            else if (!extensions.Contains(extension)) throw new MediaValidationException("media.extension_mismatch");
+            if (!extensions.Contains(extension)) extension = extensions[0];
             var width = codec.Info.Width;
             var height = codec.Info.Height;
             if (width <= 0 || height <= 0 || width > settings.MaxDimension || height > settings.MaxDimension

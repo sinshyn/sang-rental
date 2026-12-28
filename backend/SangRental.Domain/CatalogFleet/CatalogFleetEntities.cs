@@ -40,6 +40,7 @@ public sealed class VehicleBrand : CatalogFleetRecord
 {
     public string Code { get; set; } = null!;
     public string DisplayName { get; set; } = null!;
+    public string? LogoUrl { get; set; }
     public string LifecycleStatus { get; set; } = "Active";
     public DateTime? RetiredAtUtc { get; set; }
     public string? RetirementReason { get; set; }

@@ -132,6 +132,7 @@ internal static class CatalogFleetModelConfiguration
         e.ToTable("VehicleBrands", t => t.HasCheckConstraint("CK_VehicleBrands_Lifecycle", "[LifecycleStatus] IN ('Active','Retired')"));
         Record(e); Code(e);
         e.Property(x => x.DisplayName).HasMaxLength(160).IsRequired();
+        e.Property(x => x.LogoUrl).HasMaxLength(2048);
         e.Property(x => x.LifecycleStatus).HasMaxLength(16).IsUnicode(false);
         e.Property(x => x.RetirementReason).HasMaxLength(1000);
     }

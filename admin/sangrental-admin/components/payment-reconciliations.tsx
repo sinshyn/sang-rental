@@ -58,7 +58,7 @@ export function PaymentReconciliations() {
   return <div className="space-y-5"><PageHeader title="Giao dịch cần đối soát" /><Card><CardContent>
     <p className="mb-4 text-sm text-muted-foreground">Ghi nhận tiến độ và kết quả kiểm tra. Việc cập nhật lịch sử không xác nhận thanh toán, hoàn tiền hoặc thay đổi đơn.</p>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    {result && <><div className="overflow-x-auto"><table className="data-table w-full text-left text-sm"><thead><tr>
+    {result && <><div className="overflow-x-auto rounded-xl border border-border"><table className="admin-data-table data-table w-full text-left text-sm"><thead><tr>
       <th>Mã giao dịch SePay</th><th>Khách hàng</th><th>Mã thanh toán</th><th>Số tiền</th><th>Lý do</th><th>Thời gian nhận</th><th>Trạng thái xử lý</th><th>Thao tác</th>
     </tr></thead><tbody>{result.items.map(item => <tr key={item.id}><td>{String(item.id)}</td><td>{item.customerName ?? "—"}{item.phone && <div><a href={`tel:${item.phone}`} className="text-primary">{item.phone}</a></div>}</td>
       <td>{item.paymentReference ?? "—"}</td><td>{new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(item.amount)}</td>

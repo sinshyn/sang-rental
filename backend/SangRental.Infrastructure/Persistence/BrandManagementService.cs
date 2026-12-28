@@ -8,7 +8,7 @@ public sealed partial class CatalogFleetCommandService
 {
     public async Task ChangeBrandStatusAsync(Guid id, string status, byte[] version, CancellationToken ct)
     {
-        var actor = RequireActor(a => a.IsAdmin);
+        var actor = RequireActor(a => a.IsAdmin || a.CanManageBrands);
         if (version.Length != 8 || status is not ("Active" or "Retired")) throw new CatalogFleetRuleException("catalog.invalid");
         await InTransactionAsync(async () =>
         {
@@ -32,9 +32,9 @@ public sealed partial class CatalogFleetCommandService
         }, ct);
     }
 
-    public async Task ManageBrandAsync(Guid id, string action, string? name, byte[] version, CancellationToken ct)
+    public async Task ManageBrandAsync(Guid id, string action, string? name, byte[] version, CancellationToken ct, string? logoUrl = null)
     {
-        var actor = RequireActor(a => a.IsAdmin);
+        var actor = RequireActor(a => a.IsAdmin || a.CanManageBrands);
         if (version.Length != 8 || action is not ("edit" or "delete")) throw new CatalogFleetRuleException("catalog.invalid");
         await InTransactionAsync(async () =>
         {
@@ -56,6 +56,7 @@ public sealed partial class CatalogFleetCommandService
                 if (await db.Set<VehicleBrand>().AnyAsync(x => x.Id != id && EF.Functions.Collate(x.DisplayName.Trim(), "Latin1_General_100_CI_AS") == formatted, ct))
                     throw new CatalogFleetRuleException("catalog.brand_name_duplicate");
                 brand.DisplayName = formatted;
+                if (logoUrl is not null) brand.LogoUrl = string.IsNullOrEmpty(logoUrl) ? null : logoUrl;
             }
             if (action == "edit")
             {

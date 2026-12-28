@@ -14,7 +14,15 @@ public sealed record CatalogFleetActor(
     bool IsAdmin,
     bool CanManageFleet,
     bool CanApproveFleet,
-    bool CanPublishCatalog);
+    bool CanPublishCatalog,
+    bool CanManageCategories = false,
+    bool CanManageBrands = false,
+    bool CanManageVehicleRecords = false,
+    bool CanManageModels = false,
+    bool CanManageVouchers = false,
+    bool CanManageSystemSettings = false,
+    bool CanManageReconciliations = false,
+    bool CanManageBookingLocations = false);
 
 public sealed class CatalogFleetRuleException(string code) : Exception(code)
 {

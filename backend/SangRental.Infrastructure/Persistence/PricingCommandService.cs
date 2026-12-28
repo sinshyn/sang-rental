@@ -11,7 +11,7 @@ public sealed partial class CatalogFleetCommandService
     public async Task SetModelSurchargePolicyAsync(Guid modelId, int? firstMinutes, decimal? firstPercent,
         int? secondMinutes, decimal? secondPercent, byte[] modelVersion, CancellationToken ct = default)
     {
-        var actor = RequireActor(a => a.IsAdmin);
+        var actor = RequireActor(a => a.IsAdmin || a.CanManageModels);
         var custom = firstMinutes.HasValue || firstPercent.HasValue || secondMinutes.HasValue || secondPercent.HasValue;
         if (modelVersion.Length != 8 || (custom && (!firstMinutes.HasValue || !firstPercent.HasValue || !secondMinutes.HasValue || !secondPercent.HasValue)))
             throw new CatalogFleetRuleException("pricing.invalid_policy");
@@ -46,7 +46,7 @@ public sealed partial class CatalogFleetCommandService
 
     public async Task SetDailyPriceAsync(Guid modelId, decimal dailyRate, byte[] modelVersion, CancellationToken ct = default)
     {
-        var actor = RequireActor(a => a.IsAdmin);
+        var actor = RequireActor(a => a.IsAdmin || a.CanManageModels);
         if (dailyRate <= 0 || dailyRate > 99999999999999999.99m || decimal.Round(dailyRate, 2) != dailyRate || modelVersion.Length != 8)
             throw new CatalogFleetRuleException("pricing.invalid");
         await InTransactionAsync(async () =>
@@ -77,7 +77,7 @@ public sealed partial class CatalogFleetCommandService
         decimal percent, decimal minimumDays, Guid? categoryId, Guid? modelId, bool enabled, bool visible,
         byte[]? version, CancellationToken ct = default, int? usageLimit = null)
     {
-        var actor = RequireActor(a => a.IsAdmin);
+        var actor = RequireActor(a => a.IsAdmin || a.CanManageVouchers);
         code = (code ?? "").Trim().ToUpperInvariant();
         groupName = (groupName ?? "").Trim();
         if (!Regex.IsMatch(code, "^[A-Z0-9_-]{1,64}$") || groupName.Length is < 1 or > 100
@@ -124,7 +124,7 @@ public sealed partial class CatalogFleetCommandService
 
     public async Task DeleteVoucherAsync(Guid id, byte[] version, CancellationToken ct = default)
     {
-        var actor = RequireActor(a => a.IsAdmin);
+        var actor = RequireActor(a => a.IsAdmin || a.CanManageVouchers);
         await InTransactionAsync(async () =>
         {
             await SqlApplicationLock.AcquireAsync(db, "SangRental:Pricing:Voucher", ct);

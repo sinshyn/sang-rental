@@ -22,8 +22,11 @@ public sealed class PublicCatalogQueryService(SangRentalDbContext db)
         var ids = rows.Select(x => x.ModelId).ToArray();
         var rates = await db.Set<ModelDailyPrice>().AsNoTracking().Where(x => ids.Contains(x.VehicleModelId) && x.EffectiveToUtc == null)
             .ToDictionaryAsync(x => x.VehicleModelId, x => x.DailyRate, cancellationToken);
+        var specs = await db.Set<VehicleModelSpecification>().AsNoTracking()
+            .Where(x => ids.Contains(x.VehicleModelId) && x.VerificationStatus == "Verified")
+            .ToDictionaryAsync(x => x.VehicleModelId, cancellationToken);
         var items = rows.Where(x => images.ContainsKey(x.ModelId))
-            .Select(x => ToCard(x, images[x.ModelId][0], rates.TryGetValue(x.ModelId, out var rate) ? rate : null)).ToList();
+            .Select(x => ToCard(x, images[x.ModelId][0], rates.TryGetValue(x.ModelId, out var rate) ? rate : null, specs.GetValueOrDefault(x.ModelId))).ToList();
         return new PublicCatalogPage(items, request.Page, pageSize, hasNext);
     }
 
@@ -101,11 +104,11 @@ public sealed class PublicCatalogQueryService(SangRentalDbContext db)
         return rows.GroupBy(x => x.ModelId).ToDictionary(x => x.Key, x => x.ToList());
     }
 
-    private static PublicCatalogModelCard ToCard(PublicModelRow row, ImageRow image, decimal? rate) =>
+    private static PublicCatalogModelCard ToCard(PublicModelRow row, ImageRow image, decimal? rate, VehicleModelSpecification? spec) =>
         new(row.ModelCode, row.DisplayName, row.Summary, row.Family,
             new PublicCatalogCategory(row.CategoryCode, row.CategoryName, row.Family),
             new PublicCatalogBrand(row.BrandCode, BrandName.Format(row.BrandName)), row.IsFeatured,
-            ToImage(image, row.DisplayName), FormatRate(rate));
+            ToImage(image, row.DisplayName), FormatRate(rate), spec?.SeatCount, spec?.EngineDisplacementCc, spec?.TransmissionCode);
 
     private static string? FormatRate(decimal? rate) => rate?.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
 

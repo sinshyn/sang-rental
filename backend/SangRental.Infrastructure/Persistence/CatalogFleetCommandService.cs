@@ -18,7 +18,7 @@ public sealed partial class CatalogFleetCommandService(
         PhysicalVehicle vehicle,
         CancellationToken cancellationToken = default)
     {
-        var actor = RequireActor(a => a.IsAdmin);
+        var actor = RequireActor(a => a.IsAdmin || a.CanManageVehicleRecords);
         if (string.IsNullOrWhiteSpace(vehicle.AssetCode))
             throw new CatalogFleetRuleException("vehicle.invalid");
 
@@ -293,7 +293,7 @@ public sealed partial class CatalogFleetCommandService(
 
     public async Task PublishModelAsync(Guid modelId, CancellationToken cancellationToken = default)
     {
-        var actor = RequireActor(a => a.IsAdmin);
+        var actor = RequireActor(a => a.IsAdmin || a.CanManageModels);
         await InTransactionAsync(async () =>
         {
             var model = await db.Set<VehicleModel>().SingleOrDefaultAsync(m => m.Id == modelId, cancellationToken);
@@ -335,7 +335,7 @@ public sealed partial class CatalogFleetCommandService(
 
     public async Task DeleteDraftVehicleAsync(Guid vehicleId, CancellationToken cancellationToken = default)
     {
-        var actor = RequireActor(a => a.IsAdmin);
+        var actor = RequireActor(a => a.IsAdmin || a.CanManageVehicleRecords);
         await InTransactionAsync(async () =>
         {
             await LockVehicleMaintenanceAsync(vehicleId, cancellationToken);
@@ -358,7 +358,7 @@ public sealed partial class CatalogFleetCommandService(
 
     public async Task DeleteVehicleAsync(Guid vehicleId, byte[] expectedVersion, CancellationToken ct = default)
     {
-        var actor = RequireActor(a => a.IsAdmin);
+        var actor = RequireActor(a => a.IsAdmin || a.CanManageVehicleRecords);
         if (vehicleId == Guid.Empty || expectedVersion is not { Length: 8 })
             throw new System.ComponentModel.DataAnnotations.ValidationException("vehicle.invalid_version");
         var modelId = await db.Set<PhysicalVehicle>().AsNoTracking().Where(v => v.Id == vehicleId)

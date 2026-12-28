@@ -18,7 +18,7 @@ export function CatalogFilters({ facets, family, categoryCode, brandCode, search
 export function CatalogResults({ result, unavailable }: { result: CatalogPage | null; unavailable: boolean }) {
   if (unavailable) return <div className="rounded-2xl border border-dashed border-border bg-white p-8 text-center text-muted-foreground">Danh mục tạm thời chưa kết nối được. Vui lòng thử lại sau.</div>;
   if (!result || result.items.length === 0) return <div className="rounded-2xl border border-dashed border-border bg-white p-8 text-center text-muted-foreground">Chưa có mẫu xe phù hợp với bộ lọc hiện tại.</div>;
-  return <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{result.items.map(model => <CatalogCard key={model.code} model={model} />)}</div>;
+  return <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{result.items.map(model => <CatalogCard key={model.code} model={model} bookingEnabled={process.env.BOOKING_UI_ENABLED === "true"} />)}</div>;
 }
 
 export function CatalogPagination({ page, hasNext, query }: { page: number; hasNext: boolean; query: string }) {

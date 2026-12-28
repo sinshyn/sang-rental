@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 using SangRental.Application.CatalogFleet;
 using SangRental.Domain.CatalogFleet;
 using SangRental.Infrastructure.Persistence;
+using SangRental.Infrastructure.Security;
 
 namespace SangRental.Api;
 
@@ -24,7 +25,7 @@ public static class ArticleEndpoints
 
     public static void MapArticleEndpoints(this WebApplication app)
     {
-        var group = app.MapGroup("/api/admin/articles").RequireAuthorization("AdminAccess");
+        var group = app.MapGroup("/api/admin/articles").RequireAuthorization(AdminIdentityServices.ManageArticles);
         group.MapGet("/capabilities", () => Results.Ok(new { articleDetails = true, articleManagement = true, articleCover = true, articleDelete = true, articleBulkDelete = true, articlePublicationOnSave = true }));
         group.MapGet("/", async (SangRentalDbContext db, CancellationToken ct) =>
         {
@@ -40,7 +41,6 @@ public static class ArticleEndpoints
         group.MapPut("/{id:guid}", async (Guid id, ArticleUpdate request, SangRentalDbContext db, ICatalogFleetActorSource actors, CancellationToken ct) =>
         {
             var actor = actors.GetRequiredActor();
-            if (!actor.IsAdmin) return Results.Forbid();
             if (request.CoverMediaSpecified && request.CoverMediaId is { } coverId && !await db.Set<ArticleMedia>().AnyAsync(x => x.Id == coverId && x.DraftId == id && x.MediaType.StartsWith("image/"), ct)) throw new ValidationException("article.invalid_media");
             var title = request.Title?.Trim() ?? ""; var content = request.Content?.Trim() ?? "";
             var topic = request.Topic?.Trim() ?? ""; var summary = request.Summary?.Trim() ?? "";
@@ -77,7 +77,7 @@ public static class ArticleEndpoints
         }).AddEndpointFilter<SecureMutationFilter>();
         group.MapPut("/{id:guid}/publication", async (Guid id, ArticlePublication request, SangRentalDbContext db, ICatalogFleetActorSource actors, CancellationToken ct) =>
         {
-            var actor = actors.GetRequiredActor(); if (!actor.IsAdmin) return Results.Forbid();
+            var actor = actors.GetRequiredActor();
             await using var transaction = await db.Database.BeginTransactionAsync(ct); await LockAsync(db, ct);
             var article = await db.Set<Article>().SingleOrDefaultAsync(x => x.Id == id, ct);
             if (article is null) return Results.NotFound();
@@ -88,7 +88,7 @@ public static class ArticleEndpoints
         }).AddEndpointFilter<SecureMutationFilter>();
         group.MapDelete("/{id:guid}", async (Guid id, [FromBody] ArticleDelete request, SangRentalDbContext db, ICatalogFleetActorSource actors, CancellationToken ct) =>
         {
-            var actor = actors.GetRequiredActor(); if (!actor.IsAdmin) return Results.Forbid();
+            var actor = actors.GetRequiredActor();
             await using var transaction = await db.Database.BeginTransactionAsync(ct); await LockAsync(db, ct);
             var article = await db.Set<Article>().SingleOrDefaultAsync(x => x.Id == id, ct);
             if (article is null) { await transaction.CommitAsync(ct); return Results.NoContent(); }
@@ -101,7 +101,7 @@ public static class ArticleEndpoints
         }).AddEndpointFilter<SecureMutationFilter>();
         group.MapPost("/bulk-delete", async (ArticleBulkDelete request, SangRentalDbContext db, ICatalogFleetActorSource actors, CancellationToken ct) =>
         {
-            var actor = actors.GetRequiredActor(); if (!actor.IsAdmin) return Results.Forbid();
+            var actor = actors.GetRequiredActor();
             if (request.Items is null || request.Items.Length is < 1 or > 100 || request.Items.Any(x => x is null || x.Id == Guid.Empty || string.IsNullOrWhiteSpace(x.Version) || x.Version.Length > 64)
                 || request.Items.Select(x => x.Id).Distinct().Count() != request.Items.Length) throw new ValidationException("article.invalid_delete");
             await using var transaction = await db.Database.BeginTransactionAsync(ct); await LockAsync(db, ct);
@@ -118,7 +118,15 @@ public static class ArticleEndpoints
             db.RemoveRange(media); await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct); return Results.NoContent();
         }).AddEndpointFilter<SecureMutationFilter>();
-        app.MapGet("/api/articles", async (SangRentalDbContext db, CancellationToken ct) => Results.Ok(await db.Set<Article>().AsNoTracking().Where(x => x.IsPublished && x.Slug != null).OrderBy(x => x.DisplayOrder).Select(x => new { x.Title, x.Slug, x.Summary, x.Topic, x.CoverMediaId }).Take(12).ToListAsync(ct))).AllowAnonymous();
+        app.MapGet("/api/articles", async (SangRentalDbContext db, CancellationToken ct) =>
+        {
+            var rows = await db.Set<Article>().AsNoTracking().Where(x => x.IsPublished && x.Slug != null).OrderBy(x => x.DisplayOrder)
+                .Select(x => new { x.Title, x.Slug, x.Summary, x.Topic, x.CoverMediaId,
+                    PublishedAtUtc = db.Set<CatalogFleetAuditEvent>().Where(a => a.EntityType == "Article" && a.EntityId == x.Id && a.ActionCode == "Published").Max(a => (DateTime?)a.OccurredAtUtc) })
+                .Take(12).ToListAsync(ct);
+            return Results.Ok(rows.Select(x => new { x.Title, x.Slug, x.Summary, x.Topic, x.CoverMediaId,
+                PublishedAtUtc = x.PublishedAtUtc.HasValue ? DateTime.SpecifyKind(x.PublishedAtUtc.Value, DateTimeKind.Utc) : (DateTime?)null }));
+        }).AllowAnonymous();
         app.MapGet("/api/articles/{slug}", async (string slug, SangRentalDbContext db, CancellationToken ct) =>
         {
             var article = await db.Set<Article>().AsNoTracking().SingleOrDefaultAsync(x => x.IsPublished && x.Slug == slug, ct);
@@ -126,7 +134,11 @@ public static class ArticleEndpoints
             var content = article.Content.StartsWith(CatalogRichText.Prefix, StringComparison.Ordinal)
                 ? CatalogRichText.ForPublic(article.Content)![CatalogRichText.Prefix.Length..]
                 : System.Net.WebUtility.HtmlEncode(article.Content);
-            return Results.Ok(new { article.Title, article.Slug, article.Topic, article.SeoTitle, article.SeoDescription, content });
+            var publishedAt = await db.Set<CatalogFleetAuditEvent>().AsNoTracking()
+                .Where(a => a.EntityType == "Article" && a.EntityId == article.Id && a.ActionCode == "Published")
+                .MaxAsync(a => (DateTime?)a.OccurredAtUtc, ct);
+            return Results.Ok(new { article.Title, article.Slug, article.Topic, article.SeoTitle, article.SeoDescription, content,
+                PublishedAtUtc = publishedAt.HasValue ? DateTime.SpecifyKind(publishedAt.Value, DateTimeKind.Utc) : (DateTime?)null });
         }).AllowAnonymous();
         group.MapPost("/", async (ArticleCreate request, SangRentalDbContext db, ICatalogFleetActorSource actors, CancellationToken ct) =>
         {
@@ -152,7 +164,6 @@ public static class ArticleEndpoints
                 seoDescription = elements.Length <= 155 ? plain : plain[..elements[155]].TrimEnd();
             }
             var actor = actors.GetRequiredActor();
-            if (!actor.IsAdmin) return Results.Forbid();
             if (request.CoverMediaId is { } coverId && !await db.Set<ArticleMedia>().AnyAsync(x => x.Id == coverId && x.DraftId == request.Id && x.CreatedByReference == actor.Reference && x.MediaType.StartsWith("image/"), ct)) throw new ValidationException("article.invalid_media");
             var contentDocument = new HtmlParser().ParseDocument(safeContent[CatalogRichText.Prefix.Length..]);
             var localMediaIds = contentDocument.QuerySelectorAll("img[src],video[src]")
@@ -187,7 +198,6 @@ public static class ArticleEndpoints
         group.MapPut("/order", async (ArticleMove request, SangRentalDbContext db, ICatalogFleetActorSource actors, CancellationToken ct) =>
         {
             var actor = actors.GetRequiredActor();
-            if (!actor.IsAdmin) return Results.Forbid();
             if (request.Items is null || request.Items.Length == 0 || request.Items.Length > 10000 || request.Items.Any(x => x is null))
                 throw new ValidationException("article.invalid_order");
             await using var transaction = await db.Database.BeginTransactionAsync(ct);

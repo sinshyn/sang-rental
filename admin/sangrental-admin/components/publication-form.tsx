@@ -39,7 +39,7 @@ export function PublicationForm({ kind, id, embedded = false, pricing, images }:
     {details && <><form id={formId} onSubmit={submit} /><div className="space-y-4"><Input form={formId} label={embedded ? "Tên mẫu xe" : "Tên hiển thị tiếng Việt"} name="name" required maxLength={kind === "models" ? 200 : 160} defaultValue={details.name} />
       {embedded && <><Input label="Loại xe" value={details.categoryName ?? "Không có dữ liệu"} readOnly hint="Không thể thay đổi tại đây." /><Input label="Hãng xe" value={details.brandName ?? "Không có dữ liệu"} readOnly hint="Không thể thay đổi tại đây." /></>}</div>
       {pricing}<div className="space-y-4">
-      {kind === "models" && <Input form={formId} label="Tóm tắt" name="summary" maxLength={1000} defaultValue={details.summary ?? ""} />}
+      {kind === "models" && <Input form={formId} label="Phù hợp" name="summary" maxLength={1000} defaultValue={details.summary ?? ""} />}
       <RichTextEditor form={formId} name="description" initialValue={details.description ?? ""} owner={{ kind: kind === "models" ? "model" : "category", id }} onPendingChange={setUploadPending} />
       </div>{images}<div className="space-y-4">
       {kind === "categories" && <Input form={formId} label="Lý do kiểm duyệt" name="reason" required maxLength={1000} />}

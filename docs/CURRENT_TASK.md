@@ -2263,3 +2263,696 @@
 
 - User authorized retaining minimal SePay webhook deduplication markers without name/email/order contents/amount after customer deletion. Customer deletion still not implemented: design needs atomic serialization with webhook processing, safe cleanup of private document objects and outbox, blocking unresolved transactions/rentals/refunds, concurrency and authorization tests, and a migration review. No customer records deleted or migrations applied.
 
+
+
+## Chatbot Gemini trang ch? ? 26/12/2026
+
+- Tr?ng th?i: IN_PROGRESS. M?c ti?u: t? v?n gi? m? c?a v? m?u xe theo nhu c?u b?ng d? li?u c?ng khai, qua Gemini ph?a server.
+- ?? th?m giao di?n chat, API server gi? kh?a, ??c c?i ??t v? catalog c?ng khai, gi?i h?n ??u v?o/t?c ?? theo ti?n tr?nh v? x? l? khi d? li?u ho?c Gemini kh?ng s?n s?ng; c?nh b?o g?i n?i dung t?i Google. Kh?ng th?m package hay s?a database.
+- File: frontend/src/app/api/chat/route.ts, frontend/src/components/home/home-chat.tsx, frontend/src/messages/chat.json, frontend/src/app/page.tsx, frontend/.env.example, docs/CURRENT_TASK.md.
+- TypeScript, ESLint m?c ti?u v? production build frontend PASS. Ch?a ki?m th? Gemini th?t, browser, ?? ch?nh x?c c?u tr? l?i hay mi?n ph?/quota c?a d? ?n; c?n API key do ng??i d?ng c?u h?nh. API c?ng khai kh?ng c? tr??ng ri?ng s? ch?/ph?n kh?i; hi?n ch? d?ng t?m t?t c?ng b?. Danh m?c tr?n 50 m?u s? b?o kh?ng kh? d?ng ?? tr?nh thi?u d? li?u. Gi?i h?n t?c ?? trong b? nh? kh?ng ?? b?o v? tri?n khai nhi?u instance.
+- Ti?p theo: x?c minh Gemini, browser v? c?c t?nh hu?ng th?c t? sau khi c?u h?nh kh?a; b? sung ngu?n d? li?u c? c?u tr?c, ph?n trang v? gi?i h?n t?p trung n?u c?n v?n h?nh.
+
+### Sửa chữ và vị trí chatbot
+- Trạng thái: IN_PROGRESS; đã khôi phục tiếng Việt trong giao diện và chỉ dẫn Gemini, xếp nút chatbot dưới nút điện thoại trong nhóm liên hệ bên phải.
+- File: frontend/src/messages/chat.json, frontend/src/app/api/chat/route.ts, frontend/src/components/home/home-chat.tsx, floating-contact.tsx, frontend/src/app/page.tsx. Không thêm package.
+- Kiểm thử: TypeScript và ESLint các file liên quan PASS. Chưa kiểm tra giao diện trình duyệt hoặc kết nối Gemini thực tế; cần xác minh các phần này.
+
+- Biểu tượng chatbot: đã thêm ảnh người dùng cung cấp tại frontend/public/chatbot.webp và dùng làm nút mở chatbot; khi mở vẫn hiển thị dấu đóng. TypeScript và ESLint component PASS; chưa kiểm tra trực quan trên trình duyệt. Không thêm package.
+- Đã bỏ nền và khung tròn của nút, tăng ảnh chatbot lên 80 px. ESLint component PASS; chưa kiểm tra trực quan trên trình duyệt.
+- Đã thay biểu tượng chatbot bằng ảnh màu xanh do người dùng cung cấp, dùng tên tệp mới để tránh ảnh cũ trong cache; chưa kiểm tra trực quan trên trình duyệt.
+- Tăng kích thước ảnh chatbot lên 112 px theo yêu cầu; chưa kiểm tra trực quan trên trình duyệt.
+- Tăng ảnh chatbot lên 128 px và thêm biểu tượng tin nhắn trên nút mở; chưa kiểm tra trực quan trên trình duyệt.
+- Thay biểu tượng tin nhắn nhỏ bằng bong bóng lời chào cạnh robot theo mẫu người dùng; chưa kiểm tra trực quan trên trình duyệt.
+- Dịch nút chatbot và bong bóng sang trái 24 px để tránh ảnh bị cắt ở mép phải; chưa kiểm tra trực quan trên trình duyệt.
+- Điều chỉnh nút điện thoại: nền 44 px, biểu tượng 28 px; ảnh Zalo người dùng gửi chưa có đường dẫn tệp để sử dụng, cần người dùng cung cấp tệp hoặc đường dẫn. Chưa kiểm tra trực quan trình duyệt.
+- Đã nhận tệp ảnh Zalo và thay nút Zalo bằng ảnh tại frontend/public/social-icons/zalo.webp; giữ liên kết hiện có. Chưa kiểm tra trực quan trình duyệt.
+- Đã căn nút điện thoại và Zalo cùng kích thước 50 px; chưa kiểm tra trực quan trên trình duyệt.
+- Giữ vùng bấm điện thoại 50 px, thu nền xanh còn 44 px và tăng biểu tượng lên 32 px; chưa kiểm tra trực quan trên trình duyệt.
+- Đã thay ảnh chatbot bằng aichatbot.webp người dùng cung cấp; ẩn lời chào dưới 1024 px, áp dụng chuyển động fa-shake trên mobile/tablet khi không bật giảm chuyển động. Chưa kiểm tra trực quan trình duyệt.
+- Tăng kích thước biểu tượng điện thoại từ 32 lên 36 px; chưa kiểm tra trực quan trên trình duyệt.
+- Bật chuyển động fa-shake cho ảnh chatbot cả trên desktop, vẫn tôn trọng tùy chọn giảm chuyển động; chưa kiểm tra trực quan trên trình duyệt.
+
+### Sửa lỗi hydration thẻ xe
+- Trạng thái: IN_PROGRESS. Truyền trạng thái BOOKING_UI_ENABLED từ server vào thẻ xe trên trang chủ và danh mục để server và client render cùng nút đặt xe; không thay đổi quyền hoặc chính sách đặt xe.
+- File: frontend/src/app/page.tsx, frontend/src/components/home/home-fleet.tsx, frontend/src/components/catalog/catalog-card.tsx, catalog-list.tsx.
+- Kiểm thử: TypeScript và ESLint các file liên quan PASS. Chưa tái kiểm tra trình duyệt hoặc luồng đặt xe thực tế.
+
+### Quản trị hai ô ưu đãi trang chủ
+- Trạng thái: IN_PROGRESS. Đã bổ sung cấu hình nhãn, tiêu đề, mô tả cho từng ô trong Cài đặt hệ thống; API công khai trả nội dung và trang chủ hiển thị, để trống dùng mặc định. Đây là nội dung hiển thị, không tự áp dụng giảm giá.
+- File: backend/SangRental.Domain/CatalogFleet/SystemSettings.cs, backend/SangRental.Infrastructure/Persistence/SangRentalDbContext.cs và Migrations/20261227010000_HomeOfferSettings.cs, SangRentalDbContextModelSnapshot.cs, backend/SangRental.Api/SystemSettingsEndpoints.cs, admin/sangrental-admin/components/system-settings.tsx, frontend/src/lib/catalog/api.ts, frontend/src/components/home/home-offers.tsx, frontend/src/app/page.tsx. Không thêm package.
+- Kiểm thử: build API PASS 0 lỗi/cảnh báo; frontend và admin TypeScript PASS; ESLint các file liên quan PASS. Công cụ tạo migration tự động không build được với output mặc định; migration được viết thủ công, chưa xác minh tạo SQL hoặc áp dụng. Chưa thử SQL, API, phân quyền, CSRF, concurrency hoặc trình duyệt.
+- Blocker: chưa áp dụng migration vì quy định không tự cập nhật database. Cần xác định database test được phép, kiểm tra SQL/migration, được người dùng cho phép áp dụng rồi xác minh lưu/đọc, quyền, CSRF và xung đột; không khởi động API mới trỏ database chưa migrate vì các truy vấn cài đặt sẽ lỗi.
+- Đã làm mới phần giới thiệu và hai ô ưu đãi theo mẫu: màu kem/cam và xanh biển, nhãn, biểu tượng phương tiện và nút nổi bật; giữ nội dung cấu hình, không đưa mức giảm chưa được xác nhận. File frontend/src/components/home/home-offers.tsx; TypeScript và ESLint mục tiêu PASS. Chưa kiểm tra trực quan trên trình duyệt; cấu hình Admin vẫn chờ migration và kiểm thử như trên.
+- Điều chỉnh tiếp theo mẫu: thêm hình minh họa cầu, thẻ ưu đãi tỷ lệ lệch, huy hiệu và ảnh xe từ danh mục nếu có; chưa đưa các tỷ lệ giảm chưa được duyệt. File frontend/src/components/home/home-offers.tsx, frontend/src/app/page.tsx, frontend/public/images/offers-bridge.png. Production build và ESLint PASS; chưa đối chiếu trực quan trình duyệt hoặc kiểm tra dữ liệu thực tế. Cấu hình Admin vẫn chờ migration và kiểm thử.
+- Người dùng xác nhận 5%/20% trong ảnh là minh họa, Admin cấu hình. Đã dựng lại thẻ theo mẫu với hình xe tạo mới, huy hiệu hiện tỷ lệ đọc từ nội dung Admin khi có, dải thông tin và tiêu đề hai màu; không tự tạo chính sách giá. File home-offers.tsx, home-offers.json, page.tsx, public/images/offer-scooter.png và offer-car.png. Production build, TypeScript và ESLint PASS; chưa kiểm tra trực quan, chưa giống nguyên mẫu từng chi tiết, cấu hình vẫn chờ migration và kiểm thử thực tế.
+- Khôi phục ba chuỗi tiếng Việt bị ghi thành dấu hỏi trong home-offers.json; kiểm tra các chuỗi này bằng Node PASS. Chưa kiểm tra trực quan sau khi sửa.
+- Người dùng đồng ý hiển thị 5% và 20% như mẫu công khai. Đã thêm trường phần trăm riêng cho từng ô ở Admin và API, trang chủ đọc trường tương ứng; chưa cấu hình thì hiển thị 5%/20% có nhãn mức giảm mẫu. Admin có thể dùng {percent} trong tiêu đề/mô tả để đồng bộ số. Chỉ khi chỉnh trường tương ứng mới lưu, không tự lưu mẫu khi thay cài đặt khác. Các giá trị này chỉ là nội dung hiển thị, không tự áp dụng vào đặt xe; voucher cấu hình riêng. Đã sửa nhãn tiếng Việt Admin.
+- Đã bổ sung hai cột nullable trong migration chưa áp dụng; build API PASS, frontend production build PASS, Admin TypeScript và ESLint PASS. Chưa kiểm tra SQL/migration, luồng lưu/đọc thực tế, ủy quyền, CSRF, concurrency và browser. Cần người dùng xác nhận database test và cho phép áp dụng migration trước khi kiểm thử; không khởi động API mới với database chưa migration.
+- Tiếp tục sau khi người dùng cho phép trên sangtest: đã xác minh SQL local 127.0.0.1:1436, chỉ pending 20261227010000_HomeOfferSettings, áp migration thành công và xác nhận không còn migration chờ. Kiểm thử EF lưu/đọc phần trăm bằng giao dịch hoàn tác PASS, stale rowversion bị từ chối PASS, xác nhận không còn dữ liệu tổng hợp PASS; API public GET, từ chối anonymous/Staff và thiếu CSRF PASS. File test tests/SangRental.Identity.Integration/HomeOfferTests.cs, Program.cs. Không thay dữ liệu cấu hình thật. Chưa kiểm thử lưu API có CSRF hợp lệ, concurrency qua HTTP, browser hoặc chạy lại dịch vụ local phiên bản mới; trạng thái IN_PROGRESS.
+- Theo yêu cầu, cập nhật câu chữ mặc định, 3 gạch đầu dòng, huy hiệu và nút gần ảnh mẫu; phần trăm vẫn lấy từ Admin, có thông báo đây là nội dung minh họa vì người dùng xác nhận mức mẫu và chưa xác minh tự áp dụng. File frontend/src/components/home/home-offers.tsx, frontend/src/messages/home-offers.json. Frontend production build và ESLint PASS; chưa đối chiếu trực quan browser, chưa xác minh nội dung ưu đãi thực tế hoặc hành vi tự động áp dụng.
+- Đã đặt hình xe và danh sách mô tả thành hai cột riêng để tránh hình đè chữ; ESLint component PASS, chưa kiểm tra trực quan trên trình duyệt.
+- Khôi phục khối bốn đặc quyền miễn phí đã vô tình bị bỏ, dùng nội dung theo hình người dùng cung cấp; giữ các ô ưu đãi hiện tại. ESLint component và TypeScript PASS, chưa kiểm tra trực quan trên trình duyệt.
+- Theo đính chính, đã phục hồi nội dung bốn đặc quyền đúng phiên bản trước khi thay đổi (HEAD), thay vì nội dung mới; đối chiếu 15 chuỗi với bản gốc PASS và ESLint component PASS. Chưa kiểm tra trực quan trên trình duyệt.
+- Bỏ dải bốn mục Nhiều dòng xe/Thông tin rõ ràng/Tư vấn trực tiếp/Lựa chọn linh hoạt theo yêu cầu; giữ khối bốn đặc quyền cũ.
+
+### Giao diện và câu hỏi gợi ý chatbot
+- Trạng thái: IN_PROGRESS. Đã thiết kế lại khung chat theo mẫu, thêm nút gửi nhanh câu hỏi tìm xe, giờ mở cửa, tư vấn lịch trình và nút tập trung ô nhập; giữ cảnh báo dữ liệu và xử lý lỗi. Có khóa gửi đồng thời và tự cuộn đến tin nhắn.
+- File: frontend/src/components/home/home-chat.tsx, frontend/src/messages/chat.json. Không thêm package.
+- Kiểm thử: ESLint component, TypeScript và frontend production build PASS. Chưa kiểm tra giao diện desktop/mobile trên trình duyệt, chưa kiểm tra gửi gợi ý thực tế với Gemini và API catalog; frontend local không chạy tại thời điểm kiểm tra. Cần xác minh các hành vi này trước khi đánh dấu hoàn tất.
+- Lỗi câu hỏi tiếp theo: chưa xác định được nguyên nhân cụ thể từ ảnh vì frontend trước đó gộp mọi lỗi. Đã phân biệt giới hạn yêu cầu và thiếu dữ liệu, trả HTTP 429 khi Gemini báo 429, thêm thử lại và chỉ đưa lượt thành công vào lịch sử gửi tiếp. ESLint và TypeScript PASS; chưa tái hiện hoặc thử Gemini thực tế. Cần kiểm tra HTTP/error code ở môi trường đang chạy; giới hạn model response quá 1000 ký tự và rate limit 10 yêu cầu/phút theo tiến trình vẫn là giới hạn hiện tại.
+- Đã làm dịu màu khung chat: đầu trang xanh trầm, nền hội thoại trung tính và bong bóng màu nhạt; ESLint component PASS. Chưa kiểm tra trực quan trên trình duyệt.
+- Thêm chấm xanh trang trí cạnh dòng Trợ lý ảo SangRental; không kiểm tra trạng thái kết nối thực tế. Chưa kiểm tra trực quan trên trình duyệt.
+- Đổi nền hội thoại sang hồng nhạt, tin nhắn khách nền hồng chữ trắng, tin nhắn AI nền trắng chữ đen. ESLint component PASS; chưa kiểm tra trực quan trên trình duyệt.
+- Thống nhất tông hồng cho tiêu đề, cảnh báo, nút gợi ý và ô nhập chat; ESLint component PASS, chưa kiểm tra trực quan trên trình duyệt.
+
+## Điều chỉnh Back to top và khung chat — 27/12/2026
+
+- Trạng thái: COMPLETED. Ẩn Back to top khi khung chat mở; thu gọn phần đầu để tăng không gian nội dung.
+- File: frontend/src/components/home/floating-contact.tsx, frontend/src/components/home/home-chat.tsx. Không thêm package.
+- Kiểm thử: ESLint mục tiêu và TypeScript frontend thành công. Chưa kiểm tra trực quan trên trình duyệt; nên xác minh trên màn hình nhỏ và khi cuộn trang.
+- Không còn bước triển khai bắt buộc; bước tiếp theo là kiểm tra trực quan nếu có trình duyệt phù hợp.
+
+## Lời chào chatbot — 27/12/2026
+
+- Trạng thái: COMPLETED. Đổi lời chào thành “Bạn cần thuê xe? Hỏi mình nhé!” và thiết kế lại bong bóng cùng biểu tượng tin nhắn.
+- File: frontend/src/messages/chat.json, frontend/src/components/home/home-chat.tsx; không thêm package.
+- Kiểm thử: ESLint component thành công; chưa kiểm tra trực quan trên trình duyệt. Bước tiếp theo: kiểm tra giao diện desktop khi có trình duyệt phù hợp.
+
+## Màu bong bóng lời chào — 27/12/2026
+
+- Trạng thái: COMPLETED. Đổi nền bong bóng sang hồng nhạt, chữ đen và biểu tượng tông hồng.
+- File: frontend/src/components/home/home-chat.tsx; không thêm package.
+- Kiểm thử: ESLint component thành công; chưa kiểm tra trực quan trên trình duyệt.
+
+## Font giá xe — 27/12/2026
+
+- Trạng thái: COMPLETED. Đổi font của .type-price sang Onest và giữ độ đậm 900.
+- File: frontend/src/app/globals.css, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: xác minh quy tắc CSS và font Onest hỗ trợ weight 900; chưa kiểm tra trực quan trên trình duyệt.
+
+## Tăng kích thước giá xe — 27/12/2026
+
+- Trạng thái: COMPLETED. Tăng giá trên card đội xe từ 20px lên 22px, giữ font Onest và độ đậm 900.
+- File: frontend/src/app/globals.css, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: xác minh quy tắc CSS; chưa kiểm tra trực quan hoặc xuống dòng trên trình duyệt.
+
+## Nhãn nổi bật card xe — 27/12/2026
+
+- Trạng thái: COMPLETED. Thiết kế nhãn nổi bật theo ảnh tham khảo với chuyển màu cam–đỏ, viền sáng, icon vương miện và dấu phân cách; áp dụng cho card xe.
+- File: frontend/src/components/catalog/catalog-card.tsx, frontend/src/app/globals.css, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint component và TypeScript thành công; chưa kiểm tra trực quan trên trình duyệt.
+
+## Album khách hàng desktop — 27/12/2026
+
+- Trạng thái: IN_PROGRESS. Đã chỉnh lại vị trí cố định tám ô desktop theo ảnh mẫu; phần còn lại mở bằng nút dùng số ảnh thực tế. Ít ảnh dùng lưới đơn giản; giữ mobile/tablet và trình xem ảnh.
+- File: frontend/src/components/home/customer-album.tsx, frontend/src/messages/album.json, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint component và TypeScript thành công. Chưa kiểm tra trực quan: công cụ trình duyệt không khả dụng; cần đối chiếu bố cục thực tế với ảnh mẫu.
+
+## Sửa lưới album desktop bị co — 27/12/2026
+
+- Trạng thái: IN_PROGRESS. Loại bỏ quy tắc grid-rows-3 ghi đè chiều cao ba hàng, khiến ảnh bị co; giữ bố cục các ô theo ảnh mẫu.
+- File: frontend/src/components/home/customer-album.tsx, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint component và TypeScript thành công; kiểm tra CSS build xác nhận grid-rows-3 từng ghi đè chiều cao. Chưa xác minh trực quan do công cụ trình duyệt không khả dụng.
+
+## Icon máy ảnh trên nút album — 27/12/2026
+
+- Trạng thái: COMPLETED. Thêm icon máy ảnh Font Awesome trước chữ trên nút xem thêm ảnh.
+- File: frontend/src/components/home/customer-album.tsx, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint component thành công; chưa kiểm tra trực quan trên trình duyệt.
+
+## Cân bằng album trên tablet — 27/12/2026
+
+- Trạng thái: COMPLETED. Phân bổ ảnh theo cột riêng trên mobile/tablet; với tablet khi dư một ảnh, hiển thị ảnh cuối thành hàng riêng để giảm khoảng trống, giữ tỷ lệ ảnh xen kẽ và desktop.
+- File: frontend/src/components/home/customer-album.tsx, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint component và TypeScript thành công; chưa kiểm tra trực quan trên trình duyệt.
+
+## Bố cục ảnh album bất cân xứng — 27/12/2026
+
+- Trạng thái: COMPLETED. Điều chỉnh album mobile/tablet thành lưới hai hoặc ba cột với tỷ lệ ảnh xen kẽ, giữ desktop và trình xem ảnh.
+- File: frontend/src/components/home/customer-album.tsx, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint component và TypeScript thành công; chưa kiểm tra trực quan trên trình duyệt.
+
+## Album khách hàng trên mobile và tablet — 27/12/2026
+
+- Trạng thái: COMPLETED. Thay lưới lệch hàng trên mobile/tablet bằng dải ảnh cuộn ngang, có điểm dừng theo ảnh; giữ bố cục desktop và trình xem ảnh.
+- File: frontend/src/components/home/customer-album.tsx, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint component và TypeScript thành công; chưa kiểm tra trực quan và thao tác vuốt trên thiết bị hoặc trình duyệt.
+
+## Lưới album khách hàng — 27/12/2026
+
+- Trạng thái: COMPLETED. Đổi album mobile/tablet sang lưới ảnh đồng đều: hai cột trên mobile, ba cột trên tablet; một ảnh được căn giữa. Giữ bố cục desktop và trình xem ảnh.
+- File: frontend/src/components/home/customer-album.tsx, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint component và TypeScript thành công; chưa kiểm tra trực quan trên trình duyệt.
+
+## Đơn vị giá trên card xe — 27/12/2026
+
+- Trạng thái: COMPLETED. Đổi đơn vị giá trên card xe từ VND sang đ, giữ cách định dạng số và các nơi khác.
+- File: frontend/src/components/catalog/catalog-card.tsx, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint component thành công; chưa kiểm tra trực quan trên trình duyệt.
+
+## Chuyển phần phí giao xe — 27/12/2026
+
+- Trạng thái: COMPLETED. Chuyển component phí giao xe từ trang system-settings sang booking-locations; giữ nguyên component, API và phân quyền.
+- File: admin/sangrental-admin/app/(admin)/system-settings/page.tsx, admin/sangrental-admin/app/(admin)/booking-locations/page.tsx, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint hai trang và TypeScript admin thành công; chưa kiểm tra trực quan hoặc lưu dữ liệu trên trình duyệt.
+
+## Đổi tiêu đề đội xe — 27/12/2026
+
+- Trạng thái: COMPLETED. Đổi tiêu đề thành “Các mẫu xe được yêu thích nhất”.
+- File: frontend/src/messages/home-hero.json, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: kiểm tra JSON hợp lệ; chưa kiểm tra trực quan trên trình duyệt.
+## Giao diện đăng ký tư vấn và ảnh quản trị — 27/12/2026
+
+- Trạng thái: IN_PROGRESS. Đã dựng giao diện hai cột, giữ luồng gửi tư vấn; thêm lựa chọn tải, thay và bỏ ảnh trong cài đặt hệ thống, dùng ảnh mặc định khi chưa chọn.
+- Người dùng cho phép áp dụng migration đang chờ trên sangtest. Đã xác minh đích `sangtest` tại 127.0.0.1:1436: chỉ `20261227020000_InquiryImage` đang chờ; đã áp dụng thành công, không còn migration chờ. Không cập nhật database khác.
+- File: frontend/src/components/catalog/inquiry-form.tsx, frontend/src/messages/inquiry.json, frontend/src/app/page.tsx, frontend/src/lib/catalog/api.ts, admin/sangrental-admin/components/system-settings.tsx, backend/SangRental.Api/SystemSettingsEndpoints.cs, backend/SangRental.Domain/CatalogFleet/SystemSettings.cs, backend/SangRental.Infrastructure/Persistence/SangRentalDbContext.cs, Migrations/SangRentalDbContextModelSnapshot.cs và migration mới. Không thêm package.
+- Kiểm thử: build API và runner thành công; build frontend, ESLint mục tiêu và TypeScript frontend/admin thành công. Trên sangtest: lưu/đọc đường dẫn ảnh giả trong transaction và rollback, xác nhận dữ liệu giả không còn; kiểm tra phiên bản cũ, đọc API công khai, từ chối anonymous/staff và thiếu CSRF đều đạt. HTTP tải ảnh thành công với storage trong bộ nhớ; ảnh chưa lưu cài đặt bị từ chối truy cập và không lưu lại ảnh thử. Chưa kiểm thử browser hoặc lưu/thay ảnh qua HTTP với storage thực tế.
+- Tiếp theo: xác minh tải/lưu/thay ảnh qua HTTP và giao diện responsive; không dùng dữ liệu thật làm fixture.
+## Tạm ẩn chỉnh sửa ưu đãi trong admin — 27/12/2026
+
+- Trạng thái: COMPLETED. Ẩn phần chỉnh nội dung hai ô ưu đãi trong cài đặt admin; khi lưu cài đặt khác, không gửi cập nhật các trường ưu đãi. Giữ nguyên phần ưu đãi trên trang chủ và dữ liệu đã lưu.
+- File: admin/sangrental-admin/components/system-settings.tsx. Không thêm package hoặc cập nhật database.
+- Kiểm thử: ESLint mục tiêu và TypeScript admin thành công; chưa kiểm tra trực quan trên trình duyệt.
+## Giao diện logo trong cài đặt admin — 27/12/2026
+
+- Trạng thái: COMPLETED. Hiển thị nút xóa trên ảnh khi hover hoặc focus; sau khi xóa hiện khung dấu cộng để chọn logo mới. Trên màn hình nhỏ nút xóa luôn hiển thị. Thay đổi chỉ áp dụng sau khi lưu cài đặt.
+- File: admin/sangrental-admin/components/system-settings.tsx. Không thêm package hoặc cập nhật database.
+- Kiểm thử: ESLint mục tiêu và TypeScript admin thành công; chưa kiểm tra trực quan trên trình duyệt.
+## Giao diện cấu hình phí giao xe — 27/12/2026
+
+- Trạng thái: COMPLETED. Chia các mức thành khung riêng, giải thích giới hạn và mức cuối, hiển thị khoảng cách theo mức trước và làm rõ thao tác thêm, xóa, lưu; giữ nguyên cách tính và API.
+- File: admin/sangrental-admin/components/delivery-fee-settings.tsx. Không thêm package hoặc cập nhật database.
+- Kiểm thử: ESLint mục tiêu và TypeScript admin thành công; chưa kiểm tra trực quan trên trình duyệt.
+## Căn hàng ô phí giao xe — 27/12/2026
+
+- Trạng thái: COMPLETED. Căn ô khoảng cách không giới hạn và ô phí theo cùng khoảng cách nhãn và chiều cao.
+- File: admin/sangrental-admin/components/delivery-fee-settings.tsx. ESLint mục tiêu thành công; chưa kiểm tra trực quan trên trình duyệt.
+## Tiêu đề bảng yêu cầu liên hệ — 27/12/2026
+
+- Trạng thái: COMPLETED. Thêm nền xanh nhạt và đường phân cách cho hàng tiêu đề, căn khoảng cách các ô với nội dung.
+- File: admin/sangrental-admin/components/inquiry-list.tsx. ESLint mục tiêu thành công; chưa kiểm tra trực quan trên trình duyệt. Không thêm package.
+## Thống nhất bảng nghiệp vụ admin — 27/12/2026
+
+- Trạng thái: COMPLETED. Dùng kiểu chung cho các bảng nghiệp vụ admin: khung bo góc, viền, tiêu đề nền xám nhạt, khoảng cách và đường phân cách; giữ cột, bộ lọc và thao tác của từng bảng. Không thay đổi các trang demo bị chặn.
+- File: admin/sangrental-admin/app/globals.css và các component bảng nghiệp vụ trong admin/sangrental-admin/components. Không thêm package, không thay đổi database.
+- Kiểm thử: ESLint mục tiêu, TypeScript và production build admin thành công. Build đầu bị chặn tải Google Fonts; build lại có mạng thành công. Chưa kiểm tra trực quan trên trình duyệt hoặc từng bộ lọc responsive.
+## Mở rộng quyền trang admin — 27/12/2026
+
+- Trạng thái: IN_PROGRESS. Người dùng đã xác nhận thay đổi chính sách: nhân viên và quản lý được thực hiện mọi thao tác trên trang được cấp, kể cả thanh toán, hoàn tiền và phân quyền. Đây là thay đổi đối với giới hạn trong đặc tả cũ; chưa được triển khai đầy đủ.
+- Đã thêm quyền `page.employees` ở danh sách cấp quyền, menu và API; cấp quyền này cho phép quản lý tài khoản nhân viên, kể cả phân quyền; vẫn bảo vệ tài khoản Admin. Kiểm thử quyền, CSRF, concurrency, thu hồi phiên, audit trên sangtest thành công; fixture tài khoản giả được dọn. Các trang khác chưa triển khai.
+- File: backend/SangRental.Infrastructure/Security/AdminIdentityServices.cs, backend/SangRental.Api/AdminEmployeeEndpoints.cs, admin/sangrental-admin/config/page-permissions.ts, admin/sangrental-admin/components/layout/sidebar.tsx, tests/SangRental.Identity.Integration/PagePermissionTests.cs và AdminEmployeeTests.cs. Không migration hoặc thay đổi dữ liệu thường trực có chủ ý.
+- Tiếp theo: hoàn tất kiểm thử trang nhân viên và cleanup, sau đó ánh xạ từng trang còn lại, API liên quan và quyền nghiệp vụ, kiểm thử authorization, thu hồi quyền, concurrency và idempotency với dữ liệu giả được dọn. Không coi yêu cầu toàn bộ đã hoàn thành.
+
+## Liên kết địa chỉ Google Maps — 27/12/2026
+
+- Trạng thái: COMPLETED. Bấm địa chỉ liên hệ để mở Google Maps trong tab mới, tìm theo địa chỉ đang hiển thị; không thêm package.
+- File: frontend/src/components/home/home-contact.tsx, docs/CURRENT_TASK.md.
+- Kiểm thử: ESLint component thành công. Chưa kiểm tra trực tiếp trên trình duyệt hoặc xác minh kết quả định vị của Google Maps.
+- Bước tiếp theo: kiểm tra liên kết và vị trí thực tế trên Google Maps khi có trình duyệt.
+## Bản đồ từ link chia sẻ — 27/12/2026
+
+- Trạng thái: IN_PROGRESS. Mục tiêu: admin tiếp tục dùng link chia sẻ và bản đồ hiển thị đúng địa điểm.
+- Đã ưu tiên tên địa điểm hoặc truy vấn trong URL Google Maps thay cho tọa độ khi có; vẫn dự phòng tọa độ và giữ xác thực redirect. Bấm địa chỉ mở link chia sẻ gốc đã kiểm tra.
+- File: frontend/src/lib/catalog/google-map.ts, frontend/src/components/home/home-contact.tsx, frontend/src/app/page.tsx, frontend/tests/google-map.test.mjs; không thêm package.
+- Kiểm thử: node tests/google-map.test.mjs và ESLint các file frontend liên quan thành công. Chưa truy cập được link thực tế từ môi trường này, chưa xác minh browser, tên địa điểm hoặc kết quả nhúng Google; tên tìm kiếm có thể không xác định duy nhất địa điểm.
+- Bước tiếp theo: kiểm tra link người dùng cung cấp trên môi trường có mạng và xác minh vị trí; điều chỉnh tiếp nếu Google vẫn không xác định đúng.
+## Lời nhắn bong bóng chat — 27/12/2026
+
+- Trạng thái: COMPLETED. Đổi lời nhắn thành “Để mình giúp bạn chọn xe!” và dùng biểu tượng Font Awesome Weixin.
+- File: frontend/src/components/home/home-chat.tsx, frontend/src/messages/chat.json, frontend/public/social-icons/weixin.svg, docs/CURRENT_TASK.md. Không thêm package.
+- Kiểm thử: ESLint component thành công; chưa kiểm tra trực quan trên trình duyệt.
+## Biểu tượng bong bóng chat — 27/12/2026
+
+- Trạng thái: COMPLETED. Bỏ nền tròn quanh biểu tượng Weixin và tăng kích thước lên 22px.
+- File: frontend/src/components/home/home-chat.tsx, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint component thành công; chưa kiểm tra trực quan trên trình duyệt.
+## Ảnh nền ưu đãi — 27/12/2026
+
+- Trạng thái: IN_PROGRESS. Đã đổi nguồn ảnh nền phần ưu đãi sang URL người dùng cung cấp; giữ lớp phủ giúp đọc chữ.
+- File: frontend/src/components/home/home-offers.tsx, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint component thành công. Môi trường không kết nối được máy chủ ảnh nên chưa xác minh tải ảnh hoặc giao diện trình duyệt; ảnh phụ thuộc máy chủ bên ngoài.
+- Tiếp theo: kiểm tra URL ảnh và bố cục desktop/mobile trên môi trường có mạng.
+## Banner ưu đãi liên kết đội xe — 27/12/2026
+
+- Trạng thái: BLOCKED. Mục tiêu: thay phần banner đầu ưu đãi bằng đúng ảnh người dùng gửi, bấm bất kỳ vị trí nào cuộn tới mục đội xe; giữ các nội dung ưu đãi bên dưới.
+- Đã xác định đích cuộn `#doi-xe` trong frontend/src/components/home/home-fleet.tsx. Ảnh trong hội thoại chưa có tệp hoặc đường dẫn truy cập được trong workspace; chưa sửa giao diện để tránh hiển thị ảnh lỗi.
+- File thay đổi: docs/CURRENT_TASK.md. Kiểm thử: chưa chạy vì chưa triển khai.
+- Bước tiếp theo: nhận đường dẫn tệp ảnh trong workspace, thêm banner và liên kết cuộn, sau đó kiểm thử.
+## Banner ưu đãi liên kết đội xe — tiếp tục
+
+- Trạng thái: COMPLETED. Đã dùng ảnh người dùng cung cấp làm banner, bỏ chữ và lớp phủ riêng trên banner; bấm bất kỳ vị trí trên ảnh sẽ cuộn tới `#doi-xe`. Giữ các thẻ ưu đãi và đặc quyền bên dưới.
+- File: frontend/src/components/home/home-offers.tsx, frontend/public/images/offer-banner.png, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint component thành công; đã đối chiếu đích cuộn và cấu hình cuộn mượt có sẵn trong code. Chưa kiểm tra trực quan và thao tác trên trình duyệt, đặc biệt ở màn hình nhỏ.
+## Bo góc banner ưu đãi — 27/12/2026
+
+- Trạng thái: COMPLETED. Bo tròn các góc banner, giữ liên kết cuộn đến đội xe.
+- File: frontend/src/components/home/home-offers.tsx, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint component thành công; chưa kiểm tra trực quan trên trình duyệt.
+## Bỏ dòng thông tin giá ở trang chủ — 27/12/2026
+
+- Trạng thái: COMPLETED. Bỏ dòng “Giá và ưu đãi được tính theo mẫu xe và thời gian thuê.” khỏi phần đầu trang chủ.
+- File: frontend/src/components/home/home-hero.tsx, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint component thành công; chưa kiểm tra trực quan trên trình duyệt.
+## Giá thuê dự kiến trên trang chủ — 27/12/2026
+
+- Trạng thái: IN_PROGRESS. Bỏ câu hướng dẫn và đoạn nội dung phí bên dưới; hiển thị dấu gạch khi chưa chọn đủ mẫu xe và thời gian, giữ giá thuê từ API báo giá backend khi lựa chọn hợp lệ.
+- File: frontend/src/components/home/home-hero.tsx, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint component thành công. Chưa xác minh báo giá thực tế với backend/database hoặc thao tác trình duyệt; giá không bao gồm phí giao nhận và chưa tự chọn voucher.
+- Bước tiếp theo: kiểm tra bằng mẫu xe và khoảng thuê có dữ liệu thật trên môi trường đang chạy.
+## Chọn lịch ở trang chủ — 27/12/2026
+
+- Trạng thái: COMPLETED. Tách ngày và giờ thành các trường riêng cho nhận và trả xe; giữ cách gửi khoảng thời gian GMT+7 đến API báo giá.
+- File: frontend/src/components/home/home-hero.tsx, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint component và TypeScript thành công. Chưa kiểm tra giao diện, thao tác lịch trên desktop/mobile hoặc báo giá thực tế qua backend; giao diện lịch và giờ vẫn phụ thuộc trình duyệt.
+## Chọn phút theo khoảng 15 phút — 27/12/2026
+
+- Trạng thái: COMPLETED. Chọn giờ 24 giờ và phút 00, 15, 30 hoặc 45 cho nhận và trả xe; khi chọn giờ mặc định phút 00.
+- File: frontend/src/components/home/home-hero.tsx, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint component và TypeScript thành công; chưa kiểm tra trực quan và tương tác trên trình duyệt.
+## Giao diện đặt nhanh theo mẫu — 27/12/2026
+
+- Trạng thái: IN_PROGRESS. Đã bố trí khung theo mẫu với các bước đánh số, lựa chọn loại xe, mẫu xe, nhận/trả, thời gian thuê, địa điểm và bảng giá. Giữ chọn phút 00/15/30/45 và liên kết xem xe hiện có.
+- Giá và đơn giá lấy từ API báo giá; hiển thị là tiền thuê dự kiến, chưa bao gồm giao nhận hoặc voucher chưa chọn. Không tạo giá hay ưu đãi mẫu.
+- File: frontend/src/components/home/home-hero.tsx, frontend/src/messages/home-hero.json, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint component thành công; TypeScript lần đầu lỗi thiếu chuỗi giao diện, đã bổ sung và chạy lại thành công. Chưa kiểm tra trực quan desktop/mobile hoặc báo giá backend thực tế.
+- Tiếp theo: kiểm tra bố cục và thao tác trên trình duyệt, đối chiếu giá với backend đang chạy.
+## Thu gọn khung đặt nhanh — 27/12/2026
+
+- Trạng thái: IN_PROGRESS. Thu gọn khoảng cách, phần giá và hai ô lịch; mỗi ô ngày có một danh sách giờ cách nhau 15 phút. Sửa ký tự tiền tệ và dấu chờ bị hiển thị thành dấu hỏi.
+- File: frontend/src/components/home/home-hero.tsx, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint component và TypeScript thành công. Chưa kiểm tra trực quan hoặc tương tác desktop/mobile; chưa xác minh báo giá với backend thực tế.
+- Tiếp theo: kiểm tra bố cục và chọn giờ trên trình duyệt theo ảnh mẫu.
+## Thứ tự đội xe trang chủ — 27/12/2026
+
+- Trạng thái: COMPLETED. Đưa mục đội xe nổi bật ngay dưới banner đầu trang, trước ưu đãi và danh mục phương tiện.
+- File: frontend/src/app/page.tsx, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint trang chủ thành công; chưa kiểm tra trực quan trên trình duyệt.
+## Card xe nổi bật theo mẫu — 27/12/2026
+
+- Trạng thái: IN_PROGRESS. Đã đổi card xe nổi bật sang ảnh nền sáng, nhãn nổi bật, giá nhấn màu cam và hai nút bo tròn Liên hệ/Đặt ngay; liên hệ giữ luồng chọn mẫu tư vấn hiện có, đặt xe vẫn theo cấu hình.
+- Không tự tạo thông số động cơ, chỗ ngồi, hộp số, nhãn khác hoặc chức năng yêu thích vì dữ liệu/luồng tương ứng chưa có trên card; chưa tái hiện toàn bộ mẫu.
+- File: frontend/src/components/catalog/catalog-card.tsx, frontend/src/components/catalog/inquiry-link.tsx, frontend/src/messages/home-hero.json, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint các component và TypeScript thành công trước chỉnh dấu phân cách tĩnh; chưa kiểm tra trực quan desktop/mobile hoặc thao tác liên hệ/đặt xe trên trình duyệt.
+- Tiếp theo: kiểm tra thực tế giao diện và luồng liên hệ/đặt xe theo cấu hình.
+## Xe nổi bật và yêu thích — 27/12/2026
+
+- Trạng thái: IN_PROGRESS. Đã bổ sung nút tim lưu/bỏ yêu thích trên trình duyệt, bộ lọc yêu thích trong danh sách xe nổi bật, lọc theo loại thực tế và danh sách cuộn có nút điều hướng. Không đồng bộ tài khoản hoặc giữa thiết bị.
+- Card hiển thị thông số đã xác minh khi có; API danh sách trả các trường số chỗ, dung tích và hộp số từ bản ghi Verified. Không tạo nhãn hoặc thông số giả, không thêm package hoặc migration.
+- File: frontend/src/components/home/home-fleet.tsx, frontend/src/components/catalog/catalog-card.tsx, frontend/src/lib/catalog/types.ts, frontend/src/messages/home-hero.json, backend/SangRental.Application/CatalogFleet/PublicCatalogContracts.cs, backend/SangRental.Infrastructure/Persistence/PublicCatalogQueryService.cs, docs/CURRENT_TASK.md.
+- Kiểm thử: ESLint, TypeScript thành công; build API --no-restore thành công 0 lỗi/cảnh báo khi dùng thư mục intermediate riêng (lần đầu lỗi quyền ghi obj cũ). Chưa kiểm thử browser/mobile, lưu/xóa và đồng bộ giữa tab, API/SQL với thông số thật hoặc đối chiếu trực quan hoàn toàn với ảnh.
+- Tiếp theo: kiểm thử browser với dữ liệu thực và API trong môi trường cho phép; xác nhận giao diện và nhãn hộp số theo dữ liệu hiện có.
+## Hai hàng xe nổi bật và biểu tượng yêu thích — 27/12/2026
+
+- Trạng thái: IN_PROGRESS. Chỉnh tim chưa chọn thành nét viền, khi yêu thích hiện tim màu; danh sách cuộn hiển thị tối đa hai hàng sản phẩm theo chiều ngang.
+- File: frontend/src/components/catalog/catalog-card.tsx, frontend/src/components/home/home-fleet.tsx, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint các component và TypeScript thành công. Chưa kiểm tra trực quan hoặc thao tác cuộn, yêu thích trên desktop/mobile.
+- Tiếp theo: kiểm tra hiển thị hai hàng và hai trạng thái tim trên trình duyệt với dữ liệu thực.
+## Sửa lại biểu tượng yêu thích — 27/12/2026
+
+- Trạng thái: IN_PROGRESS. Render trực tiếp nét viền từ hình Font Awesome để trái tim chưa chọn không bị tô đặc; tim đã chọn giữ màu đỏ. Giữ bố cục hai hàng.
+- File: frontend/src/components/catalog/catalog-card.tsx, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint các component và TypeScript thành công; chưa kiểm tra trực quan hai trạng thái trên trình duyệt.
+- Tiếp theo: xác minh hình tim và hai hàng bằng trình duyệt với dữ liệu thực.
+## Tim Font Awesome regular — 27/12/2026
+
+- Trạng thái: COMPLETED. Dùng hình Font Awesome regular heart; viền chuyển đỏ khi chọn và trở lại màu mặc định khi bỏ chọn. Giữ cơ chế yêu thích hiện có.
+- File: frontend/src/components/catalog/catalog-card.tsx, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint component và TypeScript thành công; chưa kiểm tra trực quan hoặc thao tác trên trình duyệt.
+## Chuẩn hóa typography giao diện khách hàng — 27/12/2026
+
+- Trạng thái: IN_PROGRESS. Đã tích hợp Space Grotesk và Onest qua next/font/google tại root layout; tạo token --font-heading/--font-body, ánh xạ Tailwind và thang chữ responsive cho heading, tên xe, giá, nội dung và điều khiển. Áp dụng font cho notification portal; giảm font-weight 800/900 trong CSS liên quan.
+- Loại bỏ Arial/Inter hardcode và import Be Vietnam Pro khỏi CSS giao diện khách hàng; không sửa giao diện admin, API, schema hay package.
+- File: frontend/src/app/layout.tsx, frontend/src/app/globals.css, frontend/src/components/catalog/booking-summary.css, frontend/src/components/catalog/checkout-result.css, frontend/src/components/catalog/catalog-card.tsx, frontend/src/components/home/home-hero.tsx, docs/CURRENT_TASK.md. Next build tự sinh lại frontend/next-env.d.ts; không lưu thay đổi cấu hình build tạm trong tsconfig.
+- Kiểm thử: eslint src thành công; npm run typecheck thành công; production build thành công với mạng và output tạm riêng; CSS build chứa dải ký tự tiếng Việt cho hai font. Lint toàn dự án thất bại do 4 lỗi no-require-imports trong tests/customer-booking-browser.cjs, tests/customer-mock-api.cjs và một warning no-unused-expressions trong tests/booking-documents-proxy.test.mjs, không thuộc thay đổi typography.
+- Chưa kiểm tra computed styles, dấu tiếng Việt thực tế, overflow hoặc responsive trên browser; chưa kiểm tra từng route có dữ liệu, thanh toán, portal và admin/staff trực quan. Next build đã tự sinh lại next-env.d.ts vốn có thay đổi chưa commit; nội dung trước build chưa được lưu riêng để đối chiếu.
+- Tiếp theo: kiểm tra browser desktop/tablet/mobile trên các route và popup với dữ liệu phù hợp, xác minh font thực tế/overflow, khắc phục các xung đột còn lại; xử lý lint test riêng nếu được yêu cầu.
+## Cỡ chữ card xe nổi bật — 27/12/2026
+
+- Trạng thái: COMPLETED. Giảm tên xe và giá trên card xe nổi bật xuống 18px; bỏ tiền tố “Từ”, giữ giá và đơn vị theo dữ liệu hiện có.
+- File: frontend/src/components/catalog/catalog-card.tsx, frontend/src/app/globals.css, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint component thành công; chưa kiểm tra trực quan hoặc xuống dòng giá trên trình duyệt.
+## Tăng kích thước tim yêu thích — 27/12/2026
+
+- Trạng thái: COMPLETED. Tăng icon lên 24px và vùng bấm 44px; chưa chọn dùng tim regular, đã chọn dùng tim solid màu đỏ.
+- File: frontend/src/components/catalog/catalog-card.tsx, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint component thành công; chưa kiểm tra trực quan và thao tác trên trình duyệt.
+
+## Bổ sung thông tin card xe — 27/12/2026
+
+- Trạng thái: COMPLETED. Lần đầu thao tác sửa không được áp dụng dù đã báo hoàn thành; đã sửa lại, xác minh file có phân loại xe và hãng xe trên card đội xe trang chủ, giữ các thông số hiện có.
+- File: frontend/src/components/catalog/catalog-card.tsx, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử sau sửa: ESLint component và TypeScript thành công; chưa kiểm tra trực quan trên trình duyệt.
+
+## Màu và độ đậm tên xe — 27/12/2026
+
+- Trạng thái: COMPLETED. Tên xe trên card đội xe trang chủ có màu đen và độ đậm 700.
+- File: frontend/src/app/globals.css, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: xác minh quy tắc CSS trong file; chưa kiểm tra trực quan trên trình duyệt.
+
+## Độ đậm giá xe — 27/12/2026
+
+- Trạng thái: COMPLETED. Giá trên card đội xe trang chủ có độ đậm 700, giữ màu và kích thước.
+- File: frontend/src/app/globals.css, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: xác minh quy tắc CSS; chưa kiểm tra trực quan trên trình duyệt.
+
+## Logo hãng xe — 27/12/2026
+
+- Trạng thái: IN_PROGRESS. Đã thêm chọn, xem trước, xóa logo khi thêm/sửa hãng; API lưu đường dẫn ảnh, kiểm tra ảnh đã tải, giữ kiểm tra quyền và rowversion hiện có. Chuẩn bị migration BrandLogo, chưa áp dụng database.
+- File: admin/sangrental-admin/components/catalog-management.tsx; backend/SangRental.Api/{AdminEndpoints,CatalogManagementEndpoints,SystemSettingsEndpoints,BrandLogoValidation}.cs; backend/SangRental.Application/CatalogFleet/CatalogFleetContracts.cs; backend/SangRental.Domain/CatalogFleet/CatalogFleetEntities.cs; backend/SangRental.Infrastructure/Persistence/{BrandManagementService,CatalogFleetSetupService,CatalogFleetModelConfiguration}.cs và Migrations/{20261227030000_BrandLogo,SangRentalDbContextModelSnapshot}.cs; docs/CURRENT_TASK.md. Không thêm package.
+- Kiểm thử: ESLint component và TypeScript admin thành công; build API với output riêng thành công 0 lỗi/cảnh báo. Build mặc định bị khóa bởi API đang chạy. Chưa chạy migration, kiểm thử API/database hoặc browser.
+- Người dùng cho phép áp dụng migration và khởi động backend dùng sangtest. Đã xác minh SQL local 127.0.0.1:1436, chỉ BrandLogo pending; áp dụng thành công và xác nhận không còn migration pending. Backend Release mới chạy tại https://localhost:7261, dùng sangtest và giữ các cờ nghiệp vụ như script chạy trước.
+- Điều tra hiển thị logo: backend cũ có thể bỏ qua logoUrl và báo lưu thành công; giao diện đã cảnh báo khi danh sách hãng trả về không có trường logoUrl và ngăn tải logo trong trường hợp phát hiện này. Chưa xác minh API runtime/database; ảnh xem trước chưa chứng minh đã lưu.
+- Kiểm thử sau khởi động: health/ready Healthy HTTP 200 và catalog/facets HTTP 200. Chưa kiểm tra tạo/sửa/xóa logo qua browser hoặc kiểm thử quyền và xung đột phiên bản; người dùng có thể cần chọn lại ảnh từng lưu bằng backend cũ.
+- Tiếp theo: kiểm tra thêm/sửa logo trên browser và kiểm thử quyền, CSRF, xung đột phiên bản trong môi trường sangtest.
+
+## Giao diện chọn logo hãng xe — 27/12/2026
+
+- Trạng thái: COMPLETED cho thay đổi giao diện. Ô chọn ảnh là hình vuông có dấu cộng; khi chọn ảnh hiển thị bản xem trước và có thể bấm để thay ảnh.
+- File: admin/sangrental-admin/components/catalog-management.tsx, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint component thành công; chưa kiểm tra trực quan trên trình duyệt. Chức năng lưu logo vẫn chờ migration và kiểm thử như checkpoint Logo hãng xe.
+
+## Cột logo danh sách hãng xe — 27/12/2026
+
+- Trạng thái: COMPLETED cho giao diện. Danh sách hãng hiển thị cột logo hoặc thông báo chưa có logo; danh sách loại xe không thay đổi.
+- File: admin/sangrental-admin/components/catalog-management.tsx, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint component thành công; chưa kiểm tra trực quan hoặc dữ liệu thực trên trình duyệt. Phần lưu logo vẫn chờ migration như checkpoint Logo hãng xe.
+
+## Điều chỉnh giá trên card xe — 27/12/2026
+
+- Trạng thái: COMPLETED. Tăng giá từ 18px lên 20px và đổi phần giá cùng đơn vị sang màu đỏ.
+- File: frontend/src/app/globals.css, frontend/src/components/catalog/catalog-card.tsx, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint component thành công; chưa kiểm tra trực quan trên trình duyệt.
+
+## Gỡ trang chi tiết mẫu xe — 27/12/2026
+
+- Trạng thái: COMPLETED. Đường dẫn chi tiết của model-3a4befe1bc97475ab5c2650189e51d59 trả 404; loại liên kết đến trang đó, giữ trang của các mẫu khác và dữ liệu xe.
+- File: frontend/src/lib/catalog/detail-page.ts, frontend/src/app/xe/[code]/page.tsx, frontend/src/app/bao-gia/[code]/page.tsx, frontend/src/components/catalog/catalog-card.tsx, frontend/src/components/home/home-hero.tsx, docs/CURRENT_TASK.md. Không thêm package.
+- Kiểm thử: ESLint các file và TypeScript thành công; chưa kiểm tra HTTP hoặc trình duyệt.
+
+## Gỡ thêm trang chi tiết mẫu xe — 27/12/2026
+
+- Trạng thái: COMPLETED. Thêm model-7812baee7ef04cafb46cb298e2e26961 vào quy tắc chặn trang chi tiết và liên kết, giữ quy tắc đã có.
+- File: frontend/src/lib/catalog/detail-page.ts, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint và TypeScript thành công; chưa kiểm tra HTTP hoặc trình duyệt.
+
+## Gỡ toàn bộ trang chi tiết xe — 27/12/2026
+
+- Trạng thái: COMPLETED. Mọi đường dẫn /xe/[code] gọi notFound; bỏ liên kết chi tiết trên card, đưa tìm nhanh và quay lại báo giá về danh sách xe. Giữ /xe và dữ liệu, nghiệp vụ đặt xe.
+- File: frontend/src/app/xe/[code]/page.tsx, frontend/src/app/bao-gia/[code]/page.tsx, frontend/src/components/catalog/catalog-card.tsx, frontend/src/components/home/home-hero.tsx, frontend/src/messages/pricing.json, docs/CURRENT_TASK.md; xóa frontend/src/lib/catalog/detail-page.ts. Không thêm package.
+- Kiểm thử: ESLint các file liên quan và TypeScript thành công; tìm kiếm xác nhận không còn liên kết nội bộ đến chi tiết xe. Chưa kiểm tra HTTP hoặc trình duyệt.
+
+## Bố cục card và icon yêu thích — 27/12/2026
+
+- Trạng thái: COMPLETED. Tăng icon tim lên 32px; xếp card theo hàng với 1–4 cột tùy chiều rộng màn hình, hết chỗ mới xuống hàng tiếp theo.
+- File: frontend/src/components/catalog/catalog-card.tsx, frontend/src/components/home/home-fleet.tsx, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint hai component và TypeScript thành công. Chưa kiểm tra trực quan trên trình duyệt.
+
+## Điều chỉnh icon tim — 27/12/2026
+
+- Trạng thái: COMPLETED. Giảm icon tim xuống 28px, giữ vùng bấm 44px.
+- File: frontend/src/components/catalog/catalog-card.tsx, docs/CURRENT_TASK.md; không thêm package.
+- Kiểm thử: ESLint component thành công; chưa kiểm tra trực quan trên trình duyệt.
+
+
+## Ghi ch? ?nh album kh?ch h?ng ? 27/12/2026
+
+- Tr?ng th?i: IN_PROGRESS ? giao di?n ?? c?p nh?t, ch?a x?c minh browser v? l?u d? li?u qua API th?c t?.
+- M?c ti?u: ch?nh ghi ch? d??i t?ng ?nh qu?n tr?, b? hai n?t m?i t?n v? hi?n th? ghi ch? k?m icon v? tr? tr?n ?nh trang ch?.
+- ?? th?c hi?n: t?n d?ng tr??ng Caption v? API ch?nh s?a s?n c?; b? n?t m?i t?n, gi? k?o th? v? b? sung s?p x?p b?ng b?n ph?m qua n?t tay n?m; hi?n th? nh?n v? tr? tr?n desktop v? mobile.
+- File s?a trong nhi?m v?: admin/sangrental-admin/components/customer-album.tsx, frontend/src/components/home/customer-album.tsx, docs/CURRENT_TASK.md. Kh?ng th?m package ho?c migration.
+- Ki?m th?: ESLint m?c ti?u v? TypeScript --noEmit cho c? admin v? frontend PASS. Ch?a ki?m th? tr?c quan ho?c ghi database/API th?c t?.
+- Ti?p theo: x?c minh l?u ghi ch?, s?p x?p v? hi?n th? tr?n browser v?i m?i tr??ng ???c ph?p.
+- 27/12/2026: Thu gọn ô ghi chú album admin, đặt nút lưu biểu tượng cạnh ô nhập; ESLint mục tiêu và TypeScript admin PASS. Chưa kiểm tra trực quan trên browser.
+- 27/12/2026: Album mobile/tablet hiển thị tối đa 10 ảnh và nút xem thêm khi còn ảnh; trình xem điều hướng toàn bộ ảnh API trả về, desktop giữ bố cục 8 ảnh và cập nhật số ảnh còn lại. ESLint mục tiêu và TypeScript frontend PASS; chưa kiểm tra trực quan browser. Không thêm package.
+- Điều tra lỗi lưu ghi chú album: IN_PROGRESS. API đang chạy từ bản Release biên dịch 17:11:52 và khởi động 17:13:03, trước khi CustomerAlbumEndpoints.cs được sửa lúc 18:01:19; nhiều khả năng thiếu endpoint caption. Đã sửa chữ lỗi dấu và thông báo phân biệt lỗi endpoint/quyền; ESLint admin PASS. Build API bị từ chối ghi obj trong sandbox; đang xin quyền build. Chưa xác minh request có xác thực hoặc khởi động lại API, chưa ghi database. Bước tiếp theo: build và khởi động lại API phù hợp, rồi kiểm tra lưu thực tế.
+- Build API Release vào artifacts/caption-api-build sau cấp quyền: PASS, 0 lỗi/cảnh báo. Chưa thay tiến trình API đang chạy vì chưa xác minh đầy đủ cấu hình khởi động; cần chạy lại API với mã mới và kiểm tra lưu thực tế.
+- Mô tả trên giá ở thẻ xe trang chủ: IN_PROGRESS chờ kiểm tra trực quan. Đã hiển thị tối đa hai dòng từ trường Tóm tắt mẫu xe sẵn có; nếu trống không hiển thị. File frontend/src/components/catalog/catalog-card.tsx, không thêm package. ESLint mục tiêu và TypeScript frontend PASS; chưa kiểm tra browser.
+- Đổi tiêu đề và phụ đề khung tư vấn theo yêu cầu trong frontend/src/messages/chat.json; kiểm tra JSON và hai giá trị PASS, chưa kiểm tra trực quan. Không thêm package.
+- Thu nhỏ tiêu đề khung tư vấn trong frontend/src/components/home/home-chat.tsx, ghi đè cỡ chữ h2 toàn cục; ESLint mục tiêu PASS, chưa kiểm tra trực quan trên browser.
+- Điều chỉnh khoảng đệm bên phải phần đầu khung chat để nút đóng gần mép hơn; giữ vùng bấm 44px. Chưa kiểm tra trực quan trên browser.
+- Nhích nút đóng khung chat lên 4px để nền hover gần mép bo; chưa kiểm tra trực quan trên browser.
+- Ẩn đoạn thông báo Gemini trong khung chat theo yêu cầu; bỏ import icon không còn dùng. Chưa kiểm tra trực quan trên browser.
+- Chuyển các nút gợi ý chat xuống ngay trên ô nhập, cố định ngoài vùng cuộn hội thoại và cho phép cuộn ngang; ESLint mục tiêu và TypeScript frontend PASS, chưa kiểm tra trực quan browser.
+- Chuyển các nút gợi ý chat thành cột dọc, không cuộn ngang; chưa kiểm tra trực quan trên browser.
+- Căn giữa cột nút gợi ý trong khung chat; chưa kiểm tra trực quan trên browser.
+- Thu nhỏ tiêu đề các cột chân trang bằng cách ghi đè kiểu h2 toàn cục; ESLint component PASS, chưa kiểm tra trực quan browser.
+- Kiểm tra tính giá nhanh trang chủ: IN_PROGRESS chờ kiểm tra thao tác trên browser. Form tự gọi API khi có mẫu và đủ ngày giờ hợp lệ; ảnh báo lỗi chưa chọn các trường này. Đã hiển thị hướng dẫn khi thiếu dữ liệu, lỗi khi trả không sau nhận và phạm vi giá chưa gồm giao nhận; dùng formatter tiền chính xác sẵn có. API localhost thực tế với Vision 110: 1 ngày 110.000đ, 2 ngày 220.000đ; ESLint mục tiêu và TypeScript frontend PASS. Không thêm package hoặc sửa database.
+- Bỏ nền vàng và nhãn lặp ở số tiền dự kiến trên trang chủ, giữ số tiền màu cam; chưa kiểm tra trực quan browser.
+- Đổi ô ngày nhận/trả của tính giá nhanh sang nhập và hiển thị dd/mm/yyyy, giữ chọn lịch và gửi ngày ISO tới API; ESLint mục tiêu và TypeScript frontend PASS. Chưa kiểm tra thao tác lịch trên các trình duyệt và thiết bị.
+- Bố cục liên hệ và tư vấn: IN_PROGRESS chờ kiểm tra trực quan desktop/mobile và gửi form thực tế. Đã ghép thông tin liên hệ bên trái, form bên phải, bản đồ phía dưới; mobile xếp dọc, giữ anchor và trường/gửi tư vấn hiện có. File frontend/src/app/page.tsx, frontend/src/components/catalog/inquiry-form.tsx, frontend/src/components/home/home-contact.tsx; không thêm package. ESLint mục tiêu và TypeScript frontend PASS, không ghi database.
+- Phối màu riêng cho icon địa chỉ, điện thoại, email và giờ làm việc; giữ các icon mạng xã hội đồng màu. ESLint component PASS; chưa kiểm tra trực quan browser.
+- Bổ sung tên công ty từ cấu hình vào phần thông tin liên hệ; ESLint component PASS, chưa kiểm tra trực quan browser.
+- Đổi màu chữ số điện thoại và email ở phần liên hệ sang đỏ; chưa kiểm tra trực quan browser.
+- Ẩn hai dòng mô tả theo yêu cầu trong form tư vấn; chưa kiểm tra trực quan browser.
+- Bỏ mục Danh mục phương tiện khỏi trang chủ, xóa selector CSS không còn dùng; giữ dữ liệu loại xe phục vụ form tư vấn. ESLint trang chủ PASS; chưa kiểm tra trực quan browser.
+- Điều tra truy cập tài khoản localhost:7448: BLOCKED do cổng 7448, 3002 và 7262 hiện không lắng nghe; frontend 3000 chuyển hướng trang tài khoản sang 7448 trong Development. Cấu hình local tại scripts/Caddyfile.customer-local và scripts/run-customer-auth-*.ps1; script API dùng sangtest và tắt outbox email. Chưa khởi động dịch vụ, chưa kiểm tra đăng nhập hoặc gửi email.
+- Thêm hiệu ứng hover nhẹ cho card xe: nâng thẻ, tăng bóng và phóng ảnh nhẹ; tôn trọng tùy chọn giảm chuyển động. ESLint component PASS; chưa kiểm tra trực quan browser.
+- Làm mượt hover card xe: chuyển tiếp đúng thuộc tính translate/scale của Tailwind, tăng thời gian và dùng ease-out; ESLint PASS, chưa kiểm tra trực quan browser.
+- Rút thời gian hiệu ứng hover card xe từ 500ms xuống 300ms theo yêu cầu.
+- Nút về đầu trang: đối chiếu CSS Hub88, thêm vòng viền chuyển màu và mũi tên trượt khi hover/focus, hiệu ứng xuất hiện và hỗ trợ giảm chuyển động; giữ Font Awesome và chức năng cuộn hiện có. ESLint mục tiêu và TypeScript frontend PASS; chưa so sánh trực quan hover browser. File floating-contact.tsx, globals.css; không thêm package.
+- Tin tức trang chủ: IN_PROGRESS chờ kiểm tra browser với nhiều bài viết. Đã chuyển sang thẻ ngang responsive, tự trượt mỗi 5 giây khi có nội dung tràn và đang nhìn thấy, có nút trước/sau và dừng, hỗ trợ giảm chuyển động; giữ dữ liệu và đường dẫn bài viết thực. File frontend/src/components/home/home-news.tsx, frontend/src/app/page.tsx, frontend/src/messages/articles.json; không thêm package. ESLint mục tiêu và TypeScript frontend PASS, chưa kiểm tra trực quan hoặc tương tác thực tế.
+- Tăng phần tóm tắt trên thẻ tin tức từ tối đa hai lên bốn dòng; chưa kiểm tra trực quan browser.
+- Tin tức: khắc phục thẻ trống khi trường tóm tắt không có; lấy phần đầu nội dung bài đã công bố để hiển thị tối đa hai dòng, dự phòng tóm tắt nếu không lấy được nội dung. Lấy chi tiết qua API hiện có, không đổi database/package. TypeScript và ESLint mục tiêu PASS; HTTP trang chủ có dữ liệu nội dung xem trước. Chưa xác minh hiển thị sau hydration trên browser.
+- Thu gọn khu vực ảnh giới thiệu bài viết: ảnh xem trước nhỏ hơn, nút thay/bỏ cùng hàng; thu gọn trạng thái chưa có ảnh và hỗ trợ nút thay ảnh bằng bàn phím. ESLint mục tiêu và TypeScript admin PASS; chưa kiểm tra trực quan hoặc upload thực tế.
+- Tăng độ đậm tiêu đề thẻ tin tức và đổi màu hover thành #0d4fc9; chưa kiểm tra trực quan browser.
+- Tăng tiêu đề thẻ tin tức lên text-xl và font-black theo yêu cầu; chưa kiểm tra trực quan browser.
+- Đổi đồng bộ icon mạng xã hội ở khu vực liên hệ sang #0d4fc9; ESLint component PASS, chưa kiểm tra trực quan browser.
+- Bỏ tác giả khỏi cột danh sách bài viết admin, giữ ngày tạo; chưa kiểm tra trực quan browser.
+
+
+## Trang 404 toàn màn hình — 27/12/2026
+
+- Trạng thái: IN_PROGRESS, chờ kiểm tra trực quan trên browser.
+- Mục tiêu: hiển thị ảnh 404 được cung cấp toàn màn hình và nút trở về trang chủ cho trang không tìm thấy.
+- Đã điều chỉnh frontend/src/app/not-found.tsx; ảnh frontend/public/images/not-found.jpg đã có sẵn và trùng ảnh được cung cấp. Không thêm package.
+- Kiểm thử: ESLint trang 404 và TypeScript frontend PASS. Chưa kiểm tra trực quan, điều hướng và mã HTTP trên browser.
+- Bước tiếp theo: kiểm tra trang không tồn tại và nút trang chủ trên desktop/mobile.
+
+- Điều chỉnh thông tin liên hệ: in đậm số điện thoại và email trong frontend/src/components/home/home-contact.tsx; không thêm package. Chưa kiểm tra trực quan trên browser.
+
+- Trang 404: dựng lại bố cục responsive bằng CSS/SVG theo phong cách ảnh mẫu, thay ảnh nguyên khối; giữ nút về trang chủ. File frontend/src/app/not-found.tsx, frontend/src/app/not-found.css; không thêm package. ESLint mục tiêu và TypeScript PASS; chưa kiểm tra trực quan desktop/mobile. Trạng thái IN_PROGRESS, bước tiếp theo kiểm tra giao diện và điều hướng trên browser.
+
+- Trang 404: thay hình CSS đơn giản bằng minh họa mới dựa trên ảnh mẫu, làm nền toàn trang không viền; tiêu đề và nút là thành phần riêng. File frontend/src/app/not-found.tsx, frontend/src/app/not-found.css, frontend/public/images/not-found-illustration.png; không thêm package. ESLint và TypeScript PASS; chưa kiểm tra trực quan desktop/mobile, trạng thái IN_PROGRESS.
+
+- Truy cập tài khoản localhost: IN_PROGRESS. Đã khởi động API sangtest 7262 (tắt email outbox), frontend 3002 và Caddy HTTPS 7448; GET /tai-khoan qua HTTPS trả 200 khi bỏ kiểm tra chứng chỉ local. Chưa xác minh chứng chỉ tin cậy trên browser hoặc đăng nhập. Không ghi dữ liệu thử nghiệm. Bước tiếp theo: mở trang trên browser và kiểm tra xác thực khi có môi trường phù hợp.
+
+- Logo biểu mẫu tài khoản: IN_PROGRESS chờ kiểm tra browser. Thêm logo website và tên SangRental ở đầu khung đăng nhập/đăng ký; dùng logo cấu hình, có dự phòng khi thiếu ảnh. File frontend/src/app/tai-khoan/page.tsx, frontend/src/components/customer/customer-auth-form.tsx; không thêm package. ESLint mục tiêu và TypeScript PASS; chưa kiểm tra trực quan.
+
+- Điều chỉnh khung tài khoản: chuyển nút đăng nhập/đăng ký lên đầu, xếp logo và tên SangRental lần lượt bên dưới. File frontend/src/components/customer/customer-auth-form.tsx; không thêm package. Chưa kiểm tra trực quan trên browser.
+
+- Ẩn tiêu đề đăng nhập/đăng ký trong khung tài khoản theo yêu cầu, giữ tiêu đề cho trình đọc màn hình; không thêm package. Chưa kiểm tra trực quan browser.
+
+- Bỏ dòng giới thiệu lịch sử đơn và nhận xe nhanh trong biểu mẫu đăng nhập; giữ nội dung đăng ký. Không thêm package; chưa kiểm tra trực quan browser.
+
+- Bỏ chữ SangRental trong khung đăng nhập/đăng ký, giữ logo và liên kết về trang chủ. Không thêm package; chưa kiểm tra trực quan browser.
+
+- Bỏ mô tả tạo tài khoản và tăng logo trong biểu mẫu tài khoản lên 96px; không thêm package, chưa kiểm tra trực quan browser.
+
+- Hiệu ứng input tài khoản: IN_PROGRESS chờ kiểm tra browser. Đối chiếu Hub88/demo/login.html và signup.html, áp dụng nhãn nổi khi focus/có giá trị, viền/quầng xanh, icon bên phải và chuyển tiếp 150ms cho tên đăng nhập, email, mật khẩu; giữ validation và hiện mật khẩu. File frontend/src/components/customer/customer-auth-form.tsx, frontend/src/components/customer/customer-auth-fields.css; không thêm package. ESLint mục tiêu và TypeScript PASS; chưa xác minh trực quan, autofill và thao tác bàn phím trên browser.
+
+- Căn giữa tiêu đề cột thao tác trong danh sách bài viết admin, đồng bộ với các nút đã căn giữa; không thêm package. Chưa kiểm tra trực quan browser.
+
+- Mẫu xe nổi bật trang chủ: IN_PROGRESS chờ kiểm thử browser. Hiển thị ban đầu tối đa ba hàng theo kích thước màn hình, nút xem thêm hiển thị khi còn xe và tải trang dữ liệu tiếp theo khi cần; chọn bộ lọc tải các trang còn lại để lọc đầy đủ. File frontend/src/app/page.tsx, frontend/src/app/api/home-featured/route.ts, frontend/src/components/home/home-fleet.tsx, frontend/src/messages/home-hero.json; không thêm package. ESLint mục tiêu, TypeScript PASS; HTTP local trang chủ 200, trang dữ liệu 2 trả 200, tham số sai 400. Chưa kiểm tra tương tác/viewport và dữ liệu nhiều trang trên browser.
+
+- Thẻ tin tức trang chủ: IN_PROGRESS chờ kiểm tra browser. Hiển thị tối đa hai dòng từ Giới thiệu ngắn gọn, không lấy phần đầu nội dung; bài viết chưa có giới thiệu sẽ không hiện mô tả. Bỏ request chi tiết không còn cần thiết. File frontend/src/app/page.tsx và frontend/src/components/home/home-news.tsx; không thêm package. ESLint và TypeScript PASS; chưa kiểm tra dữ liệu thực tế trên browser.
+
+- Giao diện tin tức và ngày công bố: IN_PROGRESS. Căn trái tiêu đề mục, thêm màu theo chuyên mục và ngày công bố dd/mm/yyyy múi giờ Việt Nam từ audit Published gần nhất; không hiển thị ngày nếu thiếu audit. API hiện hành cần chạy lại với mã mới để trả ngày. File backend/SangRental.Api/ArticleEndpoints.cs, frontend/src/lib/catalog/api.ts, frontend/src/components/home/home-news.tsx; không thêm package/migration. ESLint, TypeScript và build API --no-restore PASS; chưa kiểm tra truy vấn SQL, API mới hoặc giao diện browser. Bước tiếp: chạy API bản mới trong môi trường được phép và kiểm tra ngày thực tế, bao gồm bài viết thiếu audit.
+
+- Điều chỉnh chữ card xe theo checkpoint gần nhất: giá về 18px, đồng nhất cỡ tên xe 18px; giữ font đang cấu hình. Không thêm package. Đã đối chiếu CSS, chưa kiểm tra trực quan browser; cần người dùng xác nhận các font khác nếu vẫn chưa đúng mong muốn.
+
+- Kiểm tra font trang khách: IN_PROGRESS chờ xác minh font thực tế trên browser. Nguyên nhân: CSS cổng 3002 trước sửa chỉ chứa font fallback Arial, thiếu @font-face Onest và Space Grotesk; cổng 3000 có font. Đã dùng font WOFF2 nội bộ sẵn có kèm giấy phép OFL, khai báo Latin/Latin mở rộng/tiếng Việt và giữ phân vai Onest nội dung, Space Grotesk tiêu đề. File frontend/src/app/layout.tsx, globals.css, frontend/src/app/fonts/*; không thêm package. ESLint, TypeScript và production build PASS; HTTP cổng 3000/3002 trả đủ sáu font 200. Chưa kiểm tra computed font và hiển thị thực tế browser. Build tạm thay đường dẫn sinh tự động trong next-env.d.ts, đã đưa về .next/types; đã loại include build tạm khỏi tsconfig.
+
+- Tăng cỡ số tiền trong các vị trí dùng kiểu type-price thêm 2px, gồm thẻ xe và giá tính nhanh; giữ đơn vị riêng. File frontend/src/app/globals.css, không thêm package. Đã đối chiếu CSS; chưa kiểm tra trực quan browser.
+
+- Danh sách xe nổi bật mobile: IN_PROGRESS chờ kiểm tra browser. Đổi lưới thành 2 thẻ mỗi hàng dưới 768px, đồng bộ giới hạn 3 hàng và xem thêm; xếp nút dọc dưới 400px để tránh tràn. File frontend/src/components/home/home-fleet.tsx, frontend/src/components/catalog/catalog-card.tsx; không thêm package. ESLint và TypeScript PASS, chưa kiểm tra trực quan.
+
+- Gỡ giao diện danh mục /xe: IN_PROGRESS chờ kiểm tra browser. /xe chuyển hướng vĩnh viễn 308 về /#doi-xe; liên kết điều hướng, ưu đãi, báo giá và booking chuyển về mục xe trang chủ; bỏ liên kết xem tất cả trong chính mục xe. Các liên kết loại xe hiện đưa về danh sách chung và không tự chọn bộ lọc. Giữ route /xe/[code] và catalog-list chưa sử dụng. File frontend/src/app/xe/page.tsx, frontend/src/app/bao-gia/[code]/page.tsx, frontend/src/components/catalog/booking-form.tsx, home-header.tsx, home-fleet.tsx, home-hero.tsx, home-offers.tsx, site-header.tsx, site-footer.tsx, site-chrome.tsx; không thêm package. ESLint và TypeScript PASS; HTTP /xe và /xe?family=Car trả 308 về /#doi-xe, trang chủ 200. Chưa kiểm tra browser hoặc luồng booking.
+
+- Đổi icon nút xem thêm ảnh album sang emoji 📷 theo yêu cầu trên mobile và desktop. File frontend/src/components/home/customer-album.tsx; không thêm package, chưa kiểm tra trực quan browser.
+
+- Sửa icon xem thêm ảnh bị chuyển thành ?? do lỗi mã hóa khi ghi file; dùng escape Unicode U+1F4F7 cho cả hai nút. Chưa kiểm tra trực quan browser.
+
+- Căn giữa theo chiều dọc icon, chữ và mũi tên trong nút xem thêm ảnh trên mobile/desktop; chưa kiểm tra trực quan browser.
+
+- Đổi icon nút xem thêm ảnh sang Font Awesome faCameraRetro trên mobile và desktop; giữ căn giữa. Không thêm package; chưa kiểm tra trực quan browser.
+
+- Căn giữa hàng thẻ xe nổi bật chưa đủ cột, giữ độ rộng và số cột responsive, phân trang xem thêm không đổi. File frontend/src/components/home/home-fleet.tsx; ESLint và TypeScript PASS; chưa kiểm tra trực quan browser. Không thêm package.
+
+
+## Qu?n m?t kh?u t?i kho?n kh?ch h?ng ? 27/12/2026
+
+- Tr?ng th?i: IN_PROGRESS. M?c ti?u: y?u c?u b?ng username/email, g?i link qua Brevo outbox, ??t m?t kh?u m?i. Kh?ng tri?n khai ghi nh? ??ng nh?p trong nhi?m v? n?y.
+- ?? tri?n khai: API qua HTTPS/CSRF/rate limit, ph?n h?i chung, token Identity 30 ph?t d?ng m?t l?n, ??i security stamp v? ch?ng c?p nh?t ??ng th?i; link HTTPS v?i token trong fragment; n?i dung outbox m? h?a; UI y?u c?u v? trang m?t kh?u m?i. T?i kho?n ch? Google ti?p t?c ??ng nh?p b?ng Google.
+- File: backend/SangRental.Infrastructure/Security/CustomerPasswordResetService.cs, CustomerIdentityServices.cs; backend/SangRental.Api/CustomerAuthEndpoints.cs; frontend/src/app/api/customer/[...path]/route.ts, frontend/src/app/tai-khoan/dat-lai-mat-khau/page.tsx, frontend/src/components/customer/customer-auth-form.tsx, reset-password-form.tsx, frontend/src/messages/customer-auth.json; tests/SangRental.Identity.Integration/CustomerPasswordResetTests.cs, Program.cs. Kh?ng th?m package ho?c migration.
+- Ki?m th?: build API, ESLint v? TypeScript PASS; test in-memory/TestServer PASS cho token h?t h?n, gi? m?o, d?ng l?i, ch?nh s?ch m?t kh?u, thu h?i phi?n, ??ng th?i, CSRF, rate limit v? th?ng b?o chung; TestServer kh?ng h? tr? ki?m tra gi?i h?n k?ch th??c body. GET trang ??t l?i tr?n localhost:3002 tr? 200, noindex/no-referrer. Ch?a ki?m th? browser, SQL outbox, g?i/nh?n Brevo ho?c to?n b? lu?ng th?t.
+- Blocker: API local ?ang ch?y b?n c?, Notifications:OutboxEnabled=false, ch?a c?u h?nh CustomerIdentity:PasswordResetPage. ??c s? l??ng outbox sangtest: Accepted 2, Rejected 1, kh?ng c? Pending/Sending. Kh?ng b?t worker hay ghi database t? ??ng. C?n c?u h?nh HTTPS reset page (local https://localhost:7448/tai-khoan/dat-lai-mat-khau), b?o ??m Brevo/Data Protection v? ph?m vi d? li?u test ???c ph? duy?t; sau ?? kh?i ??ng API m?i v? ki?m tra v?i t?i kho?n synthetic, kh?ng g?i d? li?u kh?ch th?t.
+
+- B? sung audit PasswordReset trong c?ng transaction v?i c?p nh?t m?t kh?u; test in-memory sau thay ??i PASS (kh?ng x?c minh SQL audit). TestServer ki?m tra CSRF, rate limit v? ph?n h?i chung PASS, nh?ng kh?ng th?c thi ???c gi?i h?n body c?a Kestrel. ?ang ch? ph? duy?t ghi d? li?u synthetic tr?n sangtest v? b?t worker email; l?n ki?m tra ch? ??c kh?ng c? Pending/Sending.
+
+- Quên mật khẩu: IN_PROGRESS. Kiểm thử SQL sangtest PASS: yêu cầu bằng username/email, outbox mã hóa, gửi Brevo mô phỏng, đặt lại, chống dùng lại, thu hồi phiên, đăng nhập và audit. Kiểm thử xác nhận đã xóa tài khoản, outbox và audit tổng hợp. Build bộ kiểm thử riêng PASS. Worker chạy nền và gửi/nhận Brevo thật chưa xác minh; cần địa chỉ email thử do người dùng kiểm soát. TestServer không kiểm tra được giới hạn body Kestrel. Không thêm package hay migration.
+
+- Mục lục bài viết: IN_PROGRESS chờ kiểm tra browser và API/SQL thực tế. Đã thêm mục lục H2-H4 tự động, liên kết cuộn đến đề mục, hỗ trợ giảm chuyển động qua CSS hiện có; hiển thị ngày công bố theo giờ Việt Nam từ audit Published mới nhất nếu có. File: backend/SangRental.Api/ArticleEndpoints.cs, frontend/src/app/bai-viet/[slug]/page.tsx, frontend/src/components/articles/article-content.tsx, frontend/src/messages/articles.json. Không thêm package. ESLint mục tiêu, TypeScript và build API PASS. Chưa kiểm tra tương tác browser hoặc truy vấn API bản mới với dữ liệu thực; API local cần chạy lại bản mới.
+
+- Khối 4 ưu đặc quyền: IN_PROGRESS chờ xác minh trực quan. Đã chuyển khối lên ngay dưới banner ưu đãi, chồng nhẹ mép dưới, thiết kế lại nhãn, tiêu đề, huy hiệu quà và bốn đặc quyền theo ảnh mẫu; responsive 1/2/4 cột. File frontend/src/components/home/home-offers.tsx, frontend/src/messages/home-offers.json; không thêm package. ESLint mục tiêu và TypeScript PASS. Chưa kiểm tra browser do browser access host không khả dụng.
+`n- Benefits text encoding: corrected corrupted Vietnamese strings and separator. Targeted ESLint and UTF-8 checks PASS; browser display not verified.
+`n- Home benefits placement: IN_PROGRESS pending visual browser check. Moved benefits directly after the first hero and before featured vehicles, overlapping hero by 16-20px; reduced padding and vertical gaps. Restored spacing after the separate offers banner. Targeted ESLint and TypeScript PASS; no packages added.
+
+- Khối ưu đặc quyền: IN_PROGRESS chờ kiểm tra trực quan. Thu nhỏ biểu tượng, chữ và khoảng cách để tiêu đề và nhãn cùng hàng khi đủ rộng; chuyển sang hai cột trên màn hình trung bình. ESLint mục tiêu và TypeScript PASS; không thêm package.
+
+- Mã số thuế cài đặt hệ thống: IN_PROGRESS. Đã thêm trường quản trị, API, cột EF và migration không phá hủy; hiển thị ở thông tin liên hệ khi có giá trị, giữ nguyên giá trị khi request cũ không gửi trường. ESLint và TypeScript frontend/admin PASS, build API PASS. Chưa áp dụng migration, chưa kiểm thử SQL/API/browser; cần cho phép cập nhật schema sangtest trước khi xác minh luồng lưu và hiển thị. Không thêm package.
+
+- Bản đồ trang chủ: IN_PROGRESS chờ kiểm tra trực quan. Khi liên kết Google Maps không phân giải được tọa độ hoặc địa điểm, dùng địa chỉ hiển thị đã cấu hình để tạo bản đồ và giữ liên kết gốc. Test Google Maps, ESLint và TypeScript PASS; HTML local cổng 3000 và 3002 đều có iframe bản đồ. Chưa xác minh nội dung iframe trên browser.
+
+- Mã số thuế: IN_PROGRESS. API local 7261 và 7262 trả site-settings không có taxCode, cho thấy đang chạy bản cũ; có thể bỏ qua trường và vẫn trả thành công. Admin giờ đối chiếu giá trị đọc lại và báo lỗi thay vì báo thành công nếu mã không được lưu, giữ giá trị đã nhập. ESLint và TypeScript admin PASS. Chưa áp dụng migration hoặc khởi động lại API; cần phép cập nhật schema sangtest và kiểm thử lưu thực tế.
+
+- Mã số thuế: IN_PROGRESS chờ kiểm thử lưu qua giao diện. Người dùng đã cho phép cập nhật sangtest và chạy lại API. Xác nhận migration duy nhất đang chờ là 20261227040000_SystemSettingsTaxCode; áp dụng thành công, sau đó không còn migration chờ. Build API PASS; đã chạy lại API 7261 và 7262 theo cấu hình local, cả hai trả trường taxCode hiện rỗng. Trang chủ 3000/3002 HTTP 200 và có iframe bản đồ. Chưa nhập mã số thuế thực tế, chưa kiểm thử lưu admin/browser; người dùng cần nhập lại giá trị từng bị API cũ bỏ qua. Thêm lệnh kiểm tra migration có giới hạn sangtest trong tests/SangRental.Identity.Integration/Program.cs.
+
+- Thống nhất frontend local: IN_PROGRESS chờ kiểm tra đăng nhập/browser. Chỉ còn một tiến trình Next tại cổng 3000; proxy HTTPS 7448 cho tài khoản chuyển tiếp tới cổng này, cổng 3002 đã đóng. File scripts/run-customer-auth-frontend.ps1 và scripts/Caddyfile.customer-local. HTTP trang chủ 3000 và HTTPS 7448 trả 200; trang tài khoản 3000 chuyển hướng 307 sang HTTPS, tài khoản và CSRF 7448 trả 200. Chưa kiểm thử đăng nhập thực hoặc chứng chỉ trên browser.
+
+- Thống nhất API local: IN_PROGRESS chờ kiểm thử đăng nhập và gửi email thật trên browser. Đã gộp cấu hình API quản trị/booking/worker và xác thực khách vào scripts/run-api-sangtest.ps1, frontend trỏ HTTPS 7261, các script khách gọi script chung; dừng API 7262. Kiểm thử cô lập xác thực khách, reset, quyền, bảo mật booking, thông báo booking và Brevo mock PASS. Kiểm thử SQL sangtest reset khách, quyền/CSRF/concurrency admin, booking/concurrency/idempotency và outbox PASS; các bộ xác minh dọn dữ liệu tổng hợp. Worker thật tạm dừng trong lúc kiểm thử email mô phỏng, sau đó bật lại; log xác nhận thăm dò outbox. HTTP API 7261 facets 200, admin ẩn danh 401, frontend 3000 và tài khoản/CSRF HTTPS 7448 200; 7262 không lắng nghe. Chưa gửi/nhận email thật hoặc kiểm thử browser, đăng nhập thực qua proxy.
+
+- Cổng local cũ: COMPLETED. Ghi cổng chuẩn và quy tắc không dùng lại frontend 3002/API 7262 trong AGENTS.md; frontend/.env.example trỏ API HTTPS 7261. Đã rà soát cấu hình và script đang dùng: không còn địa chỉ khởi chạy 3002/7262. Kiểm tra local chỉ thấy 3000, 7261, 7448 trong nhóm cổng tương ứng; trang chủ, API health và CSRF trả 200. Không thay cấu hình hệ điều hành để chặn cổng.
+
+- Nút về đầu trang bài viết: IN_PROGRESS chờ kiểm tra browser. Tách nút và hành vi hiện có để dùng chung cho trang chủ và chi tiết bài viết, giữ ẩn nút khi chat trang chủ mở. ESLint mục tiêu và TypeScript PASS; chưa xác minh thao tác cuộn thực tế.
+
+- Header trang khách: IN_PROGRESS chờ kiểm tra trực quan desktop/mobile và luồng đặt xe. Thống nhất trang chủ, tài khoản, bài viết và đặt xe sử dụng HomeHeader; giữ footer đặt xe, menu và liên kết hiện có của header trang chủ. Cụm thương hiệu dùng logo cấu hình, chữ Sang màu tối/Rental xanh và tagline chữ hoa theo mẫu. File frontend/src/app/layout.tsx, frontend/src/components/layout/site-chrome.tsx, frontend/src/components/home/home-header.tsx; không thêm package. ESLint, TypeScript PASS; HTTP HTTPS trang chủ, tài khoản và một bài viết trả 200, đường dẫn đặt xe giả trả 404. Chưa kiểm tra trực quan hay trang đặt xe hợp lệ.
+
+- Menu header khách: IN_PROGRESS chờ kiểm tra browser. Thay Xe máy và Ô tô bằng Tin tức (mục tin tức trang chủ) và Đặt xe (danh sách mẫu xe). ESLint mục tiêu, TypeScript PASS; chưa kiểm tra điều hướng desktop/mobile thực tế. Không thêm package.
+
+- Điều hướng Đặt xe trên header: IN_PROGRESS chờ kiểm thử browser. Khi đang ở trang chủ, bấm Đặt xe hoặc nút xem xe sẽ cuộn trực tiếp tới đội xe, kể cả khi URL đã có #doi-xe; giữ điều hướng thông thường khi ở trang khác và tôn trọng giảm chuyển động. ESLint và TypeScript PASS; chưa kiểm tra cuộn thực tế trên browser.
+
+- Nút thẻ xe mobile: IN_PROGRESS chờ kiểm tra trực quan. Dưới 768px, nút liên hệ và đặt ngay xếp dọc, chiếm chiều rộng vùng nội dung thẻ; từ 768px trở lên giữ bố cục ngang. ESLint mục tiêu và TypeScript PASS; không thêm package.
+
+- Xóa tài khoản khách hàng/nhân viên: BLOCKED chờ quyết định cách xử lý khách đã có lịch sử đặt xe. Nhân viên đã có nút Xóa và API DELETE với kiểm tra quyền, CSRF, phiên bản và audit; chưa xác minh phiên bản runtime/browser. Khách đã có bật/tắt tài khoản, chưa có chức năng xóa; Booking.CustomerId có khóa ngoại tới tài khoản. Chưa sửa code, chưa chạy test hoặc thay đổi database. Tiếp theo: triển khai và kiểm thử sau khi thống nhất chính sách cho tài khoản có lịch sử.
+
+- Xóa tài khoản khách hàng/nhân viên: IN_PROGRESS chờ chạy lại API và kiểm thử browser. Theo quyết định người dùng, DELETE khách trong transaction serializable chuyển CustomerId các booking về NULL, giữ snapshot và giao dịch, xóa Identity và ghi audit; xác thực Admin, CSRF, phiên bản. Admin thêm nút xác nhận xóa. Nhân viên đã có nút và API DELETE. Build API và bộ kiểm thử PASS; ESLint mục tiêu và TypeScript admin PASS; SQL sangtest booking-creation PASS gồm xóa đồng thời, CSRF, ẩn danh, stale, audit và giữ dữ liệu đơn; dữ liệu giả dọn sạch. SQL nhân viên PASS và dọn sạch. Chưa kiểm tra browser; API local đang chạy bản cũ cần khởi động lại để nhận endpoint. TestServer không xác minh giới hạn body Kestrel. File: AdminCustomerEndpoints.cs, customer-accounts.tsx, BookingCreationTests.cs, checkpoint; không thêm package hay migration.
+
+- Lỗi chat AI: IN_PROGRESS chờ kiểm tra trên trình duyệt. Đã tái hiện POST qua HTTPS 7448 trả 403 do kiểm tra origin so sánh với HTTP nội bộ; sửa xác định origin theo host và giao thức proxy, kiểm tra nguồn lạ vẫn 403. Gemini cũng trả 503 ngẫu nhiên; bổ sung thử lại tối đa một lần cho lỗi mạng/502/503/504, không thử lại 429. Kiểm tra thực tế HTTPS với câu hỏi trong ảnh trả 200; 4 test origin/retry, ESLint và TypeScript PASS. Chưa kiểm tra browser; câu trả lời về đăng ký hiện chưa có dữ liệu hướng dẫn trong ngữ cảnh AI. File frontend/src/app/api/chat/route.ts, frontend/src/lib/chat/request-origin.ts, fetch-gemini.ts, frontend/tests/chat-origin.test.mjs, chat-retry.test.mjs; không thêm package.
+
+- Nút tạm dừng tin tức trang chủ: COMPLETED. Đã bỏ nút tạm dừng/tiếp tục và trạng thái liên quan; giữ chuyển bài tự động, nút trước/sau, dừng khi người dùng tương tác và chế độ giảm chuyển động. ESLint mục tiêu PASS; chưa kiểm tra trực quan trên browser. File frontend/src/components/home/home-news.tsx và checkpoint; không thêm package.
+
+- Gợi ý nội dung tiếp theo ở đánh giá và tin tức: IN_PROGRESS chờ kiểm tra trực quan mobile/tablet. Khi có nhiều thẻ, mobile hiển thị thẻ rộng 84% và tablet 56% để lộ thẻ tiếp theo; tablet cảm ứng 1024–1279px cũng áp dụng. Một thẻ giữ bố cục cũ; desktop giữ lưới cũ, vuốt và điều hướng không đổi. ESLint mục tiêu và TypeScript PASS; chưa xác minh browser hoặc thiết bị thật. File frontend/src/components/home/customer-reviews.tsx, home-news.tsx và checkpoint; không thêm package.
+
+- Ẩn nút chuyển tin tức trên mobile: COMPLETED. Hai nút mũi tên ẩn dưới 640px, giữ ở tablet/desktop và giữ vuốt ngang. ESLint mục tiêu PASS; chưa kiểm tra browser. File frontend/src/components/home/home-news.tsx và checkpoint; không thêm package.
+
+- Hai thẻ và phần thẻ tiếp theo trên tablet: IN_PROGRESS chờ kiểm tra browser. Đã chỉnh đánh giá và tin tức: khi có ít nhất 3 thẻ, tablet dùng chiều rộng 44% để lộ một phần thẻ thứ ba; mobile giữ 84%, desktop giữ lưới cũ; tablet cảm ứng 1024–1279px cũng áp dụng. Nếu có 2 thẻ, tablet hiển thị đủ cả hai. ESLint mục tiêu và TypeScript PASS; chưa kiểm tra trực quan/thiết bị thật. File frontend/src/components/home/home-news.tsx, customer-reviews.tsx và checkpoint; không thêm package.
+
+- Thu gọn mục lục bài viết: IN_PROGRESS chờ kiểm tra trực quan. Khung co theo nội dung, giới hạn chiều rộng và không tràn màn hình; giảm padding, khoảng cách và cỡ chữ liên kết, giữ điều hướng tới tiêu đề. ESLint mục tiêu PASS; chưa kiểm tra browser. File frontend/src/components/articles/article-content.tsx và checkpoint; không thêm package.
+
+- Thu nhỏ thêm mục lục bài viết: IN_PROGRESS chờ kiểm tra trực quan. Giới hạn khung tối đa 18rem, giảm padding và khoảng cách dòng, giữ liên kết mục lục và không vượt chiều rộng màn hình. ESLint mục tiêu PASS; chưa kiểm tra browser. File frontend/src/components/articles/article-content.tsx và checkpoint; không thêm package.
+
+- Mở/đóng mục lục bài viết: IN_PROGRESS chờ kiểm tra trình duyệt. Mặc định đóng, nút Mục lục có mũi tên xoay và aria-expanded; nội dung trượt mở/đóng, hỗ trợ giảm chuyển động và không nhận focus khi đóng. Giữ liên kết tới tiêu đề. ESLint mục tiêu và TypeScript PASS; chưa kiểm tra trực quan/bàn phím thực tế. File frontend/src/components/articles/article-content.tsx và checkpoint; không thêm package.
+
+- Mở rộng khung mục lục bài viết: IN_PROGRESS chờ kiểm tra trực quan. Tăng chiều ngang khung tối đa lên 28rem và tự co theo màn hình; giữ nút đóng/mở và hiệu ứng hiện có. ESLint mục tiêu PASS; chưa kiểm tra browser. File frontend/src/components/articles/article-content.tsx và checkpoint; không thêm package.
+
+- Đóng ảnh album khi bấm bên ngoài: IN_PROGRESS chờ kiểm tra thực tế browser/cảm ứng. Cho phép bấm vùng nền tối hoặc khoảng trống quanh ảnh để đóng; bấm trên ảnh và các nút chuyển ảnh không đóng. ESLint mục tiêu và TypeScript PASS; chưa kiểm tra trực quan hoặc cảm ứng. File frontend/src/components/home/customer-album.tsx và checkpoint; không thêm package.
+
+- Dấu phân cách chú thích ảnh album: COMPLETED. Đổi dấu ? thành dấu - giữa chú thích và số thứ tự ảnh. ESLint mục tiêu PASS; chưa kiểm tra trực quan browser. File frontend/src/components/home/customer-album.tsx và checkpoint; không thêm package.
+
+- Sửa nội dung đánh giá khách hàng: IN_PROGRESS chờ khởi động lại API local và kiểm thử browser. Thêm nút/form sửa nội dung, giữ tên, điểm, ảnh và trạng thái; API kiểm tra quyền quản lý đánh giá hiện có, CSRF, validation, rowversion và audit ContentUpdated. Build API/integration PASS; ESLint và TypeScript admin PASS; SQL sangtest PASS gồm quyền, CSRF, nội dung rỗng/quá dài, hai lượt sửa đồng thời, nội dung công khai và audit; test dọn fixture. API 7261 đang chạy bản cũ, chưa kiểm tra browser. File admin/sangrental-admin/components/customer-reviews.tsx, backend/SangRental.Api/CustomerReviewEndpoints.cs, tests/SangRental.Identity.Integration/CustomerReviewTests.cs và checkpoint; không thêm package/migration.
+
+- Xóa đánh giá khách hàng: IN_PROGRESS chờ khởi động lại API local và kiểm tra browser. Thay nút ẩn bằng nút xóa có xác nhận, giữ nút công bố cho đánh giá đã ẩn; API DELETE xóa bản ghi, kiểm tra quyền/CSRF/rowversion và ghi audit trong cùng lần lưu. Avatar không còn truy cập qua API sau khi xóa nhưng file media vật lý chưa được dọn vì storage hiện chỉ hỗ trợ xóa media chưa commit. Build integration/API, ESLint và TypeScript admin PASS; SQL sangtest PASS kiểm tra quyền, CSRF, version cũ, xóa đồng thời, công khai, avatar và audit, fixture đã dọn. API local đang chạy bản cũ; chưa kiểm tra browser. File CustomerReviewEndpoints.cs, customer-reviews.tsx, CustomerReviewTests.cs và checkpoint; không thêm package/migration.
+
+- Icon thao tác đánh giá admin: IN_PROGRESS chờ kiểm tra trực quan. Thay nút chữ Sửa nội dung và Xóa bằng icon sửa hiện có và Font Awesome thùng rác đỏ, theo kiểu thao tác admin; giữ nhãn trợ năng, title và hành vi cũ. ESLint mục tiêu và TypeScript admin PASS; chưa kiểm tra browser. File admin/sangrental-admin/components/customer-reviews.tsx và checkpoint; không thêm package.
+
+- Danh sách đánh giá dạng bảng admin: IN_PROGRESS chờ kiểm tra browser. Chuyển thẻ đánh giá sang bảng theo kiểu mẫu xe, gồm ảnh/đổi ảnh, khách hàng, điểm, nội dung, trạng thái và thao tác; nội dung dài cuộn trong ô, sửa nội dung trực tiếp, giữ công bố đánh giá ẩn và xóa. Bảng cuộn ngang trên màn hình hẹp. ESLint mục tiêu và TypeScript admin PASS; chưa kiểm tra trực quan/tương tác browser. File admin/sangrental-admin/components/customer-reviews.tsx và checkpoint; không thêm package.
+
+- Lỗi xóa đánh giá: IN_PROGRESS chờ kiểm tra thao tác admin thực tế. Trước sửa API 7261 trả DELETE customer-reviews/id 404 do tiến trình API cũ; đã khởi động lại API bằng scripts/run-api-sangtest.ps1. Kiểm tra endpoint DELETE và PUT content ẩn danh sau khởi động trả 401 (đã đăng ký và yêu cầu đăng nhập), trước đó DELETE 404. Kiểm thử SQL dữ liệu giả customer-review-sangtest PASS; ESLint admin PASS. Giao diện phân biệt lỗi 404, quyền/phiên, xung đột. Không xóa đánh giá thật; chưa kiểm tra xóa qua browser đăng nhập. File admin/sangrental-admin/components/customer-reviews.tsx và checkpoint; không thêm package.
+
+- Điều tra lỗi tạo đánh giá: IN_PROGRESS chờ mã lỗi thực tế từ phiên admin. SQL sangtest với đánh giá giả qua TestServer PASS, bao gồm tạo và xác thực/CSRF; không chứng minh request browser thật. Thông báo cũ gom mọi lỗi nên chưa xác định nguyên nhân; đã phân biệt HTTP 400, 401/403, 404 và hiển thị mã HTTP khác, giữ cảnh báo tránh tạo trùng khi không chắc kết quả. ESLint mục tiêu PASS. Browser access host không khả dụng, chưa tái hiện hoặc xác minh nguyên nhân thật; cần người dùng tải lại danh sách, kiểm tra bản ghi rồi thử và cung cấp thông báo mới. File admin/sangrental-admin/components/customer-reviews.tsx và checkpoint; không thêm package.
+
+- Bổ sung phân quyền trang admin: BLOCKED chờ quyết định phạm vi quyền xem/thao tác và ai được quản lý nhân viên/phân quyền. Đã đối chiếu menu, chỉ có 4 page permissions; nhiều API trang còn lại yêu cầu AdminAccess và một số thao tác nhạy cảm có quy tắc riêng. Phát hiện page.employees hiện cho Staff/Manager được cấp quyền tạo/sửa tài khoản và cấp quyền cho người khác; cần quyết định để tránh mở rộng quyền ngoài ý muốn. Chưa sửa code, chưa chạy test hoặc thay đổi quyền/database. Tiếp theo: sau khi chốt, lập mapping trang/API/quyền thao tác, triển khai và kiểm thử authorization/CSRF/concurrency theo phạm vi.
+
+
+- Ph?n quy?n nh?n vi?n v? qu?n l?: IN_PROGRESS. Ng??i d?ng x?c nh?n quy?n trang bao g?m thao t?c; ri?ng t?o t?i kho?n v? c?p quy?n ch? Admin. ?? x?c nh?n POST/PUT nh?n vi?n y?u c?u AdminAccess v? giao di?n ch? hi?n bi?u m?u cho Admin; DELETE v?n theo quy?n trang. ?? b? sung ki?m th? policy v? ki?m th? API cho Manager c? quy?n trang nh?ng kh?ng ???c t?o/c?p quy?n, c?ng ki?m th? policy Staff. Ch?a ho?n thi?n mapping c?c trang c?n thi?u v? quy?n service/API; ch?a x?c minh ??y ?? thao t?c, CSRF, concurrency, idempotency ho?c browser. C?c ki?m th? SQL c? ghi d? li?u ch?a ch?y. Build integration v?i OutDir ri?ng PASS, 0 l?i/c?nh b?o; ki?m th? --page-permission-only PASS. Build m?c ??nh b? kh?a b?i API local ?ang ch?y; kh?ng d?ng API. C?c ki?m th? API SQL m?i ch?a ch?y. File tests/SangRental.Identity.Integration/PagePermissionTests.cs, AdminEmployeeTests.cs. Ti?p theo: ho?n thi?n mapping theo trang v? ?i?u ch?nh ki?m tra service, b?o to?n quy t?c nh?y c?m theo ??c t?; ch?y ki?m th? ph? h?p tr??c khi ??nh d?u ho?n th?nh.
+- Phân quyền trang quản trị — IN_PROGRESS, 28/12/2026. Đã nối quyền trang loại xe, hãng xe, mẫu xe, kho xe, đơn đặt, voucher, đối soát, cài đặt hệ thống và phí giao tại trang nơi nhận/trả; quyền trang nhân viên chỉ Admin được tạo tài khoản hoặc sửa/cấp quyền. API và service kiểm tra quyền riêng; xác nhận thanh toán thủ công và giấy tờ đơn vẫn chỉ Admin. Quyền cài đặt hệ thống bao gồm cấu hình Brevo. Đã giữ CSRF, kiểm tra phiên bản và audit hiện có; không đổi schema hoặc dữ liệu.
+- Kiểm thử: build integration và Next admin PASS; ESLint mục tiêu, TypeScript PASS; kiểm thử policy và API authorization/CSRF không kết nối database PASS cho Staff và Manager. Chưa kiểm thử ghi SQL, concurrency, idempotency và browser cho các quyền mới; không đánh dấu COMPLETED. API local cần chạy bản mới để áp dụng. Tiếp theo: được phép sử dụng database test thì chạy và bổ sung kiểm thử thao tác có dữ liệu tổng hợp, gồm thu hồi xe, đối soát, phân quyền, cạnh tranh và xử lý lặp; xác minh browser với từng vai trò.
+- Kiểm thử phân quyền SQL — IN_PROGRESS, 28/12/2026. Người dùng cho phép tạo và dọn dữ liệu tổng hợp tại localhost:1436/sangtest; xác minh đúng database và không có migration chờ. Build integration PASS; các bộ --page-permission-sangtest, --payment-reconciliation-sangtest, --booking-return-sangtest và --admin-employees-sangtest PASS. Đã kiểm tra Staff/Manager thao tác danh mục, giá mẫu, hồ sơ kho, voucher, đơn trả xe và đối soát; kiểm tra truy cập chéo, CSRF, cạnh tranh, phiên bản cũ, gửi lặp cùng actor/khác actor, audit, cấp/thu hồi quyền và dọn fixture. Lần đầu test voucher lỗi do hai request thử nghiệm dùng chung cookie CSRF; sửa test dùng hai client độc lập và chạy lại PASS. Không sửa dữ liệu cấu hình hệ thống hiện có; thao tác ghi cài đặt/Brevo và browser chưa xác minh. API local 7261 đang chạy bản cũ, chưa khởi động lại. File test mới PagePermissionSqlTests.cs; cập nhật AdminEmployeeTests.cs, BookingReturnTests.cs, PaymentReconciliationTests.cs, PagePermissionTests.cs, Program.cs. Không thêm package hoặc migration. Tiếp theo: kiểm tra browser và các thao tác chưa được test trên fixture an toàn, rồi cập nhật API local khi thích hợp.
+- Biểu tượng tải lại — COMPLETED, 28/12/2026. Thay các nút Tải lại và Tải lại danh sách trong quản trị bằng Font Awesome faArrowsRotate, giữ thao tác, trạng thái vô hiệu hóa, nhãn trợ năng và tooltip. Đã sửa customer-accounts.tsx, employee-accounts.tsx, inquiry-list.tsx, customer-album.tsx, customer-reviews.tsx. ESLint mục tiêu và TypeScript PASS; chưa kiểm tra trực quan trên browser. Không thêm package.
+- Trạng thái đơn hàng — IN_PROGRESS, 28/12/2026. Đã đổi nhãn trạng thái Đã thu hồi thành Đã trả xe trong danh sách, bộ lọc và chi tiết đơn; ESLint mục tiêu và TypeScript PASS, chưa kiểm tra browser. Người dùng chọn thêm thao tác xác nhận giao xe sau khi kiểm tra điều kiện bàn giao. Hệ thống chưa ghi nhận bàn giao, chưa có luồng xác minh tiền đến hạn/thu tiền mặt và biên bản hai bên; không suy diễn giao xe từ giờ nhận hoặc thanh toán. Đang chờ người dùng chọn cách ghi nhận biên bản đã ký (tải ảnh/PDF hay ký điện tử). Tiếp theo: thiết kế và triển khai các điều kiện theo đặc tả, lưu bằng chứng riêng tư, quyền/audit/idempotency/concurrency; sau đó nối trạng thái và bộ lọc Đã giao xe, kiểm thử với dữ liệu tổng hợp. Không đổi schema hay database trong bước này. File booking-list.tsx, booking-detail.tsx.
+- Bản in đơn thuê xe — IN_PROGRESS, 28/12/2026. Đã tạo bố cục in A4 theo ảnh tham khảo với thông tin công ty từ cấu hình công khai, dữ liệu đơn, bảng tiền, ô trống đính kèm giấy tờ và chữ ký; số tiền đã ghi nhận lấy từ dữ liệu backend, không giả định đã thanh toán. Giao diện màn hình giữ nguyên. File booking-detail.tsx, booking-detail-print.css; không thêm package. ESLint mục tiêu và TypeScript PASS; chưa kiểm tra print preview, phân trang hoặc máy in thực tế. Tiếp theo: mở đơn dữ liệu tổng hợp và đối chiếu bản xem trước trên browser.
+- Ảnh giấy tờ trong bản in — IN_PROGRESS, 28/12/2026. Bản in lấy ảnh CCCD/GPLX đã lưu qua API giấy tờ và chỉ khi tài khoản có quyền Admin; giữ ô đính kèm khi chưa có ảnh, báo khi tải thất bại và chờ ảnh tải xong trước khi in. File booking-detail.tsx, booking-detail-print.css; không thêm package. ESLint mục tiêu, TypeScript và git diff --check PASS. Chưa xác minh print preview hoặc máy in thực tế; cần thử bằng đơn có ảnh tổng hợp.
+- Logo bản in đơn — IN_PROGRESS, 28/12/2026. Logo cấu hình hiện trả HTTP 200 qua proxy admin; cố định kích thước logo để không bị co khi tên công ty dài, tải ảnh ngay và chờ ảnh trước khi in. Nếu logo cấu hình lỗi, dùng biểu tượng SangRental có sẵn. ESLint mục tiêu, TypeScript và git diff --check PASS; chưa kiểm tra print preview thực tế. File booking-detail.tsx, booking-detail-print.css; không thêm package.
+- Khung ảnh giấy tờ bản in — IN_PROGRESS, 28/12/2026. Hai khung CCCD/GPLX trên bản in dùng tỷ lệ thẻ 85,6 × 53,98 mm và ảnh căn giữa, cắt lấp đầy khung; ảnh gốc không thay đổi. Kiểm tra cú pháp CSS và git diff --check PASS; chưa kiểm tra print preview với ảnh thực tế, ảnh khác tỷ lệ có thể bị cắt mép. File booking-detail-print.css; không thêm package.
+
+## Khắc phục ảnh bài viết tải không ổn định — 28/12/2026
+- Trạng thái: IN_PROGRESS. API trước đây trả 503 ngay khi quá hai ảnh nội dung tải đồng thời; đã chuyển sang chờ lượt có hỗ trợ hủy, giữ giới hạn hai lượt.
+- File: backend/SangRental.Infrastructure/Media/ContentMediaEndpoints.cs; không thêm package.
+- Kiểm thử: build API --no-restore thành công, 0 lỗi và cảnh báo. Chưa xác minh tải đồng thời hoặc ảnh cụ thể trên browser với API đã khởi động lại.
+- Tiếp theo: khởi động lại API và kiểm tra danh sách bài viết, mã phản hồi ảnh; kiểm tra storage nếu vẫn có ảnh lỗi.
+
+- Thu gọn bản in đơn — IN_PROGRESS, 28/12/2026. Bỏ nhãn trạng thái và phương án thanh toán trong bản in; giảm khoảng cách và kích thước khung ảnh giấy tờ, dành tối thiểu 24 mm cho chữ ký. Giữ giao diện màn hình. File: admin/sangrental-admin/components/booking-detail.tsx, booking-detail-print.css; không thêm package. ESLint mục tiêu và git diff --check PASS. Chưa kiểm tra phân trang trong print preview hoặc máy in; nội dung dài có thể tràn sang trang tiếp theo. Tiếp theo: kiểm tra bản xem trước A4 với dữ liệu tổng hợp và nội dung dài.
+
+- Chân trang bản in đơn — IN_PROGRESS, 28/12/2026. Đưa thông tin công ty xuống cuối vùng in A4 bằng bố cục flex, giữ khoảng trống chữ ký; nội dung dài vẫn được phép sang trang thay vì cắt. File booking-detail-print.css, không thêm package. Kiểm tra cú pháp CSS và git diff --check PASS; chưa xác minh print preview hoặc máy in. Tiếp theo: kiểm tra bản xem trước A4 với dữ liệu tổng hợp.
+
+- Đổi nhanh trạng thái đơn — BLOCKED, 28/12/2026. Người dùng muốn chọn mọi trạng thái ngay tại danh sách; hiện backend chỉ hỗ trợ xác nhận thanh toán thủ công và thu hồi xe với điều kiện riêng, chưa có thao tác hủy hay đảo trạng thái. Chờ quyết định phạm vi thao tác hợp lệ hoặc quy tắc chuyển trạng thái; không sửa code hoặc dữ liệu, chưa chạy kiểm thử. Tiếp theo: thực hiện theo quyết định và kiểm thử quyền, đồng thời, xử lý trùng.
+
+- Đổi nhanh trạng thái đơn — IN_PROGRESS, 28/12/2026. Người dùng chọn chỉ thao tác hợp lệ hiện có. Admin có thể xác nhận thanh toán hoặc thu hồi xe ngay tại cột trạng thái khi tính năng tương ứng được bật và đơn phù hợp; dùng xác nhận và API hiện có, tải lại danh sách sau thao tác hoặc lỗi. File admin/sangrental-admin/components/booking-list.tsx; không thêm package. ESLint mục tiêu, TypeScript và git diff --check PASS. Chưa kiểm thử browser, quyền thực tế, đồng thời và xử lý trùng qua SQL; không ghi database. Tiếp theo: kiểm thử bằng môi trường dữ liệu test được phép và kiểm tra thao tác trên browser.
+
+- Menu trạng thái đơn — IN_PROGRESS, 28/12/2026. Đổi hiển thị cột trạng thái sang nhãn bo tròn có menu chọn; Admin chọn xác nhận thanh toán hoặc thu hồi xe theo điều kiện và cấu hình hiện có, vẫn xác nhận trước khi gọi API. Chưa cho phép mọi chuyển đổi vì cần quy tắc hủy, hoàn tiền, phân bổ xe và chuyển ngược từ người dùng. File admin/sangrental-admin/components/booking-list.tsx; không thêm package. ESLint, TypeScript, git diff --check PASS; chưa kiểm tra browser hoặc SQL/concurrency/idempotency. Tiếp theo: chờ quy tắc nghiệp vụ và xác minh các thao tác với dữ liệu test được phép.
+
+- Hủy đơn nhanh — BLOCKED, 28/12/2026. Người dùng chốt không chuyển ngược đơn đã hủy/đã trả, tiền xử lý thủ công ngoài hệ thống và giải phóng xe ngay. Đặc tả chỉ cho giải phóng khi chưa bàn giao; hệ thống chưa ghi nhận bàn giao nên chưa thể tự xác minh xe đã giao. Đang chờ người dùng chọn xác nhận thủ công trước hủy hoặc chỉ hủy đơn chưa thanh toán. Chưa sửa code, chưa chạy kiểm thử, không ghi database. Tiếp theo: triển khai phương án đã chọn, giữ audit, chống trùng, khóa đồng thời, lịch sử thanh toán và kiểm thử tương ứng.
+
+- Hủy đơn với xác nhận chưa giao xe — IN_PROGRESS, 28/12/2026. Đã thêm lựa chọn hủy cho Admin và SweetAlert xác nhận xe chưa giao; backend yêu cầu xác nhận, CSRF và Admin, khóa đồng thời với thanh toán/thu hồi/phân bổ, ghi audit, giải phóng lịch, giữ lịch sử tiền và áp dụng thời hạn giấy tờ hiện có. Không cho hủy đơn đã trả hoặc chuyển ngược. Đã thêm bộ kiểm thử SQL tổng hợp cho quyền, CSRF, xác nhận, gửi lặp đồng thời, audit và giải phóng xe. File BookingEndpoints.cs, booking-list.tsx, BookingCancelTests.cs, BookingCreationTests.cs, Program.cs; không thêm package. Build API và integration PASS, ESLint, TypeScript, git diff --check PASS. Chưa chạy SQL/browser; đang chờ quyền ghi sangtest. Cần bổ sung/kiểm tra cạnh tranh hủy với thanh toán và thu hồi, bảo toàn giao dịch tiền và lỗi mạng trước khi hoàn tất.
+
+- Kiểm thử hủy đơn trên sangtest — IN_PROGRESS, 28/12/2026. Người dùng cho phép ghi dữ liệu tổng hợp và xóa sau kiểm thử. Chạy PASS: hủy đơn, quyền Staff, CSRF, xác nhận chưa giao, gửi hủy đồng thời, audit, giữ lịch sử xác nhận thanh toán và giải phóng xe; hủy đồng thời thu hồi chỉ một thao tác thành công; hủy đồng thời xác nhận thanh toán không kích hoạt lại đơn và giữ audit thanh toán. Cả ba lần chạy đều báo kiểm tra dọn fixture PASS. Build integration và git diff --check PASS. File kiểm thử BookingCancelTests.cs, BookingCreationTests.cs, Program.cs; không thêm package. Chưa xác minh print/browser hoặc cạnh tranh với webhook SePay; cần kiểm thử tương ứng trước khi đánh dấu chức năng hoàn tất.
+
+- Tên lựa chọn đổi trạng thái đơn — IN_PROGRESS, 28/12/2026. Menu hiển thị đủ bốn tên trạng thái giống bộ lọc; trạng thái không thể chuyển được vô hiệu hóa và giữ nguyên xác nhận/API hiện có. Không có tùy chọn Tất cả vì không phải trạng thái của đơn. File admin/sangrental-admin/components/booking-list.tsx; không thêm package. ESLint mục tiêu, TypeScript và git diff --check PASS; chưa kiểm tra trực quan trên browser. Tiếp theo: kiểm tra menu và popup trên browser với đơn tổng hợp.
+
+- Trạng thái đã giao xe trong bộ lọc — BLOCKED, 28/12/2026. Hệ thống chưa ghi nhận bàn giao thực tế; không suy diễn từ thanh toán hoặc giờ nhận. Đang chờ người dùng chọn cách lưu biên bản hai bên đã ký (ảnh/PDF hoặc ký điện tử), trước khi triển khai xác nhận giao, điều kiện và bộ lọc. Chưa sửa code hoặc database, chưa chạy kiểm thử. Tiếp theo: thực hiện sau khi chốt cách lưu biên bản.
+
+- Bàn giao với ký điện tử — BLOCKED, 28/12/2026. Người dùng chọn ký điện tử trực tiếp. Đã xác định đặc tả yêu cầu giấy tờ, tiền đến hạn, xe, ảnh/video, chữ ký hai bên và bằng chứng bất biến; code hiện chưa có xác nhận bàn giao hoặc xác nhận tiền mặt đến hạn. Đang chờ chốt thời hạn lưu bằng chứng và xác nhận dùng mẫu in hiện tại/cùng thiết bị. Chưa sửa code hoặc database; chưa kiểm thử. Tiếp theo: sau khi chốt, thiết kế lưu riêng tư, quyền, kiểm tra điều kiện, xử lý đồng thời/chống trùng và đồng bộ hủy, trả xe, bộ lọc.
+
+- Bàn giao ký trực tiếp — IN_PROGRESS, 28/12/2026. Người dùng chốt ký trên cùng thiết bị, dùng thông tin mẫu in hiện có, giữ bằng chứng tới khi có chính sách lưu trữ. Đã tạo component vùng ký tay độc lập; chưa nối giao diện hay lưu chữ ký. Đặc tả OPEN-07 còn mở về cơ sở pháp lý chữ ký; hệ thống chưa có xác nhận tiền mặt đến hạn, lưu biên bản/bằng chứng bất biến và trạng thái bàn giao. File admin/sangrental-admin/components/handover-signature-pad.tsx; không thêm package. ESLint và TypeScript PASS; chưa kiểm thử browser, bảo mật, SQL, thanh toán, đồng thời hoặc idempotency. Tiếp theo: chốt mục đích/cơ sở áp dụng chữ ký, thiết kế và triển khai đầy đủ backend lưu riêng tư, điều kiện bàn giao, đồng bộ hủy/trả và lọc trạng thái; không dùng component để vận hành trước khi hoàn thành.
+
+- Popup ký bàn giao và mẫu chữ ký công ty — BLOCKED, 28/12/2026. Người dùng yêu cầu chọn Đã giao xe mở popup mẫu in, chữ ký/dấu mộc công ty do Admin cấu hình sẵn, khách ký trực tiếp trên cùng thiết bị; giữ bằng chứng đến khi có chính sách. Đã xác định logo hiện có là đường dẫn công khai, quyền trang cài đặt có thể cấp cho vai trò khác, vì vậy không dùng lưu chữ ký/dấu mộc ở đó; cần API lưu riêng tư và giới hạn Admin, snapshot bất biến, audit, điều kiện giao và chống trùng, tích hợp hủy/trả và trạng thái. Cơ sở pháp lý chữ ký còn OPEN-07; đang chờ xác nhận mục đích bằng chứng nội bộ. Vùng ký độc lập đã có từ bước trước; chưa nối popup, cấu hình hay backend, chưa chạy kiểm thử mới và không sửa database. Tiếp theo: hoàn thiện sau khi xác nhận mục đích, kiểm thử bảo mật, thanh toán, đồng thời, idempotency và browser.
+
+- Bàn giao ký điện tử — IN_PROGRESS, 28/12/2026. Người dùng xác nhận trước mắt dùng chữ ký và dấu mộc làm bằng chứng nội bộ; khách ký trong popup mẫu in trên cùng thiết bị, ảnh chữ ký/dấu mộc công ty do Admin cấu hình, giữ bằng chứng đến khi có chính sách. Đã rà soát: lưu media private có mã hóa hiện có, nhưng chưa có aggregate bàn giao, xác nhận tiền mặt đến hạn hay kho cấu hình chữ ký riêng tư; dotnet-ef local chưa được khôi phục. Chưa sửa code hoặc database trong lượt xác nhận; component vùng ký từ lượt trước chưa được tích hợp. Tiếp theo: triển khai cấu hình ảnh riêng tư chỉ Admin, snapshot và xác nhận giao bất biến, điều kiện tiền/giấy tờ/xe, khóa đồng thời với hủy/trả, popup và bộ lọc; kiểm thử bảo mật, CSRF, xử lý đồng thời/idempotency và browser. Không đánh dấu hoàn tất.
+
+- Bằng chứng bàn giao nội bộ — IN_PROGRESS, 28/12/2026. Đã khôi phục dotnet-ef 10.0.13 và tạo mã nguồn migration cùng model CompanySigningAsset/HandoverRecord: phiên bản ảnh công ty, chữ ký khách, snapshot được bảo vệ và hash, một bàn giao mỗi đơn, bảo vệ append-only qua DbContext. Migration chỉ tạo hai bảng, chưa áp dụng database. Build Release trong lúc tạo migration thành công; dotnet-ef cảnh báo phiên bản 10.0.13 thấp hơn runtime 10.0.16. Không chạy kiểm thử SQL, UI hay bảo mật. Chưa có API lưu/read riêng tư, xác nhận điều kiện tiền/giấy tờ/xe, popup, cấu hình Admin, trạng thái/lọc và đồng bộ hủy-trả; không sử dụng để vận hành. File domain CompanySigningAsset.cs, HandoverRecord.cs, SangRentalDbContext.cs, migration BookingHandoverEvidence và snapshot; không thêm package. Tiếp theo: hoàn thiện toàn bộ API/UI và kiểm thử, sau đó xin phép riêng trước khi áp dụng migration database.
+
+- Kiểm thử migration bàn giao — IN_PROGRESS, 28/12/2026. Người dùng cho phép kiểm thử database và yêu cầu xóa dữ liệu test. Chạy migration BookingHandoverEvidence trong transaction trên sangtest sau khi xác minh hai bảng chưa tồn tại; kiểm tra insert asset tổng hợp, unique index một biên bản/đơn, từ chối sửa asset qua DbContext. PASS; rollback và xác minh hai bảng cùng dữ liệu test không còn PASS. Build integration PASS; chưa áp dụng migration lâu dài vào database. File tests/SangRental.Identity.Integration/HandoverMigrationTests.cs, Program.cs và checkpoint; không thêm package. Chưa có API/UI bàn giao hoặc kiểm thử bảo mật, thanh toán, đồng thời và browser; tiếp tục triển khai.
+
+- Áp dụng migration bàn giao lâu dài — IN_PROGRESS, 28/12/2026. Theo yêu cầu người dùng, đã xác minh script API local dùng sangtest, migration BookingHandoverEvidence là migration duy nhất chờ và hai bảng chưa tồn tại; áp dụng thành công vào SQL Server local sangtest. Xác minh migration đã ghi history, không còn migration chờ, hai bảng và unique index tồn tại; không tạo dữ liệu test. Không thay SangRentalDb vì có 37 migration chờ ngoài phạm vi. Build integration PASS. File tests/SangRental.Identity.Integration/HandoverMigrationTests.cs, Program.cs và checkpoint. Chức năng ký/giao xe vẫn chưa hoàn thiện; tiếp tục triển khai API/UI và kiểm thử.
+
+- Cấu hình chữ ký công ty — IN_PROGRESS, 28/12/2026. Thêm API lưu chữ ký và dấu mộc vào media riêng tư, phiên bản bất biến và audit, yêu cầu Admin/CSRF; thêm biểu mẫu cấu hình chỉ cho Admin. Cả API và biểu mẫu đang khóa mặc định bằng Handover:Enabled/NEXT_PUBLIC_HANDOVER_ENABLED cho đến khi hoàn thiện và kiểm thử toàn bộ luồng. Build API, ESLint mục tiêu và TypeScript PASS; chưa kiểm thử upload, quyền, CSRF, lưu trữ, trùng lặp hoặc browser; chưa có popup ký, xác nhận giao hoặc bộ lọc. File backend/SangRental.Api/CompanySigningEndpoints.cs, Program.cs; admin/sangrental-admin/components/company-signing-settings.tsx, app/(admin)/system-settings/page.tsx. Không thêm package. Tiếp theo: hoàn thiện đọc ảnh có audit, snapshot, API bàn giao và kiểm tra thanh toán/giấy tờ/xe, chống trùng và khóa hủy/trả, tích hợp popup và trạng thái; sau đó kiểm thử bắt buộc trước khi bật.
+
+- Đọc ảnh ký công ty — IN_PROGRESS, 28/12/2026. Đã thêm API đọc từng phiên bản chữ ký/dấu riêng tư, kiểm tra hash, yêu cầu Admin, ghi audit và cấm cache. Chưa kiểm thử quyền, audit, storage hoặc browser; popup, lưu biên bản, điều kiện bàn giao và liên kết trạng thái chưa triển khai. Build API trong sandbox bị từ chối ghi obj; đang yêu cầu chạy ngoài sandbox. File backend/SangRental.Api/CompanySigningEndpoints.cs; không thêm package. Tiếp theo: xác minh API và hoàn thiện các phần còn lại trước khi bật Handover.
+- Xác minh bổ sung: build API --no-restore ngoài sandbox PASS, 0 lỗi và cảnh báo. Các kiểm thử bảo mật, lưu trữ và toàn bộ luồng bàn giao vẫn chưa chạy.
+- Xem trước bàn giao — IN_PROGRESS, 28/12/2026. Thêm API Admin đọc trạng thái điều kiện: đơn, xe/bảo trì, khoản tiền đã xác minh, ảnh giấy tờ và cấu hình chữ ký; ảnh không được coi là bằng chứng giấy tờ hợp lệ. API chỉ dùng để xem trước, luôn trả canFinalize=false, khóa theo Handover:Enabled. Thêm popup từ lựa chọn Đã giao xe khi NEXT_PUBLIC_HANDOVER_ENABLED=true, hiển thị tóm tắt, ảnh chữ ký/dấu công ty và vùng ký khách; nút xác nhận bị vô hiệu và chữ ký chưa được lưu. Build API, ESLint mục tiêu và TypeScript PASS; chưa kiểm thử API/SQL, quyền, CSRF, concurrency, xử lý trùng, browser. Chưa triển khai xác nhận tiền đến hạn, ảnh/video xe, lưu biên bản, điều kiện cuối trong transaction, đồng bộ hủy/trả, trạng thái/bộ lọc. Giữ feature flag tắt; không sử dụng vận hành. File HandoverReadinessEndpoints.cs, Program.cs, handover-dialog.tsx, booking-list.tsx; không thêm package. Tiếp theo hoàn thiện các phần còn thiếu và kiểm thử bắt buộc trước khi bật.
+- Trường dấu mộc trong Cài đặt hệ thống — IN_PROGRESS, 28/12/2026. Admin luôn thấy mục chữ ký và dấu mộc; nếu API đang khóa hoặc không thể truy cập, trường tải và nút lưu bị vô hiệu, hiển thị lý do thay vì báo đang tải vô hạn. API vẫn khóa theo Handover:Enabled vì toàn bộ luồng chưa hoàn thiện; chưa thể upload khi khóa. ESLint mục tiêu và TypeScript PASS; chưa kiểm thử browser hoặc tải ảnh thật. File page.tsx, company-signing-settings.tsx; không thêm package. Tiếp theo hoàn thiện và kiểm thử lưu private, quyền, audit và bàn giao trước khi bật.
+- Tải chữ ký/dấu mộc công ty — IN_PROGRESS, 28/12/2026. Tách cờ CompanySigning:Enabled khỏi Handover:Enabled và bật riêng trong scripts/run-api-sangtest.ps1; API vẫn yêu cầu Admin, HTTPS/CSRF khi ghi, media private và audit. API kiểm tra media enabled trước khi báo có thể cấu hình. Build API --no-restore vào OutDir riêng PASS, 0 lỗi/cảnh báo; chưa kiểm thử tải ảnh thật, quyền, CSRF hoặc browser; API local cần khởi động lại bằng script để nhận thay đổi. Chưa bật chức năng bàn giao. File CompanySigningEndpoints.cs, scripts/run-api-sangtest.ps1; không thêm package. Tiếp theo kiểm thử tải/đọc, bảo mật, xử lý lỗi và tiếp tục luồng bàn giao.
+- Khởi động lại API để bật tải dấu mộc — IN_PROGRESS, 28/12/2026. Xác định API cũ trên 7261 chạy trước cấu hình mới; đã khởi động lại đúng API bằng scripts/run-api-sangtest.ps1, tiến trình mới nghe trên 7261. Kiểm tra HTTPS không đăng nhập trả 401, phù hợp yêu cầu xác thực. Chưa kiểm tra phiên Admin hoặc tải ảnh thật; cần tải lại trang và xác minh. Không thay database hay bật bàn giao.
+- Định dạng chữ ký PNG — IN_PROGRESS, 28/12/2026. Form và API yêu cầu chữ ký công ty PNG thật, giữ byte gốc trong lưu trữ private; ảnh dấu mộc giữ định dạng được hỗ trợ. Vùng ký khách đã xuất PNG, nhưng chưa có API lưu chữ ký khách hoặc biên bản nên chưa thể xác minh lưu khách. Build integration PASS; media-only PASS 73 kiểm tra gồm PNG giữ nguyên byte sau mã hóa/đọc và từ chối JPEG giả đuôi PNG; ESLint và TypeScript PASS. API local đã khởi động lại trên 7261. Chưa kiểm thử upload HTTP thực tế, browser hoặc dữ liệu chữ ký cũ. File CompanySigningEndpoints.cs, company-signing-settings.tsx, MediaTests.cs; không thêm package. Tiếp theo hoàn thiện API bàn giao lưu chữ ký khách PNG và kiểm thử toàn luồng.
+- Dấu mộc PNG — IN_PROGRESS, 28/12/2026. Form và API chỉ chấp nhận ảnh dấu mộc PNG thật, lưu private giữ nguyên byte; chữ ký công ty tiếp tục chỉ nhận PNG. Các ảnh đã lưu trước đó không bị chuyển đổi. Build API, ESLint mục tiêu và TypeScript PASS; API local đã khởi động lại và nghe trên 7261. Chưa kiểm thử upload HTTP/browser. File CompanySigningEndpoints.cs, company-signing-settings.tsx; không thêm package. Tiếp tục hoàn thiện lưu chữ ký khách và biên bản bàn giao.
+- Ảnh chữ ký và dấu mộc gộp — IN_PROGRESS, 28/12/2026. Thay hai trường bằng một khung chọn ảnh PNG có xem trước; API lưu một ảnh private giữ nguyên byte và liên kết cùng phiên bản cho chữ ký/dấu. Popup bàn giao và trang cài đặt hiển thị một ảnh gộp hoặc hai ảnh với phiên bản cũ; không đổi schema/dữ liệu cũ. Build API, ESLint mục tiêu, TypeScript PASS; API local khởi động lại và nghe trên 7261. Chưa kiểm thử upload HTTP, browser, quyền/CSRF hoặc xử lý lỗi lưu. File CompanySigningEndpoints.cs, company-signing-settings.tsx, handover-dialog.tsx; không thêm package. Tiếp theo kiểm thử với ảnh tổng hợp và hoàn thiện luồng bàn giao.
+- Bố cục xem trước dấu mộc — IN_PROGRESS, 28/12/2026. Ảnh chọn trước đây chỉ được giới hạn chiều cao trực tiếp, chưa có khung kích thước cố định; đổi sang khung rộng tối đa 384px, cao 144px, cắt tràn và giữ toàn bộ ảnh theo tỷ lệ để tránh ảnh kéo giãn vùng tải. Không xử lý lại dữ liệu PNG. ESLint mục tiêu và TypeScript PASS; chưa tái hiện hoặc xác minh ảnh thực tế trên browser. File company-signing-settings.tsx; không thêm package. Tiếp theo kiểm tra với ảnh người dùng sau khi tải lại giao diện.
+- Bố trí logo và chữ ký/dấu mộc — IN_PROGRESS, 28/12/2026. Chuyển trường chữ ký/dấu mộc vào cùng hàng với logo công ty trên màn hình rộng; màn hình nhỏ xếp dọc. Giữ quyền Admin, lưu ảnh riêng và các trường hiện có. ESLint mục tiêu và TypeScript PASS; chưa kiểm tra browser/responsive hoặc upload thực tế. File system-settings/page.tsx, system-settings.tsx, company-signing-settings.tsx; không thêm package. Tiếp theo kiểm tra trực quan và tiếp tục luồng bàn giao.
+- Đồng nhất khung tải logo và dấu mộc — IN_PROGRESS, 28/12/2026. Đổi trường chữ ký/dấu mộc sang cùng kiểu viền, khoảng cách, khung ảnh 144×96 và bố cục ngang như logo; giữ chọn ảnh khác, xem ảnh cũ và nút lưu riêng. ESLint mục tiêu và TypeScript PASS; chưa kiểm tra trình duyệt/responsive. File company-signing-settings.tsx; không thêm package. Tiếp theo kiểm tra trực quan.
+- Nút bỏ ảnh chữ ký/dấu mộc — IN_PROGRESS, 28/12/2026. Thêm nút X khi hover/focus, hiển thị trên màn hình cảm ứng; bấm xóa ảnh đang chọn hoặc ẩn ảnh đã lưu để chọn ảnh thay thế. Ảnh đã lưu vẫn được dùng đến khi lưu ảnh mới, có thông báo trên giao diện; không xóa bằng chứng/lịch sử. ESLint mục tiêu và TypeScript PASS; chưa kiểm tra browser hoặc upload thực tế. File company-signing-settings.tsx; không thêm package. Tiếp theo kiểm tra tương tác trên browser.
+- Tự lưu ảnh chữ ký/dấu mộc — IN_PROGRESS, 28/12/2026. Bỏ liên kết Chọn ảnh khác và nút Lưu; chọn PNG trong khung sẽ tự gửi lưu, hiển thị trạng thái và thông báo thành công/lỗi, nút X vẫn cho chọn thay thế. Ảnh đã lưu trước vẫn có hiệu lực tới khi ảnh mới được lưu. ESLint mục tiêu, TypeScript PASS; chưa kiểm thử upload thực tế hoặc browser. File company-signing-settings.tsx; không thêm package. Tiếp theo kiểm tra tương tác và lỗi mạng.
+- Lưu ảnh cùng Lưu cài đặt — IN_PROGRESS, 28/12/2026. Bỏ tự tải lên khi chọn; ảnh PNG được giữ để xem trước và chỉ gửi khi bấm Lưu cài đặt. Hai API lưu tuần tự, nếu cấu hình đã lưu nhưng ảnh lỗi thì hiển thị kết quả từng phần; ảnh cũ vẫn được giữ đến khi ảnh mới lưu thành công. ESLint mục tiêu và TypeScript PASS; chưa kiểm thử browser, upload hoặc lỗi mạng. File company-signing-settings.tsx, system-settings.tsx; không thêm package. Tiếp theo xác minh các trường hợp thành công và lưu một phần trên browser.
+- Xóa ảnh khung đăng ký tư vấn — BLOCKED, 28/12/2026. Đã bỏ trường và CSS inline riêng khỏi admin, API đọc/ghi, domain/EF model, kiểu frontend và kiểm thử liên quan; giữ upload/logo chung cho logo công ty và hãng xe. Đã chuẩn bị migration 20261228010000_RemoveInquiryImage xóa cột sangrental.SystemSettings.InquiryImageUrl; Down chỉ tạo lại cột rỗng, không khôi phục giá trị đã mất. Kiểm tra chỉ đọc sangtest trên 127.0.0.1:1436: migration này là migration duy nhất chờ. Chưa chạy migration, chưa xóa tệp ảnh trong kho dùng chung; cần phê duyệt riêng vì phá hủy dữ liệu và xác minh ảnh không còn được tham chiếu trước khi xóa tệp. Build integration/API PASS; ESLint admin, TypeScript admin/frontend, git diff --check PASS. Chưa test SQL ghi, browser hoặc migration. File system-settings.tsx, SystemSettingsEndpoints.cs, SystemSettings.cs, SangRentalDbContext.cs, migration/snapshot, frontend/src/lib/catalog/api.ts, HomeOfferTests.cs; không thêm package. Tiếp theo sau phê duyệt: sao lưu giá trị cần bảo toàn, áp dụng migration đúng sangtest, xác minh schema/API và kiểm tra tệp ảnh có chia sẻ.
+- Áp dụng xóa cột ảnh tư vấn — IN_PROGRESS, 28/12/2026. Người dùng phê duyệt migration trên local sangtest; đã xác minh host 127.0.0.1:1436, database sangtest, chỉ migration 20261228010000_RemoveInquiryImage đang chờ và cột tồn tại. Kiểm tra trước migration không thấy URL ảnh tư vấn trùng trường logo công ty/hãng. Migration PASS, ghi history, không còn migration chờ, cột InquiryImageUrl không còn và LogoUrl vẫn tồn tại. API local đã khởi động lại; GET /api/site-settings HTTP 200 và không có trường đã xóa. Build integration PASS; chưa kiểm tra browser/admin hoặc các tham chiếu ảnh ngoài hai trường logo; chưa xóa tệp media trong kho dùng chung. File RemoveInquiryImageMigrationTests.cs, Program.cs và checkpoint; không thêm package. Tiếp theo xác minh browser và xác định an toàn tệp media trước khi xử lý.
+- Căn giữa ảnh giấy tờ bản in — IN_PROGRESS, 28/12/2026. Căn giữa theo chiều ngang khung ảnh CCCD/GPLX và khung thay thế trong từng cột khi in; giữ kích thước và phần còn lại. git diff --check PASS; chưa kiểm tra print preview hoặc máy in thực tế. File booking-detail-print.css; không thêm package. Tiếp theo kiểm tra xem trước bản in với dữ liệu tổng hợp.
+- Hai khung giấy tờ bản in — IN_PROGRESS, 28/12/2026. Tách CCCD và GPLX thành hai khung riêng, căn giữa tiêu đề và ảnh trong từng khung khi in; giữ hai cột và kích thước ảnh. git diff --check PASS; chưa kiểm tra print preview hoặc máy in. File booking-detail-print.css; không thêm package. Tiếp theo kiểm tra bản in với dữ liệu tổng hợp.
+- Chữ ký bản in đơn — IN_PROGRESS, 28/12/2026. Tách dòng bên cho thuê/bên thuê, lời nhắc ký, vùng ảnh chữ ký/dấu mộc công ty và vùng ký khách cùng cao, sau đó tên công ty/khách. Với Admin, lấy ảnh từ API riêng tư hiện có, chờ tải trước khi cho in và báo lỗi tải; tài khoản khác không được đọc ảnh này. Hỗ trợ ảnh gộp và cấu hình ảnh cũ. ESLint, TypeScript, git diff --check PASS; chưa kiểm thử trình duyệt/print preview, API thực tế hoặc ảnh dài trên A4. File booking-detail.tsx, booking-detail-print.css; không thêm package. Tiếp theo kiểm tra print preview với dữ liệu tổng hợp và quyền thực tế.
+- Tăng ảnh dấu mộc bản in — IN_PROGRESS, 28/12/2026. Tăng vùng ảnh và vùng ký khách cùng chiều cao từ 25 lên 35 mm; ảnh gộp được dùng toàn bộ bề rộng vùng ký, ảnh giữ nguyên tỷ lệ. git diff --check PASS; chưa kiểm tra print preview hoặc phân trang A4. File booking-detail-print.css; không thêm package. Tiếp theo kiểm tra bản in thực tế.
+- Nhãn số tiền đã nhận — IN_PROGRESS, 28/12/2026. Đổi nhãn Đã ghi nhận thành Đã nhận tại chi tiết đơn, bản in và popup kiểm tra bàn giao; giữ các câu ghi nhận thu hồi/xử lý có nghĩa nghiệp vụ khác. ESLint mục tiêu và TypeScript PASS; chưa kiểm tra browser/print preview. File booking-detail.tsx, handover-dialog.tsx; không thêm package. Tiếp theo kiểm tra trực quan.
+
+- Card xe Phù hợp — IN_PROGRESS, 28/12/2026. Nhãn trường tạo mẫu đã được đổi sẵn thành Phù hợp; card trang chủ thêm nhãn xanh đậm và nội dung summary khi có dữ liệu. File: frontend/src/components/catalog/catalog-card.tsx; không thêm package. git diff --check PASS; ESLint đang chạy, chưa kiểm tra trực quan trên browser. Tiếp theo: xác nhận ESLint và giao diện với dữ liệu mẫu.
+- Cập nhật card xe Phù hợp: ESLint mục tiêu PASS. Chưa kiểm tra trực quan trên browser; trạng thái IN_PROGRESS.
+- Card xe Phù hợp — IN_PROGRESS, 28/12/2026: đổi nhãn sang #C2410C, nội dung #1F2937 và tăng cỡ chữ từ text-xs lên text-sm. File catalog-card.tsx; không thêm package. ESLint mục tiêu và git diff --check PASS; chưa kiểm tra trực quan trên browser. Tiếp theo: kiểm tra giao diện với dữ liệu mẫu.
+- Tăng tên xe trên card trang chủ — IN_PROGRESS, 28/12/2026: tăng font từ 1.125rem lên 1.25rem trong frontend/src/app/globals.css; không thêm package. ESLint component và git diff --check PASS. Chưa kiểm tra trực quan trên browser; tiếp theo kiểm tra bố cục tên xe dài trên màn hình nhỏ.
+- Nền card xe trang chủ — IN_PROGRESS, 28/12/2026: đổi nền card sang #fffbf6 trong frontend/src/components/catalog/catalog-card.tsx; không thêm package. ESLint mục tiêu và git diff --check PASS; chưa kiểm tra trực quan trên browser. Tiếp theo: kiểm tra màu nền trên giao diện.
+- Viền card xe trang chủ — IN_PROGRESS, 28/12/2026: đổi viền 4px từ trắng sang #fffbf6 để khớp nền card trong frontend/src/components/catalog/catalog-card.tsx; không thêm package. ESLint mục tiêu và git diff --check PASS; chưa kiểm tra trực quan trên browser. Tiếp theo: kiểm tra giao diện card.
+- Nền card xe trang chủ — IN_PROGRESS, 28/12/2026: theo yêu cầu bỏ #fffbf6 và khôi phục nền cùng viền trắng trong frontend/src/components/catalog/catalog-card.tsx; không thêm package. ESLint mục tiêu và git diff --check PASS; chưa kiểm tra trực quan trên browser.
+- Khung Phù hợp trên card trang chủ — IN_PROGRESS, 28/12/2026: thêm nền #FFF4E5, bo góc 8px và khoảng đệm trong catalog-card.tsx; không thêm package. ESLint mục tiêu và git diff --check PASS; chưa kiểm tra trực quan trên browser. Tiếp theo: kiểm tra bố cục với nội dung dài và màn hình nhỏ.
+- Checkbox chọn ảnh mẫu xe — IN_PROGRESS, 28/12/2026: làm gọn ô chọn, nền trắng và dấu chọn màu chủ đạo; giữ checkbox thật, nhãn trợ năng và focus bàn phím. File admin/sangrental-admin/components/model-images.tsx; không thêm package. ESLint mục tiêu và git diff --check PASS; chưa kiểm tra trực quan hoặc thao tác bàn phím trên browser. Tiếp theo: xác minh chọn nhiều ảnh trên giao diện.
+- Checkbox ảnh hình tròn — IN_PROGRESS, 28/12/2026: bỏ nền bao ngoài, đổi ô chọn thành hình tròn trong admin/sangrental-admin/components/model-images.tsx; giữ trạng thái chọn và focus bàn phím, không thêm package. ESLint mục tiêu và git diff --check PASS; chưa kiểm tra trực quan trên browser. Tiếp theo: xác minh giao diện và thao tác bàn phím.
+- Ảnh mẫu xe sai phần mở rộng — IN_PROGRESS, 28/12/2026: cho phép ảnh Catalog có đuôi không khớp định dạng được giải mã, vẫn kiểm tra nội dung và chuyển mã; không thay quy tắc ảnh Content hoặc tài liệu riêng tư. File ImageProcessingService.cs, MediaTests.cs; không thêm package. git diff --check PASS; test --media-only chưa chạy được do DLL obj bị từ chối ghi, build riêng bị chặn đọc NuGet.Config trong sandbox và lần chạy ngoài sandbox không hoàn tất, đã dừng. Chưa kiểm tra tải ảnh qua API/browser. Tiếp theo: chạy test media và kiểm tra tạo mẫu sau khi build/restart API.
+- Đồng bộ nhận diện ảnh — IN_PROGRESS, 28/12/2026: xử lý chung nhận diện định dạng thực tế cho mọi mục đích ảnh; logo vẫn giới hạn JPEG/PNG/WebP theo nội dung, chữ ký vẫn yêu cầu PNG thực tế; hỗ trợ ảnh sai đuôi video trong editor, bỏ kiểm tra tên/MIME không đáng tin ở ba biểu mẫu. File ImageProcessingService.cs, ContentMediaEndpoints.cs, SystemSettingsEndpoints.cs, CompanySigningEndpoints.cs, MediaTests.cs, booking-detail.tsx, company-signing-settings.tsx, booking-form.tsx; không thêm package. dotnet --media-only PASS 74 (không SQL), ESLint các component và git diff --check PASS. Chưa kiểm thử API/browser và luồng ảnh/giấy tờ thực tế; cần khởi động lại API sau build và xác minh các luồng.
+- Build và khởi động lại API — COMPLETED, 28/12/2026: dừng API cũ, build SangRental.Api --no-restore thành công 0 lỗi/0 cảnh báo, khởi động script local run-api-sangtest.ps1; API lắng nghe HTTPS 7261 và GET /api/site-settings trả HTTP 200. Không thay package hoặc database. Chưa kiểm thử tải ảnh qua API/browser.
+- Giao diện chọn ảnh mẫu xe — IN_PROGRESS, 28/12/2026: bỏ hướng dẫn và ẩn nút xóa khi chưa chọn ảnh; nút hiện khi chọn ảnh để giữ thao tác xóa. File admin/sangrental-admin/components/model-images.tsx; không thêm package. ESLint và git diff --check PASS; chưa kiểm tra browser.
+- Xóa từng ảnh mẫu xe — IN_PROGRESS, 28/12/2026: thay chọn nhiều ảnh bằng nút thùng rác trên từng ảnh đã lưu, hiện khi hover/focus hoặc thiết bị cảm ứng; dùng xác nhận và API ngừng sử dụng hiện có, chặn thao tác lặp. File admin/sangrental-admin/components/model-images.tsx; không thêm package. ESLint và git diff --check PASS; chưa kiểm tra browser/API với ảnh thật. Tiếp theo: kiểm tra hover, cảm ứng, bàn phím và xác nhận xóa.

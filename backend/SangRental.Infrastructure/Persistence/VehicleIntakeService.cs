@@ -26,7 +26,7 @@ public sealed partial class CatalogFleetCommandService
 {
     public async Task<Guid> CreateVehicleIntakeAsync(VehicleIntakeRequest request, IReadOnlyList<VehicleIntakeMedia> media, CancellationToken ct)
     {
-        var actor = RequireActor(a => a.IsAdmin);
+        var actor = RequireActor(a => a.IsAdmin || a.CanManageVehicleRecords);
         if (request.RequestId == Guid.Empty || request.ModelId == Guid.Empty || string.IsNullOrWhiteSpace(request.Plate)
             || request.Plate.Trim().Length > 32 || string.IsNullOrWhiteSpace(request.Color) || request.Color.Trim().Length > 80
             || request.Vin?.Length > 100 || request.EngineNumber?.Length > 100 || request.Notes?.Length > 5000

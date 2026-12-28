@@ -13,7 +13,7 @@ public sealed partial class CatalogFleetCommandService
             await ChangeModelStatusAsync(modelId, action == "hide" ? CatalogStatus.Paused : CatalogStatus.Active, expectedVersion, cancellationToken);
             return;
         }
-        var actor = RequireActor(a => a.IsAdmin || a.CanPublishCatalog);
+        var actor = RequireActor(a => a.IsAdmin || a.CanPublishCatalog || a.CanManageModels);
         await InTransactionAsync(async () =>
         {
             await SqlApplicationLock.AcquireAsync(db, $"SangRental:CatalogPublication:Model:{modelId}", cancellationToken);
@@ -36,7 +36,7 @@ public sealed partial class CatalogFleetCommandService
         byte[] expectedVersion,
         CancellationToken cancellationToken = default)
     {
-        var actor = RequireActor(a => a.IsAdmin || a.CanPublishCatalog);
+        var actor = RequireActor(a => a.IsAdmin || a.CanPublishCatalog || a.CanManageCategories);
         CatalogFleetSetupService.Validate(request);
         if (!request.ConfirmApproval) throw new CatalogFleetRuleException("catalog.approval_confirmation_required");
         var safeDescription = CatalogRichText.ForStorage(request.DescriptionVi);
@@ -93,7 +93,7 @@ public sealed partial class CatalogFleetCommandService
         byte[] expectedVersion,
         CancellationToken cancellationToken = default)
     {
-        var actor = RequireActor(a => a.IsAdmin);
+        var actor = RequireActor(a => a.IsAdmin || a.CanManageModels);
         CatalogFleetSetupService.Validate(request);
         if (!request.ConfirmApproval) throw new CatalogFleetRuleException("catalog.approval_confirmation_required");
         var safeDescription = CatalogRichText.ForStorage(request.DescriptionVi);

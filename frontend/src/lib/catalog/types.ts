@@ -21,6 +21,9 @@ export type CatalogModelCard = {
   brand: CatalogBrand;
   isFeatured: boolean;
   dailyRate?: string | null;
+  seatCount?: number | null;
+  engineDisplacementCc?: number | null;
+  transmissionCode?: string | null;
   primaryImage: CatalogImage;
 };
 

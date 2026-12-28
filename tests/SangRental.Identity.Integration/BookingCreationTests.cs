@@ -22,8 +22,9 @@ using SangRental.Infrastructure.Security;
 
 internal static partial class IdentityIntegrationRunner
 {
-    private static async Task VerifyBookingCreationAsync(bool returnOnly = false, bool documentOnly = false, bool reminderOnly = false)
+    private static async Task VerifyBookingCreationAsync(bool returnOnly = false, bool documentOnly = false, bool reminderOnly = false, bool cancelOnly = false, bool cancelReturnRace = false, bool cancelPaymentRace = false)
     {
+        step = "load test configuration";
         var config = new ConfigurationBuilder().AddUserSecrets("SangRental-Api-development").AddEnvironmentVariables().Build();
         var connection = new SqlConnectionStringBuilder(config.GetConnectionString("SangRental"));
         if (connection.DataSource is not ("localhost,1436" or "127.0.0.1,1436" or "tcp:127.0.0.1,1436")) throw new InvalidOperationException("Unexpected host");
@@ -38,12 +39,17 @@ internal static partial class IdentityIntegrationRunner
         var customerId = Guid.NewGuid(); var otherCustomerId = Guid.NewGuid();
         var customerName = "bookingcustomer" + suffix; var otherName = "bookingother" + suffix;
         var customerStamp = Guid.NewGuid().ToString("N"); var otherStamp = Guid.NewGuid().ToString("N");
+        step = "prepare synthetic fixture";
         await using (var db = new SangRentalDbContext(options))
         {
+            step = "verify test migrations";
             if ((await db.Database.GetPendingMigrationsAsync()).Any()) throw new InvalidOperationException("Pending migrations");
+            step = "verify test settings";
             if (!await db.Set<SystemSettings>().AnyAsync(x => x.Id == 1)) throw new InvalidOperationException("System settings unavailable");
+            step = "find active test category";
             var category = await (from c in db.Set<VehicleCategory>() join t in db.Set<VehicleCategoryTranslation>() on c.Id equals t.VehicleCategoryId
                 where c.Status == "Active" && t.Locale == "vi" select c).FirstAsync();
+            step = "find active test brand";
             var brand = await db.Set<VehicleBrand>().FirstAsync(x => x.LifecycleStatus == "Active");
             var now = DateTime.UtcNow;
             db.Add(new VehicleModel { Id = modelId, VehicleCategoryId = category.Id, VehicleBrandId = brand.Id, Code = code,
@@ -59,6 +65,7 @@ internal static partial class IdentityIntegrationRunner
             db.Add(new Voucher { Id = voucherId, Code = voucherCode, GroupName = "Booking test", EligibilityKind = "Duration",
                 DiscountPercent = 10, MinimumChargeableDays = 0, UsageLimit = 1, VehicleModelId = modelId,
                 IsEnabled = true, IsVisible = true, CreatedAtUtc = now, CreatedByReference = "booking-create-test" });
+            step = "save synthetic fixture";
             await db.SaveChangesAsync();
         }
         try
@@ -100,6 +107,11 @@ internal static partial class IdentityIntegrationRunner
             if (returnOnly)
             {
                 await VerifyBookingReturnAsync(connection.ConnectionString, options, requestId, results[0]!.HoldId, vehicleId, start.AddMinutes(1));
+                return;
+            }
+            if (cancelOnly)
+            {
+                await VerifyBookingCancelAsync(connection.ConnectionString, options, requestId, results[0]!.HoldId, vehicleId, start, cancelReturnRace, cancelPaymentRace);
                 return;
             }
             if (documentOnly)
@@ -299,6 +311,32 @@ internal static partial class IdentityIntegrationRunner
                     "Verified payment records voucher usage");
             var loser = competing[0] is null ? 0 : 1;
             Check(await TryVoucher(loser) is null, "Confirmed voucher usage prevents another reservation");
+            await using (var identityDb = new CustomerIdentityDbContext(customerOptions))
+            {
+                var account = await identityDb.Users.AsNoTracking().SingleAsync(x => x.Id == customerId);
+                var deleteCsrfResponse = await admin.GetAsync("/auth/csrf");
+                var token = (await deleteCsrfResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("requestToken").GetString();
+                var deleteCsrfCookie = deleteCsrfResponse.Headers.GetValues("Set-Cookie").First(x => x.StartsWith("__Host-SangRental.Antiforgery=", StringComparison.Ordinal)).Split(';')[0];
+                async Task<HttpStatusCode> DeleteCustomer(string? version, bool csrf = true)
+                {
+                    using var deletion = new HttpRequestMessage(HttpMethod.Delete, $"/api/admin/customers/{customerId}") { Content = JsonContent.Create(new { version }) };
+                    if (csrf) { deletion.Headers.Add("Cookie", deleteCsrfCookie); deletion.Headers.Add("X-CSRF-TOKEN", token); }
+                    return (await admin.SendAsync(deletion)).StatusCode;
+                }
+                Check(await DeleteCustomer(account.ConcurrencyStamp, false) == HttpStatusCode.BadRequest, "Customer deletion requires CSRF");
+                Check(await DeleteCustomer("stale") == HttpStatusCode.Conflict, "Stale customer deletion rejected");
+                using (var anonymousDeletion = new HttpRequestMessage(HttpMethod.Delete, $"/api/admin/customers/{customerId}") { Content = JsonContent.Create(new { version = account.ConcurrencyStamp }) })
+                    Check((await client.SendAsync(anonymousDeletion)).StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, "Anonymous cannot delete customer");
+                var concurrentDeletes = await Task.WhenAll(DeleteCustomer(account.ConcurrencyStamp), DeleteCustomer(account.ConcurrencyStamp));
+                Check(concurrentDeletes.Count(x => x == HttpStatusCode.NoContent) == 1 && concurrentDeletes.Count(x => x == HttpStatusCode.Conflict) == 1, "Concurrent customer deletion succeeds only once");
+                Check(await DeleteCustomer(account.ConcurrencyStamp) == HttpStatusCode.Conflict, "Repeated customer deletion rejected");
+                Check(!await identityDb.Users.AsNoTracking().AnyAsync(x => x.Id == customerId), "Customer identity deleted");
+                await using var deletedCheck = new SangRentalDbContext(options);
+                var preserved = await deletedCheck.Set<Booking>().AsNoTracking().SingleAsync(x => x.Id == requestId);
+                Check(preserved.CustomerId == null && preserved.CustomerName == "Test Customer" && preserved.Email == "booking@example.test", "Booking becomes guest while preserving customer snapshot");
+                Check(!await deletedCheck.Set<Booking>().AnyAsync(x => x.CustomerId == customerId), "All customer bookings detached");
+                Check(await deletedCheck.Set<CatalogFleetAuditEvent>().AnyAsync(x => x.EntityType == "CustomerAccount" && x.EntityId == customerId && x.ActionCode == "Deleted"), "Customer deletion audited");
+            }
             Console.WriteLine("PASS booking creation SQL checks.");
         }
         catch (SqlException exception)
@@ -311,6 +349,7 @@ internal static partial class IdentityIntegrationRunner
             step = "synthetic booking cleanup";
             await using var db = new SangRentalDbContext(options);
             await using var transaction = await db.Database.BeginTransactionAsync();
+            await db.Set<CatalogFleetAuditEvent>().Where(x => x.EntityType == "CustomerAccount" && x.EntityId == customerId && x.ActionCode == "Deleted").ExecuteDeleteAsync();
             var model = await db.Set<VehicleModel>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == modelId);
             var vehicle = await db.Set<PhysicalVehicle>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == vehicleId);
             if (model is null || vehicle is null || model.Code != code || vehicle.AssetCode != code
@@ -325,6 +364,13 @@ internal static partial class IdentityIntegrationRunner
                 await db.Set<SangRental.Domain.Notifications.NotificationOutbox>().Where(x => notificationIds.Contains(x.Id)).ExecuteDeleteAsync();
                 await db.Set<CatalogFleetAuditEvent>().Where(x => x.EntityType == "Booking" && x.EntityId == requestId && x.ActionCode == "ManualPaymentConfirmed" && x.ActorReference == "reminder-test").ExecuteDeleteAsync();
                 await db.Set<BookingDocument>().Where(x => x.BookingId == requestId).ExecuteDeleteAsync();
+            }
+            if (cancelOnly)
+            {
+                await db.Set<CatalogFleetAuditEvent>().Where(x => x.EntityType == "Booking" && x.EntityId == requestId && x.ActionCode == "BookingCancelled").ExecuteDeleteAsync();
+                await db.Set<CatalogFleetAuditEvent>().Where(x => x.EntityType == "Booking" && x.EntityId == requestId && x.ActionCode == "ManualPaymentConfirmed").ExecuteDeleteAsync();
+                await db.Set<CatalogFleetAuditEvent>().Where(x => x.EntityType == "Booking" && x.EntityId == requestId && x.ActionCode == "VehicleReturned").ExecuteDeleteAsync();
+                await db.Set<VehicleOperationalStatusHistory>().Where(x => x.PhysicalVehicleId == vehicleId && x.SourceCode == "Admin" && x.Reason == "Vehicle returned").ExecuteDeleteAsync();
             }
             if (returnOnly)
             {

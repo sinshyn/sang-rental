@@ -11,15 +11,15 @@ function allowedGoogleMapsUrl(value: string): URL | null {
 }
 
 function locationQuery(url: URL): string | null {
+  const place = url.pathname.match(/^\/maps\/place\/([^/]+)/);
+  if (place) { try { return decodeURIComponent(place[1]).replaceAll("+", " ").slice(0, 500); } catch { return null; } }
+  const query = url.searchParams.get("query") || url.searchParams.get("q");
+  if (query && query.length <= 500) return query;
   const match = url.href.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/) ?? url.href.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
   if (match) {
     const lat = Number(match[1]); const lng = Number(match[2]);
     if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return `${lat},${lng}`;
   }
-  const query = url.searchParams.get("query") || url.searchParams.get("q");
-  if (query && query.length <= 500) return query;
-  const place = url.pathname.match(/^\/maps\/place\/([^/]+)/);
-  if (place) { try { return decodeURIComponent(place[1]).replaceAll("+", " ").slice(0, 500); } catch { return null; } }
   return null;
 }
 
@@ -43,4 +43,11 @@ export async function resolveGoogleMap(value: string): Promise<MapLocation | nul
     const query = locationQuery(resolved);
     return { link: link.href, query };
   } catch { return { link: link.href, query: null }; }
+}
+
+export async function resolveGoogleMapWithFallback(value: string, fallback: string): Promise<MapLocation | null> {
+  const primary = await resolveGoogleMap(value);
+  if (primary?.query || !fallback.trim() || fallback.trim() === value.trim()) return primary;
+  const secondary = await resolveGoogleMap(fallback);
+  return secondary?.query ? { link: primary?.link ?? secondary.link, query: secondary.query } : primary;
 }

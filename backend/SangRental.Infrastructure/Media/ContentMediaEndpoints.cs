@@ -11,6 +11,7 @@ using SangRental.Application.CatalogFleet;
 using SangRental.Application.Media;
 using SangRental.Domain.CatalogFleet;
 using SangRental.Infrastructure.Persistence;
+using SangRental.Infrastructure.Security;
 
 namespace SangRental.Infrastructure.Media;
 
@@ -22,7 +23,7 @@ public static class ContentMediaEndpoints
 
     public static void MapContentMediaEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/api/admin/content-media/{kind}/{ownerId:guid}", UploadAsync).RequireAuthorization("AdminAccess");
+        endpoints.MapPost("/api/admin/content-media/{kind}/{ownerId:guid}", UploadAsync).RequireAuthorization();
         endpoints.MapGet("/media/content/{id:guid}", GetAsync).AllowAnonymous();
     }
 
@@ -32,7 +33,7 @@ public static class ContentMediaEndpoints
         context.Response.Headers.CacheControl = "no-store";
         if (!context.Request.IsHttps) return Results.BadRequest();
         var actor = actors.GetRequiredActor();
-        if (!actor.IsAdmin) return Results.Forbid();
+        if (!actor.IsAdmin && !(kind == "article" && (context.User.IsInRole("Staff") || context.User.IsInRole("Manager")) && context.User.HasClaim(AdminIdentityServices.PermissionClaim, AdminIdentityServices.ManageArticles))) return Results.Forbid();
         if (!options.Value.Enabled) return Results.StatusCode(503);
         if (kind != "model" && kind != "category" && kind != "article") return Results.NotFound();
         if (ownerId == Guid.Empty) return Results.BadRequest();
@@ -70,9 +71,17 @@ public static class ContentMediaEndpoints
                     await input.CopyToAsync(buffer, context.RequestAborted);
                     if (buffer.Length != file.Length || buffer.Length > ContentVideoValidation.MaxBytes) return Results.BadRequest();
                     var bytes = buffer.ToArray();
-                    var type = ContentVideoValidation.DetectType(bytes, bytes.LongLength);
-                    if ((extension == ".mp4" && type != "video/mp4") || (extension == ".webm" && type != "video/webm")) return Results.BadRequest();
-                    prepared = new(bytes, extension, type, 0, 0, MediaPurpose.Content);
+                    try
+                    {
+                        var type = ContentVideoValidation.DetectType(bytes, bytes.LongLength);
+                        if ((extension == ".mp4" && type != "video/mp4") || (extension == ".webm" && type != "video/webm")) return Results.BadRequest();
+                        prepared = new(bytes, extension, type, 0, 0, MediaPurpose.Content);
+                    }
+                    catch (MediaValidationException ex) when (ex.Code == "media.video_type_invalid")
+                    {
+                        await using var imageStream = new MemoryStream(bytes);
+                        prepared = (await images.PrepareAsync(imageStream, file.FileName, MediaPurpose.Catalog, context.RequestAborted)) with { Purpose = MediaPurpose.Content };
+                    }
                 }
                 else
                 {
@@ -133,7 +142,7 @@ public static class ContentMediaEndpoints
                     if (!doc.QuerySelectorAll("img[src],video[src]").Any(node => node.GetAttribute("src") == $"/media/content/{id:N}")) return Results.NotFound();
                 }
             }
-            if (!await DownloadGate.WaitAsync(0, ct)) return Results.StatusCode(503);
+            await DownloadGate.WaitAsync(ct);
             try
             {
                 var articleStream = await storage.OpenCatalogReadAsync(articleMedia.StorageKey, ct);
@@ -145,7 +154,7 @@ public static class ContentMediaEndpoints
         }
         var admin = context.User.Identity?.IsAuthenticated == true && context.User.IsInRole("Admin");
         if (!admin && !await IsPublishedAsync(db, item, ct)) return Results.NotFound();
-        if (!await DownloadGate.WaitAsync(0, ct)) return Results.StatusCode(503);
+        await DownloadGate.WaitAsync(ct);
         try
         {
             var stream = await storage.OpenCatalogReadAsync(item.StorageKey, ct);

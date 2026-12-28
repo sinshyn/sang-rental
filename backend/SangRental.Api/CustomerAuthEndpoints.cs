@@ -10,6 +10,8 @@ public static class CustomerAuthEndpoints
     private sealed record Login(string Username, string Password);
     private sealed record Confirmation(Guid UserId, string Token);
     private sealed record GoogleLogin(string Credential, string? Username);
+    private sealed record ForgotPassword(string Identifier);
+    private sealed record ResetPassword(Guid UserId, string Token, string Password);
 
     public static void MapCustomerAuthEndpoints(this WebApplication app)
     {
@@ -34,6 +36,17 @@ public static class CustomerAuthEndpoints
             .WithMetadata(new RequestSizeLimitAttribute(8192));
         group.MapPost("/confirm", async (Confirmation request, CustomerRegistrationService registration) =>
             await registration.ConfirmEmailAsync(request.UserId, request.Token) ? Results.NoContent() : Results.BadRequest())
+            .AllowAnonymous().RequireRateLimiting("login").AddEndpointFilter<SecureMutationFilter>()
+            .WithMetadata(new RequestSizeLimitAttribute(16384));
+        group.MapPost("/forgot-password", async (ForgotPassword request, CustomerPasswordResetService reset, CancellationToken ct) =>
+        {
+            if (!reset.IsAvailable) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+            await reset.RequestAsync(request.Identifier, ct);
+            return Results.Accepted();
+        }).AllowAnonymous().RequireRateLimiting("login").AddEndpointFilter<SecureMutationFilter>()
+            .WithMetadata(new RequestSizeLimitAttribute(4096));
+        group.MapPost("/reset-password", async (ResetPassword request, CustomerPasswordResetService reset) =>
+            await reset.ResetAsync(request.UserId, request.Token, request.Password) ? Results.NoContent() : Results.BadRequest())
             .AllowAnonymous().RequireRateLimiting("login").AddEndpointFilter<SecureMutationFilter>()
             .WithMetadata(new RequestSizeLimitAttribute(16384));
         group.MapPost("/login", async (Login request, HttpContext context, CustomerSignInService signIn) =>

@@ -12,6 +12,7 @@ using Microsoft.Net.Http.Headers;
 using SangRental.Application.Media;
 using SangRental.Domain.CatalogFleet;
 using SangRental.Infrastructure.Persistence;
+using SangRental.Infrastructure.Security;
 
 namespace SangRental.Infrastructure.Media;
 
@@ -19,7 +20,7 @@ public static class CatalogMediaEndpoints
 {
     public static void MapCatalogMediaEndpoints(this IEndpointRouteBuilder endpoints, bool enableUiRedirects = false)
     {
-        var admin = endpoints.MapGroup("/api/admin/catalog/models/{modelId:guid}/images").RequireAuthorization("AdminAccess");
+        var admin = endpoints.MapGroup("/api/admin/catalog/models/{modelId:guid}/images").RequireAuthorization(AdminIdentityServices.CatalogImageAccess);
         admin.MapGet("", async (Guid modelId, HttpContext context, SangRentalDbContext db, int? page, int? pageSize, bool? includeNext, CancellationToken ct) =>
         {
             context.Response.Headers.CacheControl = "private, no-store";

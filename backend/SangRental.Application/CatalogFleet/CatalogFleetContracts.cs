@@ -6,7 +6,7 @@ public sealed record CreateCategoryRequest(
     [property: Required, RegularExpression("^(Motorcycle|Car)$")] string VehicleFamilyCode,
     [property: Required, StringLength(160, MinimumLength = 1)] string NameVi, bool IsActive = false);
 public sealed record CreateBrandRequest(
-    [property: Required, StringLength(160, MinimumLength = 1)] string DisplayName);
+    [property: Required, StringLength(160, MinimumLength = 1)] string DisplayName, string? LogoUrl = null);
 public sealed record CreateModelRequest(
     Guid CategoryId,
     Guid BrandId,

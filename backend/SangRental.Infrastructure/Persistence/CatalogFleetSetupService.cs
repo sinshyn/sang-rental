@@ -16,7 +16,7 @@ public sealed class CatalogFleetSetupService(SangRentalDbContext db, ICatalogFle
     {
         Validate(request);
         var actor = actorSource.GetRequiredActor();
-        if (!actor.IsAdmin) throw new UnauthorizedAccessException();
+        if (!actor.IsAdmin && !actor.CanManageModels) throw new UnauthorizedAccessException();
         if (rate <= 0 || rate > 99999999999999999.99m || decimal.Round(rate, 2) != rate || summary?.Length > 1000)
             throw new CatalogFleetRuleException("pricing.invalid");
         var safeDescription = CatalogRichText.ForStorage(description);
@@ -91,12 +91,12 @@ public sealed class CatalogFleetSetupService(SangRentalDbContext db, ICatalogFle
             throw new CatalogFleetRuleException("catalog.category_code_duplicate");
         }
         return ("VehicleCategory", category.Id);
-    }, ct);
+    }, ct, allowCategory: true);
 
     public async Task<Guid> CreateBrandAsync(CreateBrandRequest request, CancellationToken ct)
     {
         var actor = actorSource.GetRequiredActor();
-        if (!actor.IsAdmin) throw new UnauthorizedAccessException();
+        if (!actor.IsAdmin && !actor.CanManageBrands) throw new UnauthorizedAccessException();
         Validate(request);
         var name = BrandName.Format(request.DisplayName);
         var code = BrandCode.FromName(name);
@@ -110,6 +110,7 @@ public sealed class CatalogFleetSetupService(SangRentalDbContext db, ICatalogFle
         var restored = brand is not null;
         if (brand is not null)
         {
+            if (request.LogoUrl is not null) brand.LogoUrl = string.IsNullOrEmpty(request.LogoUrl) ? null : request.LogoUrl;
             brand.LifecycleStatus = "Active";
             brand.RetiredAtUtc = null;
             brand.RetirementReason = null;
@@ -120,7 +121,7 @@ public sealed class CatalogFleetSetupService(SangRentalDbContext db, ICatalogFle
         {
             if (await db.Set<VehicleBrand>().AnyAsync(b => b.Code == code, ct))
                 throw new CatalogFleetRuleException("catalog.brand_code_duplicate");
-            brand = new VehicleBrand { Code = code, DisplayName = name,
+            brand = new VehicleBrand { Code = code, DisplayName = name, LogoUrl = string.IsNullOrEmpty(request.LogoUrl) ? null : request.LogoUrl,
                 CreatedByReference = actor.Reference, CreatedAtUtc = clock.GetUtcNow().UtcDateTime };
             db.Add(brand);
         }
@@ -151,7 +152,7 @@ public sealed class CatalogFleetSetupService(SangRentalDbContext db, ICatalogFle
         db.Add(model);
         await db.SaveChangesAsync(ct);
         return ("VehicleModel", model.Id);
-    }, ct);
+    }, ct, allowModel: true);
 
     public Task<Guid> CreateDraftVehicleAsync(CreateVehicleRequest request, CancellationToken ct) => WriteAsync(async actor =>
     {
@@ -169,12 +170,12 @@ public sealed class CatalogFleetSetupService(SangRentalDbContext db, ICatalogFle
         db.Add(vehicle);
         await db.SaveChangesAsync(ct);
         return ("PhysicalVehicle", vehicle.Id);
-    }, ct);
+    }, ct, allowFleet: true);
 
-    private async Task<Guid> WriteAsync(Func<CatalogFleetActor, Task<(string Entity, Guid Id)>> action, CancellationToken ct, string? reason = null)
+    private async Task<Guid> WriteAsync(Func<CatalogFleetActor, Task<(string Entity, Guid Id)>> action, CancellationToken ct, string? reason = null, bool allowCategory = false, bool allowFleet = false, bool allowModel = false)
     {
         var actor = actorSource.GetRequiredActor();
-        if (!actor.IsAdmin) throw new UnauthorizedAccessException();
+        if (!actor.IsAdmin && !(allowCategory && actor.CanManageCategories) && !(allowFleet && actor.CanManageVehicleRecords) && !(allowModel && actor.CanManageModels)) throw new UnauthorizedAccessException();
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         var (entity, id) = await action(actor);
         db.Add(new CatalogFleetAuditEvent { EntityType = entity, EntityId = id, ActionCode = "DraftCreated",

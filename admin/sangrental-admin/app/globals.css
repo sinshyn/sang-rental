@@ -338,4 +338,19 @@ body {
   .data-table tbody tr:last-child {
     border-bottom-width: 0;
   }
+  .admin-data-table > thead {
+    background-color: color-mix(in oklab, var(--muted) 50%, transparent);
+    color: var(--foreground);
+    border-bottom: 1px solid var(--border);
+  }
+  .admin-data-table > thead > tr > th,
+  .admin-data-table > tbody > tr > td {
+    padding: 0.75rem;
+  }
+  .admin-data-table > tbody > tr {
+    border-bottom: 1px solid var(--border);
+  }
+  .admin-data-table > tbody > tr:last-child {
+    border-bottom: 0;
+  }
 }

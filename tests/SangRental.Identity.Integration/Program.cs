@@ -33,10 +33,59 @@ internal static partial class IdentityIntegrationRunner
 
     public static async Task<int> Main(string[] args)
     {
+        if (args.Contains("--remove-inquiry-image-migrate-sangtest"))
+        {
+            try { await ApplyRemoveInquiryImageSangtestAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL inquiry image migration: {e.GetType().Name}: {e.Message}"); return 1; }
+        }
+        if (args.Contains("--tax-code-inspect-sangtest") || args.Contains("--tax-code-migrate-sangtest"))
+        {
+            try
+            {
+                var config = new ConfigurationBuilder().AddUserSecrets("SangRental-Api-development").AddEnvironmentVariables().Build();
+                var connection = new SqlConnectionStringBuilder(config.GetConnectionString("SangRental"));
+                if (connection.DataSource is not ("localhost,1436" or "127.0.0.1,1436" or "tcp:127.0.0.1,1436")) throw new InvalidOperationException("Unexpected database host");
+                connection.DataSource = "tcp:127.0.0.1,1436"; connection.InitialCatalog = "sangtest";
+                await using var db = new SangRentalDbContext(new DbContextOptionsBuilder<SangRentalDbContext>().UseSqlServer(connection.ConnectionString).Options);
+                await db.Database.OpenConnectionAsync();
+                if (db.Database.GetDbConnection().Database != "sangtest") throw new InvalidOperationException("Unexpected database");
+                var pending = (await db.Database.GetPendingMigrationsAsync()).ToArray();
+                Console.WriteLine("Pending migrations: " + string.Join(", ", pending));
+                if (args.Contains("--tax-code-migrate-sangtest"))
+                {
+                    if (!pending.SequenceEqual(["20261227040000_SystemSettingsTaxCode"])) throw new InvalidOperationException("Unexpected pending migrations");
+                    await db.Database.MigrateAsync();
+                    if ((await db.Database.GetPendingMigrationsAsync()).Any()) throw new InvalidOperationException("Migration remains pending");
+                    Console.WriteLine("PASS tax code migration on sangtest");
+                }
+                return 0;
+            }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL tax code migration: {e.GetType().Name}: {e.Message}"); return 1; }
+        }
+        if (args.Contains("--customer-password-reset-only"))
+        {
+            try { await VerifyCustomerPasswordResetAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL customer password reset: {e}"); return 1; }
+        }
+        if (args.Contains("--customer-password-reset-sangtest"))
+        {
+            try { await VerifyCustomerPasswordResetSqlAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL customer password reset SQL: {e.GetType().Name}: {e.Message}"); return 1; }
+        }
+        if (args.Contains("--home-offers-inspect-sangtest") || args.Contains("--home-offers-migrate-sangtest") || args.Contains("--home-offers-verify-sangtest"))
+        {
+            try { await VerifyHomeOffersSangtestAsync(args.Contains("--home-offers-migrate-sangtest"), args.Contains("--home-offers-verify-sangtest")); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL home offers: {e.GetType().Name}: {(e is InvalidOperationException ? e.Message : "database operation failed")}"); return 1; }
+        }
         if (args.Contains("--page-permission-only"))
         {
-            try { await VerifyPagePermissionsAsync(); return 0; }
+            try { await VerifyPagePermissionsAsync(); await VerifyPageEndpointGuardsAsync(); return 0; }
             catch (Exception e) { Console.Error.WriteLine($"FAIL page permissions: {e}"); return 1; }
+        }
+        if (args.Contains("--page-permission-sangtest"))
+        {
+            try { await VerifyPagePermissionSqlAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL SQL page permissions: {e}"); return 1; }
         }
         if (args.Contains("--customer-booking-fixtures-inspect"))
         {
@@ -366,6 +415,36 @@ internal static partial class IdentityIntegrationRunner
         {
             try { await VerifyBookingCreationAsync(returnOnly: true); return 0; }
             catch (Exception e) { Console.Error.WriteLine($"FAIL booking return SQL ({step}): {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
+        }
+        if (args.Contains("--handover-apply-sangtest"))
+        {
+            try { await ApplyHandoverToSangtestAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL handover migration: {e.GetType().Name}: {(e is CheckFailedException || e.Message == "Unexpected pending migrations; no changes made" || e.Message == "Handover tables already exist; no changes made" ? e.Message : "see test setup")}"); return 1; }
+        }
+        if (args.Contains("--handover-inspect-local"))
+        {
+            try { await InspectHandoverTargetAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL inspect target: {e.GetType().Name}"); return 1; }
+        }
+        if (args.Contains("--handover-migration-rollback-sangtest"))
+        {
+            try { await VerifyHandoverMigrationAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL handover migration test: {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
+        }
+        if (args.Contains("--booking-cancel-sangtest"))
+        {
+            try { await VerifyBookingCreationAsync(cancelOnly: true); return 0; }
+            catch (Exception e) { var detail = e is CheckFailedException || e.Message is "Unexpected host" or "Pending migrations" or "System settings unavailable" ? e.Message : e.Message.StartsWith("An error was generated for warning", StringComparison.Ordinal) ? e.Message.Split('\n')[0] : "see test setup"; Console.Error.WriteLine($"FAIL booking cancel SQL ({step}): {e.GetType().Name}: {detail}"); return 1; }
+        }
+        if (args.Contains("--booking-cancel-return-race-sangtest"))
+        {
+            try { await VerifyBookingCreationAsync(cancelOnly: true, cancelReturnRace: true); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL cancel/return race SQL ({step}): {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
+        }
+        if (args.Contains("--booking-cancel-payment-race-sangtest"))
+        {
+            try { await VerifyBookingCreationAsync(cancelOnly: true, cancelPaymentRace: true); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL cancel/payment race SQL ({step}): {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
         }
         if (args.Contains("--booking-creation-sangtest"))
         {

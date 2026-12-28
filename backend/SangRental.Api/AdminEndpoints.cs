@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using SangRental.Application.CatalogFleet;
+using SangRental.Application.Media;
 using SangRental.Domain.CatalogFleet;
 using SangRental.Infrastructure.Persistence;
 using SangRental.Infrastructure.Security;
@@ -41,7 +42,7 @@ public static class AdminEndpoints
             });
         }).RequireAuthorization();
 
-        var catalog = app.MapGroup("/api/admin/catalog").WithTags("Admin Catalog").RequireAuthorization("AdminAccess");
+        var catalog = app.MapGroup("/api/admin/catalog").WithTags("Admin Catalog").RequireAuthorization(AdminIdentityServices.CatalogPageAccess);
         catalog.MapGet("/categories", async (SangRentalDbContext db, int? page, CancellationToken ct) =>
             await db.Set<VehicleCategory>().AsNoTracking().OrderBy(x => x.CreatedAtUtc).ThenBy(x => x.Id).Skip(Skip(page)).Take(50)
                 .Select(x => new CategorySummary(x.Id, x.Code, x.VehicleFamilyCode, x.Status, Convert.ToBase64String(x.RowVersion))).ToListAsync(ct));
@@ -54,8 +55,11 @@ public static class AdminEndpoints
         catalog.MapPost("/categories", async (CreateCategoryRequest request, CatalogFleetSetupService service, CancellationToken ct) =>
             Results.Created("/api/admin/catalog/categories", new { id = await service.CreateCategoryAsync(request, ct) }))
             .AddEndpointFilter<SecureMutationFilter>();
-        catalog.MapPost("/brands", async (CreateBrandRequest request, CatalogFleetSetupService service, CancellationToken ct) =>
-            Results.Created("/api/admin/catalog/brands", new { id = await service.CreateBrandAsync(request, ct) }))
+        catalog.MapPost("/brands", async (CreateBrandRequest request, CatalogFleetSetupService service, IMediaStorage storage, CancellationToken ct) =>
+        {
+            await BrandLogoValidation.ValidateAsync(request.LogoUrl, storage, ct);
+            return Results.Created("/api/admin/catalog/brands", new { id = await service.CreateBrandAsync(request, ct) });
+        })
             .AddEndpointFilter<SecureMutationFilter>();
         catalog.MapPost("/models", async (CreateModelRequest request, CatalogFleetSetupService service, CancellationToken ct) =>
             Results.Created("/api/admin/catalog/models", new { id = await service.CreateModelAsync(request, ct) }))
@@ -75,15 +79,15 @@ public static class AdminEndpoints
         {
             await service.PublishCategoryAsync(id, request, Version(context), ct);
             return Results.NoContent();
-        }).RequireAuthorization(AdminIdentityServices.PublishCatalog).AddEndpointFilter<SecureMutationFilter>();
+        }).AddEndpointFilter<SecureMutationFilter>();
         catalog.MapPost("/models/{id:guid}/publication", async (Guid id, PublishModelRequest request,
             HttpContext context, CatalogFleetCommandService service, CancellationToken ct) =>
         {
             await service.PublishModelAsync(id, request, Version(context), ct);
             return Results.NoContent();
-        }).RequireAuthorization(AdminIdentityServices.PublishCatalog).AddEndpointFilter<SecureMutationFilter>();
+        }).AddEndpointFilter<SecureMutationFilter>();
 
-        var fleet = app.MapGroup("/api/admin/fleet").WithTags("Admin Fleet").RequireAuthorization(AdminIdentityServices.ManageFleet);
+        var fleet = app.MapGroup("/api/admin/fleet").WithTags("Admin Fleet").RequireAuthorization(AdminIdentityServices.FleetPageAccess);
         fleet.AddEndpointFilter(async (context, next) =>
         {
             context.HttpContext.Response.Headers.CacheControl = "no-store";
@@ -103,19 +107,19 @@ public static class AdminEndpoints
         {
             await service.UpdateVehicleProfileAsync(id, request, Version(context), ct);
             return Results.NoContent();
-        }).RequireAuthorization("AdminAccess").AddEndpointFilter<SecureMutationFilter>();
+        }).RequireAuthorization(AdminIdentityServices.ManageFleetPage).AddEndpointFilter<SecureMutationFilter>();
         fleet.MapPut("/vehicles/{id:guid}/profile-with-registration", async (Guid id, UpdateVehicleProfileRequest request,
             HttpContext context, CatalogFleetCommandService service, CancellationToken ct) =>
         {
             if (request.Registration is null) return Results.BadRequest();
             await service.UpdateVehicleProfileAsync(id, request, Version(context), ct);
             return Results.NoContent();
-        }).RequireAuthorization("AdminAccess").AddEndpointFilter<SecureMutationFilter>();
+        }).RequireAuthorization(AdminIdentityServices.ManageFleetPage).AddEndpointFilter<SecureMutationFilter>();
         fleet.MapDelete("/vehicles/{id:guid}", async (Guid id, HttpContext context, CatalogFleetCommandService service, CancellationToken ct) =>
         {
             await service.DeleteVehicleAsync(id, Version(context), ct);
             return Results.NoContent();
-        }).RequireAuthorization("AdminAccess").AddEndpointFilter<SecureMutationFilter>();
+        }).RequireAuthorization(AdminIdentityServices.ManageFleetPage).AddEndpointFilter<SecureMutationFilter>();
         fleet.MapGet("/vehicles/{id:guid}/registrations", async (Guid id, SangRentalDbContext db, int? page, CancellationToken ct) =>
             await db.Set<VehicleRegistration>().AsNoTracking().Where(x => x.PhysicalVehicleId == id)
                 .OrderByDescending(x => x.ValidFromUtc).ThenByDescending(x => x.Id).Skip(Skip(page)).Take(50)
@@ -126,32 +130,32 @@ public static class AdminEndpoints
         {
             await service.ChangeVehicleRegistrationAsync(id, request, Version(context), ct);
             return Results.NoContent();
-        }).RequireAuthorization("AdminAccess").AddEndpointFilter<SecureMutationFilter>();
+        }).RequireAuthorization(AdminIdentityServices.ManageFleetPage).AddEndpointFilter<SecureMutationFilter>();
         fleet.MapPost("/vehicles/{id:guid}/activate", async (Guid id, ChangeVehicleLifecycleRequest request,
             HttpContext context, CatalogFleetCommandService service, CancellationToken ct) =>
         {
             await service.ActivateVehicleAsync(id, request, Version(context), ct);
             return Results.NoContent();
-        }).RequireAuthorization("AdminAccess").AddEndpointFilter<SecureMutationFilter>();
+        }).RequireAuthorization(AdminIdentityServices.ManageFleetPage).AddEndpointFilter<SecureMutationFilter>();
         fleet.MapPost("/vehicles/{id:guid}/retire", async (Guid id, ChangeVehicleLifecycleRequest request,
             HttpContext context, CatalogFleetCommandService service, CancellationToken ct) =>
         {
             await service.RetireVehicleAsync(id, request, Version(context), ct);
             return Results.NoContent();
-        }).RequireAuthorization("AdminAccess").AddEndpointFilter<SecureMutationFilter>();
+        }).RequireAuthorization(AdminIdentityServices.ManageFleetPage).AddEndpointFilter<SecureMutationFilter>();
         fleet.MapPost("/vehicles/{id:guid}/restore", async (Guid id, ChangeVehicleLifecycleRequest request,
             HttpContext context, CatalogFleetCommandService service, CancellationToken ct) =>
         {
             await service.RestoreVehicleAsync(id, request, Version(context), ct);
             return Results.NoContent();
-        }).RequireAuthorization("AdminAccess").AddEndpointFilter<SecureMutationFilter>();
+        }).RequireAuthorization(AdminIdentityServices.ManageFleetPage).AddEndpointFilter<SecureMutationFilter>();
         fleet.MapPost("/vehicles/{id:guid}/return-inspection", async (Guid id, ReturnInspectionRequest request,
             HttpContext context, CatalogFleetCommandService service, CancellationToken ct) =>
         {
             await service.CompleteReturnInspectionAsync(id, request.Raincoat, request.PhoneHolder, request.Brakes,
                 request.WaterproofBag, Version(context), ct);
             return Results.NoContent();
-        }).RequireAuthorization("AdminAccess").AddEndpointFilter<SecureMutationFilter>();
+        }).RequireAuthorization(AdminIdentityServices.ManageFleetPage).AddEndpointFilter<SecureMutationFilter>();
         fleet.MapGet("/vehicles", async (SangRentalDbContext db, int? page, int? pageSize, bool? includeNext, string? modelIds, string? statuses, TimeProvider clock, CancellationToken ct) =>
         {
             var query = db.Set<PhysicalVehicle>().AsNoTracking();
@@ -200,7 +204,7 @@ public static class AdminEndpoints
                     NormalizedVinOrChassisNumber = vin?.ToUpperInvariant() }, ct)
                 : await setup.CreateDraftVehicleAsync(request, ct);
             return Results.Created("/api/admin/fleet/vehicles", new { id });
-        }).RequireAuthorization("AdminAccess").AddEndpointFilter<SecureMutationFilter>();
+        }).RequireAuthorization(AdminIdentityServices.ManageFleetPage).AddEndpointFilter<SecureMutationFilter>();
         fleet.MapGet("/vehicles/{id:guid}/maintenance", async (Guid id, SangRentalDbContext db, int? page, CancellationToken ct) =>
             await db.Set<MaintenanceEpisode>().AsNoTracking().Where(x => x.PhysicalVehicleId == id)
                 .OrderBy(x => x.CreatedAtUtc).ThenBy(x => x.Id).Skip(Skip(page)).Take(50)
@@ -236,7 +240,7 @@ public static class AdminEndpoints
         {
             await service.CompleteMaintenanceAsync(id, ct, Version(context));
             return Results.NoContent();
-        }).RequireAuthorization(AdminIdentityServices.ApproveFleet).AddEndpointFilter<SecureMutationFilter>();
+        }).RequireAuthorization(AdminIdentityServices.FleetPageAccess).AddEndpointFilter<SecureMutationFilter>();
     }
 
     private static int FleetPageSize(int? size) => size is null ? 50 : size is >= 1 and <= 100 ? size.Value : throw new ValidationException("pagination.invalid_page_size");

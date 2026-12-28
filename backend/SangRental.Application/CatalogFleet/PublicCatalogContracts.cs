@@ -31,7 +31,10 @@ public sealed record PublicCatalogModelCard(
     PublicCatalogBrand Brand,
     bool IsFeatured,
     PublicCatalogImage PrimaryImage,
-    string? DailyRate = null);
+    string? DailyRate = null,
+    byte? SeatCount = null,
+    decimal? EngineDisplacementCc = null,
+    string? TransmissionCode = null);
 
 public sealed record PublicCatalogModelDetail(
     string Code,

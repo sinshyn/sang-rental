@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using SangRental.Application.CatalogFleet;
+using SangRental.Infrastructure.Security;
 
 namespace SangRental.Infrastructure.Persistence;
 
@@ -13,7 +14,7 @@ public static class BrandDeleteEndpoint
     public static void MapBrandDeleteEndpoint(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapDelete("/api/admin/catalog/brands/{id:guid}", DeleteAsync)
-            .RequireAuthorization("AdminAccess");
+            .RequireAuthorization(AdminIdentityServices.ManageBrands);
     }
 
     private static async Task<IResult> DeleteAsync(Guid id, HttpContext context, IAntiforgery antiforgery,

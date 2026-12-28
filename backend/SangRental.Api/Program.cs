@@ -86,6 +86,8 @@ app.MapArticleEndpoints();
 app.MapCustomerAlbumEndpoints();
 app.MapCustomerReviewEndpoints();
 app.MapSystemSettingsEndpoints();
+app.MapCompanySigningEndpoints();
+app.MapHandoverReadinessEndpoints();
 app.MapDeliveryFeeEndpoints();
 app.MapBookingLocationEndpoints();
 app.MapInquiryEndpoints();

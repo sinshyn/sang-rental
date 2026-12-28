@@ -1,27 +1,36 @@
-import Image from "next/image";
+import type { ReactNode } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faClock, faEnvelope, faLocationDot, faPhone } from "@fortawesome/free-solid-svg-icons";
+import { faBuilding, faClock, faEnvelope, faLocationDot, faPhone } from "@fortawesome/free-solid-svg-icons";
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import type { PublicSiteSettings } from "@/lib/catalog/api";
 import messages from "@/messages/home-contact.json";
 
-function ContactItem({ icon, label, children, accent = false }: { icon: IconDefinition; label: string; children: React.ReactNode; accent?: boolean }) {
-  return <div className="flex items-start gap-4"><span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#bfc8cd] bg-[#f1f4f6] ${accent ? "text-[#b84d16]" : "text-[#005267]"}`}><FontAwesomeIcon icon={icon} aria-hidden="true" /></span><div className="min-w-0"><dt className="text-xs text-[#3f484c]">{label}</dt><dd className="mt-1 break-words text-sm text-[#181c1e]">{children}</dd></div></div>;
+function ContactItem({ icon, label, color, children }: { icon: IconDefinition; label: string; color: string; children: ReactNode }) {
+  return <div className="flex items-start gap-4"><span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${color}`}><FontAwesomeIcon icon={icon} aria-hidden="true" /></span><div className="min-w-0"><dt className="text-xs font-semibold text-[#3f484c]">{label}</dt><dd className="mt-1 break-words text-sm leading-6 text-[#181c1e]">{children}</dd></div></div>;
 }
 
-export function HomeContact({ settings, mapQuery, mapsEmbedKey }: { settings: PublicSiteSettings | null; mapQuery?: string; mapsEmbedKey?: string }) {
+export function HomeContact({ settings, mapQuery, mapLink, mapsEmbedKey, children }: { settings: PublicSiteSettings | null; mapQuery?: string; mapLink?: string; mapsEmbedKey?: string; children: ReactNode }) {
   const t = messages.vi;
-  if (!settings || !(settings.displayAddress || settings.address || settings.hotline || settings.email || settings.openingHours || settings.facebookUrl || settings.zaloUrl || settings.youtubeUrl || settings.instagramUrl)) return null;
   const socialLinks = [
-    { name: "Facebook", url: settings.facebookUrl, icon: "/social-icons/facebook.svg" },
-    { name: "Zalo", url: settings.zaloUrl },
-    { name: "YouTube", url: settings.youtubeUrl, icon: "/social-icons/youtube.svg" },
-    { name: "Instagram", url: settings.instagramUrl, icon: "/social-icons/instagram.svg" },
+    { name: "Facebook", url: settings?.facebookUrl, icon: "/social-icons/facebook.svg" },
+    { name: "Zalo", url: settings?.zaloUrl },
+    { name: "YouTube", url: settings?.youtubeUrl, icon: "/social-icons/youtube.svg" },
+    { name: "Instagram", url: settings?.instagramUrl, icon: "/social-icons/instagram.svg" },
   ].filter(({ url }) => url);
-  const displayAddress = settings.displayAddress || (settings.address && !/^https?:\/\//i.test(settings.address) ? settings.address : "");
+  const displayAddress = settings?.displayAddress || (settings?.address && !/^https?:\/\//i.test(settings.address) ? settings.address : "");
   const mapUrl = mapQuery ? mapsEmbedKey ? `https://www.google.com/maps/embed/v1/place?${new URLSearchParams({ key: mapsEmbedKey, q: mapQuery })}` : `https://www.google.com/maps?${new URLSearchParams({ q: mapQuery, z: "16", output: "embed" })}` : null;
-  return <section id="lien-he" className="border-t border-[#bfc8cd] bg-[#f1f4f6] py-8 sm:py-12 lg:py-16"><div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 sm:gap-8 sm:px-6"><div><p className="text-sm font-semibold text-[#005267]">{t.eyebrow}</p><h2 className="mt-1 text-[32px] font-bold leading-10 text-[#181c1e]">{settings.companyName || t.title}</h2><p className="mt-1 text-sm text-[#3f484c]">{t.intro}</p></div><div className="grid gap-6 lg:grid-cols-12">
-    {mapUrl && <div className="relative h-[280px] overflow-hidden rounded-3xl border border-[#bfc8cd] bg-white md:h-[360px] lg:col-span-7 lg:h-auto lg:min-h-[420px]"><iframe title={t.mapTitle} className="absolute inset-0 block h-full w-full border-0" loading="lazy" referrerPolicy="strict-origin-when-cross-origin" src={mapUrl} /></div>}
-    <div className={`flex flex-col justify-between gap-6 rounded-3xl border border-[#bfc8cd] bg-white p-4 shadow-sm sm:p-8 ${mapUrl ? "lg:col-span-5" : "lg:col-span-12"}`}><div className="space-y-6"><div className="space-y-2 border-b border-[#bfc8cd] pb-5"><span className="inline-flex items-center gap-2 rounded-full bg-[#e9f1f3] px-3 py-1 text-xs font-semibold text-[#005267]"><FontAwesomeIcon icon={faLocationDot} aria-hidden="true" />{t.badge}</span><h3 className="text-xl font-bold leading-snug text-[#181c1e]">{settings.companyName || t.title}</h3></div><dl className="space-y-5">{displayAddress && <ContactItem icon={faLocationDot} label={t.location}>{displayAddress}</ContactItem>}{settings.openingHours && <ContactItem icon={faClock} label={t.hours}>{settings.openingHours}</ContactItem>}{settings.hotline && <ContactItem icon={faPhone} label={t.phone} accent><a className="text-base font-bold text-[#b84d16] hover:underline" href={`tel:${settings.hotline}`}>{settings.hotline}</a></ContactItem>}{settings.email && <ContactItem icon={faEnvelope} label={t.email}><a className="text-[#005267] hover:underline" href={`mailto:${settings.email}`}>{settings.email}</a></ContactItem>}</dl></div><div className="flex flex-wrap gap-2 border-t border-[#bfc8cd] pt-5">{settings.hotline && <a href={`tel:${settings.hotline}`} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[#005267] px-5 py-2 text-sm font-semibold text-white hover:bg-[#086c80]"><FontAwesomeIcon icon={faPhone} aria-hidden="true" />{settings.hotline}</a>}{settings.email && <a href={`mailto:${settings.email}`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-[#bfc8cd] px-5 py-2 text-sm font-semibold text-[#181c1e] hover:bg-[#f1f4f6]"><FontAwesomeIcon icon={faEnvelope} aria-hidden="true" />{t.sendEmail}</a>}{socialLinks.length > 0 && <div className="flex w-full flex-wrap justify-center gap-2">{socialLinks.map(({ name, url, icon }) => <a key={name} href={url} target="_blank" rel="noopener noreferrer" aria-label={name} title={name} className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#bfc8cd] text-[#005267] hover:bg-[#f1f4f6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#005267]">{icon ? <Image src={icon} alt="" width={20} height={20} className="h-5 w-5" /> : <span aria-hidden="true" className="text-xs font-bold">Zalo</span>}</a>)}</div>}</div></div>
-  </div></div></section>;
+  const hasContact = Boolean(settings?.companyName?.trim() || settings?.taxCode?.trim() || displayAddress || settings?.hotline || settings?.email || settings?.openingHours || socialLinks.length);
+  return <section id="lien-he" className="border-t border-[#d5e6ed] bg-[#f5faff] py-8 sm:py-12 lg:py-16"><div className="mx-auto max-w-7xl space-y-6 px-4 sm:px-6">
+    <div className={`grid items-stretch gap-6 ${hasContact ? "lg:grid-cols-[0.8fr_1.2fr]" : ""}`}>
+      {hasContact && <div className="min-w-0 rounded-3xl border border-[#d5e6ed] bg-white p-5 shadow-sm sm:p-8"><h2 className="!text-xl font-bold !leading-snug text-[#123c50] sm:!text-2xl">{t.eyebrow}</h2><span aria-hidden="true" className="mt-3 block h-1 w-12 rounded-full bg-[#16b8b0]" />{settings?.companyName?.trim() && <p className="mt-5 break-words text-base font-bold leading-6 text-[#123c50]">{settings.companyName}</p>}<dl className="mt-6 space-y-5">
+        {settings?.taxCode?.trim() && <ContactItem icon={faBuilding} label={t.taxCode} color="bg-[#e7f4fa] text-[#087ea4]">{settings.taxCode}</ContactItem>}
+        {displayAddress && <ContactItem icon={faLocationDot} label={t.location} color="bg-[#fff0ed] text-[#cf5546]"><a href={mapLink || `https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: displayAddress })}`} target="_blank" rel="noopener noreferrer" className="hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#005267]">{displayAddress}</a></ContactItem>}
+        {settings?.hotline && <ContactItem icon={faPhone} label={t.phone} color="bg-[#e7f7ee] text-[#16855c]"><a className="font-bold text-[#c62828] hover:underline" href={`tel:${settings.hotline}`}>{settings.hotline}</a></ContactItem>}
+        {settings?.email && <ContactItem icon={faEnvelope} label={t.email} color="bg-[#fff4df] text-[#ba7410]"><a className="font-bold text-[#c62828] hover:underline" href={`mailto:${settings.email}`}>{settings.email}</a></ContactItem>}
+        {settings?.openingHours && <ContactItem icon={faClock} label={t.hours} color="bg-[#eeeefe] text-[#625ac4]">{settings.openingHours}</ContactItem>}
+      </dl>{socialLinks.length > 0 && <div className="mt-6 flex flex-wrap justify-center gap-2">{socialLinks.map(({ name, url, icon }) => <a key={name} href={url} target="_blank" rel="noopener noreferrer" aria-label={name} title={name} className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#e9f5f8] text-[#0d4fc9] hover:bg-[#d9eef3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d4fc9]">{icon ? <span aria-hidden="true" className="h-5 w-5 bg-current [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain]" style={{ maskImage: `url("${icon}")` }} /> : <span aria-hidden="true" className="text-xs font-bold">Zalo</span>}</a>)}</div>}</div>}
+      {children}
+    </div>
+    {mapUrl && <div className="relative h-[280px] overflow-hidden rounded-3xl border border-[#d5e6ed] bg-white shadow-sm md:h-[360px]"><iframe title={t.mapTitle} className="absolute inset-0 block h-full w-full border-0" loading="lazy" referrerPolicy="strict-origin-when-cross-origin" src={mapUrl} /></div>}
+  </div></section>;
 }

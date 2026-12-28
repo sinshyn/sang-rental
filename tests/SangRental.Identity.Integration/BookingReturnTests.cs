@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using SangRental.Domain.CatalogFleet;
 using SangRental.Infrastructure.Persistence;
+using SangRental.Infrastructure.Security;
 
 internal static partial class IdentityIntegrationRunner
 {
@@ -40,6 +41,17 @@ internal static partial class IdentityIntegrationRunner
             services.AddAuthentication(o => { o.DefaultAuthenticateScheme = "ReturnStaff"; o.DefaultChallengeScheme = "ReturnStaff"; })
                 .AddScheme<AuthenticationSchemeOptions, BookingStaffTestHandler>("ReturnStaff", _ => { })));
         using var staff = Client(staffApp);
+        await using var grantedApp = app.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.AddAuthentication(o => { o.DefaultAuthenticateScheme = "ReturnPage"; o.DefaultChallengeScheme = "ReturnPage"; })
+                .AddScheme<AuthenticationSchemeOptions, PageGuardHandler>("ReturnPage", _ => { })));
+        using var grantedStaff = Client(grantedApp); using var grantedManager = Client(grantedApp);
+        grantedStaff.DefaultRequestHeaders.Add("X-Test-Role", "Staff"); grantedStaff.DefaultRequestHeaders.Add("X-Test-Permission", AdminIdentityServices.ManageOrders);
+        grantedManager.DefaultRequestHeaders.Add("X-Test-Role", "Manager"); grantedManager.DefaultRequestHeaders.Add("X-Test-Permission", AdminIdentityServices.ManageOrders);
+        Check((await grantedStaff.GetAsync($"/api/admin/bookings/{bookingId}")).StatusCode == HttpStatusCode.OK, "Granted staff can view booking");
+        Check((await grantedManager.GetAsync($"/api/admin/bookings/{bookingId}")).StatusCode == HttpStatusCode.OK, "Granted manager can view booking");
+        Check((await grantedStaff.PostAsync($"/api/admin/bookings/{bookingId}/confirm-payment", new ByteArrayContent([]))).StatusCode == HttpStatusCode.Forbidden, "Orders grant cannot confirm payment");
+        Check((await grantedStaff.GetAsync($"/api/admin/bookings/{bookingId}/documents/")).StatusCode == HttpStatusCode.Forbidden, "Orders grant cannot read private documents");
+
         var reference = await admin.GetFromJsonAsync<JsonElement>($"/api/admin/bookings/{bookingId}");
         var rentalSearch = "/api/admin/rentals?search=" + Uri.EscapeDataString(reference.GetProperty("paymentReference").GetString()!);
         Check((await staff.GetAsync("/api/admin/rentals")).StatusCode == HttpStatusCode.Forbidden, "Staff cannot view rentals");
@@ -76,20 +88,13 @@ internal static partial class IdentityIntegrationRunner
         Check(staffReturn.StatusCode == HttpStatusCode.Forbidden, "Staff cannot confirm vehicle return");
         using var missingCsrf = await admin.PostAsync($"/api/admin/bookings/{bookingId}/return", new ByteArrayContent([]));
         Check(missingCsrf.StatusCode == HttpStatusCode.BadRequest, "Return requires CSRF");
-        using var csrf = await admin.GetAsync("/auth/csrf");
-        var token = (await csrf.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("requestToken").GetString();
-        var cookie = csrf.Headers.GetValues("Set-Cookie").Single(x => x.StartsWith("__Host-SangRental.Antiforgery=", StringComparison.Ordinal)).Split(';')[0];
-        async Task<HttpStatusCode> Submit()
-        {
-            using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/admin/bookings/{bookingId}/return");
-            request.Headers.Add("Cookie", cookie);
-            request.Headers.Add("X-CSRF-TOKEN", token);
-            using var response = await admin.SendAsync(request);
-            return response.StatusCode;
-        }
         step = "concurrent return";
-        var statuses = await Task.WhenAll(Submit(), Submit());
-        Check(statuses.All(x => x == HttpStatusCode.NoContent), "Concurrent returns are idempotent");
+        var path = $"/api/admin/bookings/{bookingId}/return";
+        var statuses = await Task.WhenAll(SendAsync(grantedStaff, HttpMethod.Post, path, null), SendAsync(grantedManager, HttpMethod.Post, path, null));
+        Check(statuses.All(x => x.StatusCode == HttpStatusCode.NoContent), "Granted staff and manager concurrent returns are idempotent");
+        foreach (var response in statuses) response.Dispose();
+        using var repeat = await SendAsync(grantedStaff, HttpMethod.Post, path, null);
+        Check(repeat.StatusCode == HttpStatusCode.NoContent, "Granted staff return replay is idempotent");
         var returnedRentals = await admin.GetFromJsonAsync<JsonElement>(rentalSearch);
         Check(!returnedRentals.GetProperty("items").EnumerateArray().Any(x => x.GetProperty("id").GetGuid() == bookingId), "Returned rental is excluded");
         var afterReturnSchedule = await admin.GetFromJsonAsync<JsonElement>("/api/admin/dashboard/schedule");

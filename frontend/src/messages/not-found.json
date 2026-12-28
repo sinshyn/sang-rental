@@ -1,0 +1,8 @@
+{
+  "vi": { "title": "Không tìm thấy trang", "description": "Trang bạn tìm kiếm không tồn tại hoặc đã được di chuyển.", "home": "Trở về trang chủ" },
+  "en": { "title": "Page not found", "description": "The page you are looking for does not exist or has moved.", "home": "Back to home" },
+  "ko": { "title": "페이지를 찾을 수 없습니다", "description": "찾으시는 페이지가 없거나 이동되었습니다.", "home": "홈으로 돌아가기" },
+  "zh-CN": { "title": "找不到页面", "description": "您访问的页面不存在或已移动。", "home": "返回首页" },
+  "ja": { "title": "ページが見つかりません", "description": "お探しのページは存在しないか、移動されました。", "home": "ホームに戻る" },
+  "th": { "title": "ไม่พบหน้าเว็บ", "description": "หน้าที่คุณค้นหาไม่มีอยู่หรือถูกย้ายแล้ว", "home": "กลับหน้าหลัก" }
+}

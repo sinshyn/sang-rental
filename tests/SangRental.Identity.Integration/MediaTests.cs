@@ -44,6 +44,12 @@ internal static partial class IdentityIntegrationRunner
         var processor = new ImageProcessingService(Options.Create(settings));
         var storage = new LocalMediaStorage(Options.Create(settings), new MediaEnvironment(), provider.GetRequiredService<IDataProtectionProvider>(), TimeProvider.System);
         var png = TestImage();
+        var signaturePng = await processor.PrepareAsync(new MemoryStream(png), "signature.png", MediaPurpose.HandoverEvidence);
+        Check(signaturePng.MediaType == "image/png" && signaturePng.Extension == ".png" && signaturePng.Bytes.SequenceEqual(png), "Signature PNG bytes and format are preserved");
+        var storedSignaturePng = await storage.SaveNewAsync(signaturePng);
+        Check((await storage.ReadPrivateOriginalAsync(storedSignaturePng.StorageKey)).SequenceEqual(png), "Private signature PNG round-trips unchanged");
+        var mismatchedSignature = await processor.PrepareAsync(new MemoryStream(TestImage(SKEncodedImageFormat.Jpeg)), "signature.png", MediaPurpose.HandoverEvidence);
+        Check(mismatchedSignature.MediaType == "image/jpeg" && mismatchedSignature.Extension == ".jpg", "Private image uses detected format when its extension is wrong");
         var prepared = await processor.PrepareAsync(new MemoryStream(png), "same-name.png", MediaPurpose.Catalog);
         using (var data = SKData.CreateCopy(prepared.Bytes))
         using (var codec = SKCodec.Create(data)) Check(codec.EncodedFormat == SKEncodedImageFormat.Webp, "Output really is WebP");
@@ -104,7 +110,11 @@ internal static partial class IdentityIntegrationRunner
         var jpg = await jpgProcessor.PrepareAsync(new MemoryStream(png), "alpha.png", MediaPurpose.Catalog);
         using (var codec = SKCodec.Create(SKData.CreateCopy(jpg.Bytes))) Check(codec.EncodedFormat == SKEncodedImageFormat.Jpeg, "JPEG output really is JPEG");
         using (var bitmap = SKBitmap.Decode(jpg.Bytes)) Check(bitmap.GetPixel(1, 2).Alpha == 255, "JPEG has opaque background");
-        await ExpectAsync<MediaValidationException>(() => processor.PrepareAsync(new MemoryStream(png), "wrong.jpg", MediaPurpose.Catalog));
+        var mismatchedCatalog = await processor.PrepareAsync(new MemoryStream(png), "wrong.jpg", MediaPurpose.Catalog);
+        using (var codec = SKCodec.Create(SKData.CreateCopy(mismatchedCatalog.Bytes)))
+            Check(codec.EncodedFormat == SKEncodedImageFormat.Webp && mismatchedCatalog.Extension == ".webp", "Catalog image with mismatched extension is processed using detected format");
+        var mismatchedContent = await processor.PrepareAsync(new MemoryStream(png), "wrong.jpg", MediaPurpose.Content);
+        Check(mismatchedContent.MediaType == "image/webp" && mismatchedContent.Extension == ".webp", "Content image uses detected format when its extension is wrong");
         await ExpectAsync<MediaValidationException>(() => processor.PrepareAsync(new MemoryStream([1, 2, 3]), "bad.png", MediaPurpose.Catalog));
         await ExpectAsync<MediaValidationException>(() => new ImageProcessingService(Options.Create(new MediaOptions { MaxUploadBytes = 2 }))
             .PrepareAsync(new MemoryStream(png), "large.png", MediaPurpose.Catalog));

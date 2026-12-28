@@ -9,7 +9,7 @@ public sealed partial class CatalogFleetCommandService
     public async Task CompleteReturnInspectionAsync(Guid vehicleId, bool raincoat, bool phoneHolder, bool brakes,
         bool waterproofBag, byte[] expectedVersion, CancellationToken ct = default)
     {
-        var actor = RequireActor(a => a.IsAdmin);
+        var actor = RequireActor(a => a.IsAdmin || a.CanManageVehicleRecords);
         if (vehicleId == Guid.Empty || expectedVersion is not { Length: 8 })
             throw new System.ComponentModel.DataAnnotations.ValidationException("vehicle.invalid_version");
         if (!raincoat || !phoneHolder || !brakes || !waterproofBag)
@@ -62,7 +62,7 @@ public sealed partial class CatalogFleetCommandService
     private async Task ChangeLifecycleAsync(Guid vehicleId, string action, ChangeVehicleLifecycleRequest request,
         byte[] expectedVersion, CancellationToken ct)
     {
-        var actor = RequireActor(a => a.IsAdmin);
+        var actor = RequireActor(a => a.IsAdmin || a.CanManageVehicleRecords);
         CatalogFleetSetupService.Validate(request);
         if (vehicleId == Guid.Empty || expectedVersion is not { Length: 8 })
             throw new System.ComponentModel.DataAnnotations.ValidationException("vehicle.invalid_version");

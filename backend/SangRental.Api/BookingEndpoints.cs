@@ -18,6 +18,7 @@ public static class BookingEndpoints
     public sealed record CreateBooking(Guid RequestId, string ModelCode, string CustomerName, string Phone, string Email,
         string PickupLocation, string ReturnLocation, DateTimeOffset Pickup, DateTimeOffset Return,
         string PaymentChoice, string[]? VoucherCodes, DateOnly? DateOfBirth = null, bool StatusOnly = false, string? CustomerNote = null);
+    public sealed record CancelBooking(bool VehicleNotHandedOver);
 
     public static void MapBookingEndpoints(this WebApplication app)
     {
@@ -117,7 +118,7 @@ public static class BookingEndpoints
             else if (filter == "dueSoon") query = query.Where(x => x.ReturnUtc >= now && x.ReturnUtc <= dueSoon);
             var rows = await query.OrderBy(x => x.ReturnUtc).ThenBy(x => x.Id).Skip((p - 1) * size).Take(size + 1).ToListAsync(ct);
             return Results.Ok(new { items = rows.Take(size), hasNext = rows.Count > size, total, overdue, dueSoon = approaching, nowUtc = now });
-        }).RequireAuthorization("AdminAccess");
+        }).RequireAuthorization(AdminIdentityServices.ViewRentals);
         app.MapGet("/api/admin/bookings/returns-due", async (SangRentalDbContext db, HttpContext context, TimeProvider clock, CancellationToken ct) =>
         {
             context.Response.Headers.CacheControl = "no-store";
@@ -128,7 +129,7 @@ public static class BookingEndpoints
                     && !db.Set<CatalogFleetAuditEvent>().Any(a => a.EntityType == "Booking" && a.EntityId == booking.Id && a.ActionCode == "VehicleReturned")
                 select booking.Id).CountAsync(ct);
             return Results.Ok(new { count });
-        }).RequireAuthorization("AdminAccess");
+        }).RequireAuthorization(AdminIdentityServices.ManageOrders);
         app.MapGet("/api/admin/bookings", async (int? page, int? pageSize, string? search, string? status, string? sort, string? paymentType, string? orderCode, string? plate, Guid? categoryId, SangRentalDbContext db, HttpContext context, CancellationToken ct) =>
         {
             context.Response.Headers.CacheControl = "no-store";
@@ -176,7 +177,7 @@ public static class BookingEndpoints
                 select new { category.Id, category.Code, name = db.Set<VehicleCategoryTranslation>().Where(t => t.VehicleCategoryId == category.Id && t.Locale == "vi").Select(t => t.Name).FirstOrDefault() }).ToListAsync(ct);
             var categories = categoryRows.Select(x => new { x.Id, name = x.name ?? x.Code }).OrderBy(x => x.name, StringComparer.Create(new CultureInfo("vi-VN"), true));
             return Results.Ok(new { items = rows.Take(size), hasNext = rows.Count > size, total, counts, paymentFilterSupported = true, columnFiltersSupported = true, categories });
-        }).RequireAuthorization("AdminAccess");
+        }).RequireAuthorization(AdminIdentityServices.ManageOrders);
         app.MapGet("/api/admin/bookings/{bookingId:guid}", async (Guid bookingId, SangRentalDbContext db, HttpContext context, CancellationToken ct) =>
         {
             context.Response.Headers.CacheControl = "private, no-store";
@@ -197,7 +198,7 @@ public static class BookingEndpoints
                     licensePlate = db.Set<VehicleRegistration>().Where(r => r.PhysicalVehicleId == vehicle.Id && r.ValidFromUtc <= now && (r.ValidToUtc == null || r.ValidToUtc > now)).OrderByDescending(r => r.ValidFromUtc).Select(r => r.PlateDisplay).FirstOrDefault(),
                     returned = db.Set<CatalogFleetAuditEvent>().Any(a => a.EntityType == "Booking" && a.EntityId == booking.Id && a.ActionCode == "VehicleReturned") }).SingleOrDefaultAsync(ct);
             return item is null ? Results.NotFound() : Results.Ok(item);
-        }).RequireAuthorization("AdminAccess");
+        }).RequireAuthorization(AdminIdentityServices.ManageOrders);
         app.MapPost("/api/admin/bookings/{bookingId:guid}/confirm-payment", async (Guid bookingId, HttpContext context,
             IAntiforgery antiforgery, SangRentalDbContext db, ICatalogFleetActorSource actors, TimeProvider clock, IConfiguration config, SangRental.Infrastructure.Notifications.BookingConfirmationNotifications notifications, CancellationToken ct) =>
         {
@@ -231,6 +232,37 @@ public static class BookingEndpoints
             await tx.CommitAsync(ct);
             return Results.NoContent();
         }).RequireAuthorization("AdminAccess");
+        app.MapPost("/api/admin/bookings/{bookingId:guid}/cancel", async (Guid bookingId, CancelBooking request, HttpContext context,
+            IAntiforgery antiforgery, SangRentalDbContext db, ICatalogFleetActorSource actors, TimeProvider clock, CancellationToken ct) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            if (!context.Request.IsHttps || !request.VehicleNotHandedOver) return Results.BadRequest();
+            try { await antiforgery.ValidateRequestAsync(context); }
+            catch (AntiforgeryValidationException) { return Results.BadRequest(); }
+            var actor = actors.GetRequiredActor();
+            if (!actor.IsAdmin) return Results.Forbid();
+            await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+            await SqlApplicationLock.AcquireAsync(db, "SangRental:BookingDocument:Retention", ct);
+            await SqlApplicationLock.AcquireAsync(db, "SangRental:Pricing:Voucher", ct);
+            var booking = await db.Set<Booking>().AsNoTracking().SingleOrDefaultAsync(b => b.Id == bookingId, ct);
+            if (booking is null) return Results.NotFound();
+            await SqlApplicationLock.AcquireAsync(db, $"SangRental:SePay:Reference:{booking.PaymentReference}", ct);
+            await SqlApplicationLock.AcquireAsync(db, $"SangRental:Booking:Return:{bookingId}", ct);
+            var hold = await db.Set<BookingHold>().SingleAsync(h => h.Id == booking.HoldId, ct);
+            await SqlApplicationLock.AcquireAsync(db, $"SangRental:Maintenance:Vehicle:{hold.PhysicalVehicleId}", ct);
+            await db.Entry(hold).ReloadAsync(ct);
+            if (hold.Status == "Cancelled") return Results.NoContent();
+            if (hold.Status is not ("Held" or "Confirmed") || await db.Set<CatalogFleetAuditEvent>().AnyAsync(a => a.EntityType == "Booking" && a.EntityId == bookingId && a.ActionCode == "VehicleReturned", ct))
+                return Results.Conflict(new { code = "booking.cancel_invalid" });
+            var now = clock.GetUtcNow().UtcDateTime;
+            hold.Status = "Cancelled";
+            db.Add(new CatalogFleetAuditEvent { EntityType = "Booking", EntityId = bookingId, ActionCode = "BookingCancelled", ActorReference = actor.Reference, OccurredAtUtc = now, CorrelationId = Guid.NewGuid(), Reason = "Admin confirmed vehicle not handed over" });
+            var documents = await db.Set<BookingDocument>().Where(d => d.BookingId == bookingId && d.DeletedAtUtc == null && d.DeleteAfterUtc == null).ToListAsync(ct);
+            foreach (var document in documents) document.DeleteAfterUtc = now.AddDays(BookingDocumentRetention.RetentionDays);
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return Results.NoContent();
+        }).RequireAuthorization("AdminAccess");
         app.MapPost("/api/admin/bookings/{bookingId:guid}/return", async (Guid bookingId, HttpContext context,
             IAntiforgery antiforgery, SangRentalDbContext db, ICatalogFleetActorSource actors, TimeProvider clock, IConfiguration config, CancellationToken ct) =>
         {
@@ -240,7 +272,6 @@ public static class BookingEndpoints
             try { await antiforgery.ValidateRequestAsync(context); }
             catch (AntiforgeryValidationException) { return Results.BadRequest(); }
             var actor = actors.GetRequiredActor();
-            if (!actor.IsAdmin) return Results.Forbid();
             await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
             await SqlApplicationLock.AcquireAsync(db, "SangRental:BookingDocument:Retention", ct);
             await SqlApplicationLock.AcquireAsync(db, $"SangRental:Booking:Return:{bookingId}", ct);
@@ -267,7 +298,7 @@ public static class BookingEndpoints
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
             return Results.NoContent();
-        }).RequireAuthorization("AdminAccess");
+        }).RequireAuthorization(AdminIdentityServices.ManageOrders);
         app.MapPost("/api/bookings", async (CreateBooking request, HttpContext context, IConfiguration config,
             BookingCreationService service, BookingDocumentUploadToken documentToken, SangRentalDbContext db, CancellationToken ct) =>
         {

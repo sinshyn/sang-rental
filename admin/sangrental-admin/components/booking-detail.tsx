@@ -4,13 +4,15 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faArrowLeft, faPrint, faMotorcycle, faLocationDot, faFlag, faPhone, faEnvelope, faClock, faCheck, faHouse, faCreditCard, faCommentDots, faClockRotateLeft, faIdCard, faImage } from "@fortawesome/free-solid-svg-icons";
+import { faArrowLeft, faPrint, faMotorcycle, faCamera, faLocationDot, faFlag, faPhone, faEnvelope, faClock, faCheck, faHouse, faCreditCard, faCommentDots, faClockRotateLeft, faIdCard, faImage } from "@fortawesome/free-solid-svg-icons";
 import { apiRequest, ApiError } from "@/services/api-client";
 import { NotificationService } from "@/services/notification-service";
 import "./booking-detail-print.css";
 
 type Booking = { id: string; customerName: string; phone: string; email: string | null; customerNote?: string | null; dateOfBirth: string | null; modelName: string; modelId?: string; modelImageId?: string | null; colorName?: string | null; licensePlate?: string | null; pickupLocation: string; returnLocation: string; pickupUtc: string; returnUtc: string; createdAtUtc: string; expiresAtUtc: string; status: string; returned: boolean; dailyRate: number; chargeableDays: number; rentalAmount: number; discountAmount: number; deliveryFee: number; totalAmount: number; dueNow: number; dueAtPickup: number; paymentChoice: string; paymentReference: string; verifiedOnlineAmount?: number; manuallyPaid?: boolean };
 type Document = { id: string; kind: "IdentityDocument" | "DrivingLicense" };
+type PrintSettings = { companyName?: string | null; logoUrl?: string | null; displayAddress?: string | null; address?: string | null; hotline?: string | null; email?: string | null };
+type SigningAsset = { id: string; combined: boolean };
 const labels: Record<string, string> = { Held: "Chờ thanh toán", Confirmed: "Đã xác nhận", Expired: "Đã hủy", Cancelled: "Đã hủy" };
 const date = (value: string) => new Date(value.endsWith("Z") ? value : `${value}Z`).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 const routeDate = (value: string) => {
@@ -19,10 +21,39 @@ const routeDate = (value: string) => {
 };
 const money = (value: number) => new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(value);
 
+function PrintReceipt({ booking, settings, paid, documents, imageStates, onImageState, documentLoadFailed, logoFailed, onLogoState, signingAsset, onSigningImageState }: { booking: Booking; settings: PrintSettings | null; paid: number | undefined; documents: Document[] | null; imageStates: Record<string, "loaded" | "error">; onImageState: (id: string, state: "loaded" | "error") => void; documentLoadFailed: boolean; logoFailed: boolean; onLogoState: (url: string, state: "loaded" | "error") => void; signingAsset: SigningAsset | null; onSigningImageState: (kind: string, state: "loaded" | "error") => void }) {
+  const company = settings?.companyName?.trim() || "SangRental";
+  const logo = settings?.logoUrl && !logoFailed ? settings.logoUrl : "/sangrental-icon.svg";
+  const contact = [settings?.displayAddress || settings?.address, settings?.hotline ? `Hotline: ${settings.hotline}` : null, settings?.email ? `Email: ${settings.email}` : null].filter(Boolean);
+  return <article className="print-receipt" aria-label="Bản in đơn thuê xe">
+    <header className="print-receipt-header">
+      <div className="print-brand"><span className="print-brand-icon"><Image src={logo} alt="" width={56} height={56} unoptimized loading="eager" onLoad={() => onLogoState(logo, "loaded")} onError={() => onLogoState(logo, "error")} /></span><div><strong>{company}</strong><small>DỊCH VỤ CHO THUÊ XE</small></div></div>
+      <div className="print-reference"><h1>BIÊN NHẬN &amp; HỢP ĐỒNG THUÊ XE</h1><p>Mã đơn: #{booking.paymentReference}</p></div>
+    </header>
+    <p className="print-created">Ngày lập: {date(booking.createdAtUtc)}</p>
+    <section className="print-box"><h2>THÔNG TIN KHÁCH HÀNG</h2><dl><div><dt>Khách hàng:</dt><dd>{booking.customerName}</dd></div><div><dt>Số điện thoại:</dt><dd>{booking.phone}</dd></div><div><dt>Email:</dt><dd>{booking.email || "—"}</dd></div></dl></section>
+    <section className="print-box"><h2>THÔNG TIN XE &amp; LỊCH TRÌNH THUÊ</h2><dl><div><dt>Xe thuê:</dt><dd>{booking.modelName}</dd></div><div><dt>Biển số:</dt><dd>{booking.licensePlate === undefined ? "Chưa tải được" : booking.licensePlate || "Chưa có biển số"}</dd></div><div><dt>Màu xe:</dt><dd>{booking.colorName || "Chưa cập nhật"}</dd></div><div><dt>Nhận xe:</dt><dd>{date(booking.pickupUtc)} - {booking.pickupLocation}</dd></div><div><dt>Trả xe:</dt><dd>{date(booking.returnUtc)} - {booking.returnLocation}</dd></div></dl></section>
+    <section className="print-payment"><h2>CHI TIẾT THANH TOÁN</h2><table><thead><tr><th>Nội dung</th><th>Đơn giá / Ngày</th><th>Số ngày</th><th>Thành tiền</th></tr></thead><tbody><tr><td>Tiền thuê xe ({booking.modelName})</td><td>{money(booking.dailyRate)}</td><td>{booking.chargeableDays} ngày</td><td>{money(booking.rentalAmount)}</td></tr><tr><td>Giảm giá ưu đãi</td><td>–</td><td>–</td><td>{booking.discountAmount > 0 ? "−" : ""}{money(booking.discountAmount)}</td></tr><tr><td>Phí giao xe</td><td>–</td><td>–</td><td>{money(booking.deliveryFee)}</td></tr></tbody></table><div className="print-totals"><strong>Tổng cộng: {money(booking.totalAmount)}</strong><strong>Đã nhận: {paid === undefined ? "Chưa tải được" : money(paid)}</strong><strong>Còn lại: {paid === undefined ? "Chưa xác định" : money(Math.max(0, booking.totalAmount - paid))}</strong></div></section>
+    <section className="print-documents">{([ ["IdentityDocument", "Ảnh CCCD / CMND", "CCCD", faCamera], ["DrivingLicense", "Ảnh Giấy phép lái xe (GPLX)", "GPLX", faIdCard] ] as const).map(([kind, label, shortLabel, icon]) => {
+      const document = documents?.find(item => item.kind === kind);
+      return <div key={kind}><strong>{label}</strong>{document && imageStates[document.id] !== "error" ? <div className="print-document-photo"><Image src={`/api/admin/bookings/${encodeURIComponent(booking.id)}/documents/${encodeURIComponent(document.id)}`} alt={label} width={800} height={500} unoptimized loading="eager" onLoad={() => onImageState(document.id, "loaded")} onError={() => onImageState(document.id, "error")} /></div> : <div className="print-document-placeholder"><FontAwesomeIcon icon={icon} aria-hidden="true" /><span>{document || documentLoadFailed ? `[ Không tải được ảnh ${shortLabel} ]` : `[ Đính kèm / photocopy ${shortLabel} tại đây ]`}</span></div>}</div>;
+    })}</section>
+    <section className="print-signatures"><h2>CHỮ KÝ XÁC NHẬN</h2><div><div><strong>Bên cho thuê</strong><span>Ký và ghi rõ họ tên</span><div className="print-signature-space">{signingAsset && (signingAsset.combined ? ["signature"] : ["signature", "seal"]).map(kind => <Image key={kind} src={`/api/admin/handover-signing-assets/${encodeURIComponent(signingAsset.id)}/${kind}`} alt={kind === "seal" ? "Dấu mộc công ty" : "Chữ ký và dấu mộc công ty"} width={300} height={140} unoptimized loading="eager" onLoad={() => onSigningImageState(kind, "loaded")} onError={() => onSigningImageState(kind, "error")} />)}</div><strong>{company}</strong></div><div><strong>Bên thuê xe</strong><span>Ký và ghi rõ họ tên</span><div className="print-signature-space" /><strong>{booking.customerName}</strong></div></div></section>
+    <footer className="print-footer">{[company, ...contact].join(" • ")}</footer>
+  </article>;
+}
 
-export function BookingDetail({ id }: { id: string }) {
+export function BookingDetail({ id, isAdmin }: { id: string; isAdmin: boolean }) {
   const [booking, setBooking] = useState<Booking | null>(null);
   const [documents, setDocuments] = useState<Document[] | null>(null);
+  const [printSettings, setPrintSettings] = useState<PrintSettings | null>(null);
+  const [printSettingsLoading, setPrintSettingsLoading] = useState(true);
+  const [printLogoStates, setPrintLogoStates] = useState<Record<string, "loaded" | "error">>({});
+  const [printImageStates, setPrintImageStates] = useState<Record<string, "loaded" | "error">>({});
+  const [signingAsset, setSigningAsset] = useState<SigningAsset | null>(null);
+  const [signingLoading, setSigningLoading] = useState(isAdmin);
+  const [signingError, setSigningError] = useState(false);
+  const [signingImageStates, setSigningImageStates] = useState<Record<string, "loaded" | "error">>({});
   const [error, setError] = useState("");
   const [documentError, setDocumentError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -34,13 +65,15 @@ export function BookingDetail({ id }: { id: string }) {
     const timer = window.setInterval(() => setNow(Date.now()), 60000);
     return () => { window.clearTimeout(initial); window.clearInterval(timer); };
   }, []);
-  const documentsEnabled = process.env.NEXT_PUBLIC_BOOKING_DOCUMENTS_ENABLED === "true";
+  const documentsEnabled = isAdmin && process.env.NEXT_PUBLIC_BOOKING_DOCUMENTS_ENABLED === "true";
   const uploadEnabled = process.env.NEXT_PUBLIC_BOOKING_DOCUMENT_ADMIN_UPLOAD_ENABLED === "true";
+  useEffect(() => { const controller = new AbortController(); apiRequest<PrintSettings>("/api/site-settings", { signal: controller.signal }).then(setPrintSettings).catch(() => {}).finally(() => { if (!controller.signal.aborted) setPrintSettingsLoading(false); }); return () => controller.abort(); }, []);
+  useEffect(() => { if (!isAdmin) return; const controller = new AbortController(); apiRequest<{ asset: SigningAsset | null }>("/api/admin/handover-signing-assets/current", { signal: controller.signal }).then(data => setSigningAsset(data.asset)).catch(() => { if (!controller.signal.aborted) setSigningError(true); }).finally(() => { if (!controller.signal.aborted) setSigningLoading(false); }); return () => controller.abort(); }, [isAdmin]);
   useEffect(() => { let active = true; apiRequest<Booking>(`/api/admin/bookings/${encodeURIComponent(id)}`).then(value => { if (active) setBooking(value); }).catch(failure => { if (active) setError(failure instanceof ApiError && failure.status === 404 ? "Không tìm thấy đơn hoặc API đang dùng phiên bản cũ. Hãy khởi động lại backend và thử lại." : failure instanceof ApiError && (failure.status === 401 || failure.status === 403) ? "Phiên đăng nhập đã hết hạn hoặc tài khoản không có quyền xem đơn." : "Không thể tải đơn đặt xe. Vui lòng thử lại hoặc kiểm tra kết nối backend."); }); return () => { active = false; }; }, [id]);
   useEffect(() => { if (!documentsEnabled) return; let active = true; apiRequest<Document[]>(`/api/admin/bookings/${encodeURIComponent(id)}/documents/`).then(value => { if (active) setDocuments(value); }).catch(() => { if (active) setDocumentError("Không thể tải giấy tờ."); }); return () => { active = false; }; }, [id, documentsEnabled]);
   async function uploadDocument(kind: "identity" | "license", file: File) {
     if (uploading || !uploadEnabled) return;
-    if (file.size === 0 || file.size > 10 * 1024 * 1024 || !["image/jpeg", "image/png", "image/webp"].includes(file.type)) { setDocumentError("Chọn ảnh JPG, PNG hoặc WebP, tối đa 10 MB."); return; }
+    if (file.size === 0 || file.size > 10 * 1024 * 1024) { setDocumentError("Chọn ảnh JPG, PNG hoặc WebP, tối đa 10 MB."); return; }
     setUploading(true); setDocumentError("");
     try {
       const body = new FormData(); body.append(kind, file);
@@ -73,13 +106,23 @@ export function BookingDetail({ id }: { id: string }) {
     finally { setBusy(false); }
   }
   const paid = booking?.manuallyPaid ? booking.totalAmount : booking?.verifiedOnlineAmount;
-  return <div className="booking-detail-page"><header className="detail-top"><div><Link href="/orders" className="detail-back booking-detail-actions"><FontAwesomeIcon icon={faArrowLeft} aria-hidden="true" /> Danh sách đơn đặt xe</Link>{booking && <div className="detail-heading"><h1>Đơn #{booking.paymentReference}</h1><span className={`profile-status ${booking.status === "Confirmed" ? "is-confirmed" : ""}`}>{booking.returned ? "Đã thu hồi" : labels[booking.status] ?? "Cần kiểm tra"}</span><span className="detail-choice">{booking.paymentChoice === "Full" ? "Thanh toán toàn bộ" : booking.paymentChoice === "Advance" ? "Trả trước" : booking.paymentChoice}</span><span className="detail-created">• Tạo lúc {date(booking.createdAtUtc)}</span></div>}</div><div className="detail-top-actions booking-detail-actions"><button type="button" disabled={!booking} onClick={() => window.print()} className="detail-button"><FontAwesomeIcon icon={faPrint} aria-hidden="true" /> In đơn</button>{booking && process.env.NEXT_PUBLIC_MANUAL_PAYMENTS_ENABLED === "true" && booking.status === "Held" && <button type="button" disabled={busy} onClick={() => void confirmPayment()} className="detail-button detail-button-primary">Xác nhận đã thanh toán</button>}{booking && (process.env.NODE_ENV === "development" || process.env.NEXT_PUBLIC_BOOKING_RETURNS_ENABLED === "true") && !booking.returned && booking.status === "Confirmed" && <button type="button" disabled={busy} onClick={() => void confirmReturn()} className="detail-button detail-button-primary">Xác nhận thu hồi xe</button>}</div></header>{error && <p role="alert" className="text-destructive">{error}</p>}{!booking && !error && <p>Đang tải đơn đặt xe...</p>}{booking && <article className="booking-print booking-profile">
+  const printableDocuments = documents?.filter(document => document.kind === "IdentityDocument" || document.kind === "DrivingLicense");
+  const printImagesLoading = documentsEnabled && ((!documents && !documentError) || !!printableDocuments?.some(document => !printImageStates[document.id]));
+  const printImagesFailed = documentsEnabled && (!!documentError && !documents || !!printableDocuments?.some(document => printImageStates[document.id] === "error"));
+  const printLogoFailed = !!printSettings?.logoUrl && printLogoStates[printSettings.logoUrl] === "error";
+  const printLogoUrl = printSettings?.logoUrl && !printLogoFailed ? printSettings.logoUrl : "/sangrental-icon.svg";
+  const printLogoLoading = !printLogoStates[printLogoUrl];
+  const signingKinds = signingAsset ? signingAsset.combined ? ["signature"] : ["signature", "seal"] : [];
+  const signingImagesLoading = signingKinds.some(kind => !signingImageStates[kind]);
+  const signingImagesFailed = signingError || signingKinds.some(kind => signingImageStates[kind] === "error");
+  return <div className="booking-detail-page"><header className="detail-top"><div><Link href="/orders" className="detail-back booking-detail-actions"><FontAwesomeIcon icon={faArrowLeft} aria-hidden="true" /> Danh sách đơn đặt xe</Link>{booking && <div className="detail-heading"><h1>Đơn #{booking.paymentReference}</h1><span className={`profile-status ${booking.status === "Confirmed" ? "is-confirmed" : ""}`}>{booking.returned ? "Đã trả xe" : labels[booking.status] ?? "Cần kiểm tra"}</span><span className="detail-choice">{booking.paymentChoice === "Full" ? "Thanh toán toàn bộ" : booking.paymentChoice === "Advance" ? "Trả trước" : booking.paymentChoice}</span><span className="detail-created">• Tạo lúc {date(booking.createdAtUtc)}</span></div>}</div><div className="detail-top-actions booking-detail-actions"><button type="button" disabled={!booking || printSettingsLoading || printLogoLoading || printImagesLoading || signingLoading || signingImagesLoading || uploading} onClick={() => window.print()} className="detail-button"><FontAwesomeIcon icon={faPrint} aria-hidden="true" /> In đơn</button>{isAdmin && booking && process.env.NEXT_PUBLIC_MANUAL_PAYMENTS_ENABLED === "true" && booking.status === "Held" && <button type="button" disabled={busy} onClick={() => void confirmPayment()} className="detail-button detail-button-primary">Xác nhận đã thanh toán</button>}{booking && (process.env.NODE_ENV === "development" || process.env.NEXT_PUBLIC_BOOKING_RETURNS_ENABLED === "true") && !booking.returned && booking.status === "Confirmed" && <button type="button" disabled={busy} onClick={() => void confirmReturn()} className="detail-button detail-button-primary">Xác nhận thu hồi xe</button>}</div></header>{signingImagesFailed && <p role="alert" className="mb-4 text-sm text-destructive">Không tải được ảnh chữ ký và dấu mộc công ty để in.</p>}{printImagesFailed && <p role="alert" className="mb-4 text-sm text-destructive">Không tải được ảnh giấy tờ để in. Vui lòng tải lại trang và thử lại.</p>}{error && <p role="alert" className="text-destructive">{error}</p>}{!booking && !error && <p>Đang tải đơn đặt xe...</p>}{booking && <article className="booking-print booking-profile">
+      <PrintReceipt booking={booking} settings={printSettings} paid={paid} documents={documentsEnabled ? documents : null} imageStates={printImageStates} onImageState={(documentId, state) => setPrintImageStates(current => current[documentId] === state ? current : { ...current, [documentId]: state })} documentLoadFailed={!!documentError && !documents} logoFailed={printLogoFailed} signingAsset={signingAsset} onSigningImageState={(kind, state) => setSigningImageStates(current => current[kind] === state ? current : { ...current, [kind]: state })} onLogoState={(url, state) => setPrintLogoStates(current => current[url] === state ? current : { ...current, [url]: state })} />
       <h1 className="mock-print-title">Đơn #{booking.paymentReference}</h1>
       <section className="mock-progress profile-card" aria-label="Tiến trình đơn hàng">
         <div className="mock-step is-done"><span><FontAwesomeIcon icon={faCheck} /></span><div><strong>Đã đặt xe</strong><small>{date(booking.createdAtUtc)}</small></div></div>
         <div className={`mock-step ${booking.status === "Confirmed" ? "is-done" : ""}`}><span><FontAwesomeIcon icon={faCheck} /></span><div><strong>Đã xác nhận</strong><small>{booking.status === "Confirmed" ? "Đơn đã xác nhận" : "Chưa xác nhận"}</small></div></div>
         <div className={`mock-step ${booking.status === "Confirmed" && !booking.returned && now !== null && Date.parse(booking.pickupUtc.endsWith("Z") ? booking.pickupUtc : `${booking.pickupUtc}Z`) <= now ? "is-active" : ""}`}><span><FontAwesomeIcon icon={faClock} /></span><div><strong>Lịch nhận xe</strong><small>{routeDate(booking.pickupUtc)}</small></div></div>
-        <div className={`mock-step ${booking.returned ? "is-done" : ""}`}><span><FontAwesomeIcon icon={faHouse} /></span><div><strong>Đã thu hồi</strong><small>{booking.returned ? "Đã thu hồi" : `Dự kiến ${routeDate(booking.returnUtc)}`}</small></div></div>
+        <div className={`mock-step ${booking.returned ? "is-done" : ""}`}><span><FontAwesomeIcon icon={faHouse} /></span><div><strong>Đã trả xe</strong><small>{booking.returned ? "Đã trả xe" : `Dự kiến ${routeDate(booking.returnUtc)}`}</small></div></div>
       </section>
       <section className="mock-customer profile-card"><div className="profile-contact"><span className="profile-avatar">{booking.customerName.trim().slice(0, 1).toUpperCase()}</span><div><strong>{booking.customerName}</strong><p><FontAwesomeIcon icon={faPhone} /> {booking.phone}</p><p><FontAwesomeIcon icon={faEnvelope} /> {booking.email || "Chưa cập nhật email"}</p></div></div><div className="mock-contact-actions booking-detail-actions"><a href={`tel:${booking.phone}`}><FontAwesomeIcon icon={faPhone} /> Gọi khách hàng</a>{booking.email && <a href={`mailto:${booking.email}`}><FontAwesomeIcon icon={faEnvelope} /> Gửi email</a>}</div></section>
       <div className="mock-columns">
@@ -92,10 +135,10 @@ export function BookingDetail({ id }: { id: string }) {
             <div className="booking-detail-row"><dt>Phí giao xe</dt><dd>{money(booking.deliveryFee)}</dd></div>
             <div className="booking-detail-row payment-grand-total"><dt>Tổng cộng</dt><dd>{money(booking.totalAmount)}</dd></div>
           </dl>
-          <dl className="payment-summary"><div><dt>Phương án</dt><dd>{booking.paymentChoice === "Full" ? "Thanh toán toàn bộ" : booking.paymentChoice === "Advance" ? "Trả trước" : booking.paymentChoice}</dd></div><div><dt>Đã ghi nhận</dt><dd>{paid === undefined ? "Chưa tải được" : money(paid)}</dd></div><div><dt>Thanh toán ngay theo đơn</dt><dd>{money(booking.dueNow)}</dd></div><div><dt>Còn lại theo đơn</dt><dd>{money(booking.dueAtPickup)}</dd></div></dl>
+          <dl className="payment-summary"><div><dt>Phương án</dt><dd>{booking.paymentChoice === "Full" ? "Thanh toán toàn bộ" : booking.paymentChoice === "Advance" ? "Trả trước" : booking.paymentChoice}</dd></div><div><dt>Đã nhận</dt><dd>{paid === undefined ? "Chưa tải được" : money(paid)}</dd></div><div><dt>Thanh toán ngay theo đơn</dt><dd>{money(booking.dueNow)}</dd></div><div><dt>Còn lại theo đơn</dt><dd>{money(booking.dueAtPickup)}</dd></div></dl>
         </section>
       </div>
-      <section className="booking-detail-section booking-documents">
+      {isAdmin && <section className="booking-detail-section booking-documents">
         <h2><FontAwesomeIcon icon={faIdCard} aria-hidden="true" /> Giấy tờ tùy thân (CCCD & GPLX)</h2>
         <p className="booking-documents-description">Kiểm tra hoặc tải lên ảnh giấy tờ để lưu hồ sơ bàn giao xe</p>
         {documentError && <p role="alert" className="mb-3 text-sm text-destructive">{documentError}</p>}
@@ -113,7 +156,7 @@ export function BookingDetail({ id }: { id: string }) {
             </div>;
           })}
         </div>}
-      </section>
+      </section>}
       <section className="profile-card mock-extra"><div className="mock-tabs" role="tablist" aria-label="Thông tin bổ sung"><button type="button" role="tab" aria-selected={detailTab === "note"} onClick={() => setDetailTab("note")}><FontAwesomeIcon icon={faCommentDots} /> Ghi chú khách hàng</button><button type="button" role="tab" aria-selected={detailTab === "history"} onClick={() => setDetailTab("history")}><FontAwesomeIcon icon={faClockRotateLeft} /> Lịch sử cập nhật</button></div><div role="tabpanel">{detailTab === "note" ? <p className="mock-note whitespace-pre-wrap break-words">{booking.customerNote === undefined ? "Chưa tải được ghi chú" : booking.customerNote || "Không có ghi chú"}</p> : <div className="profile-history"><strong>Đơn hàng được tạo</strong><span>{date(booking.createdAtUtc)}</span></div>}</div></section>
 
 </article>}</div>;

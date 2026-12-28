@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Globalization;
 using SangRental.Infrastructure.Persistence;
+using SangRental.Infrastructure.Security;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SangRental.Domain.CatalogFleet;
@@ -36,7 +37,7 @@ public static class SePayWebhookEndpoints
             return Results.Ok(new { items = rows.Take(size).Select(x => new { id = x.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 x.BookingId, x.Amount, x.ReconciliationReason, x.ReceivedAtUtc, x.paymentReference, x.customerName, x.phone,
                 status = x.latest?.Status ?? "Open", sequence = x.latest?.Sequence ?? 0 }), hasNext = rows.Count > size });
-        }).RequireAuthorization("AdminAccess");
+        }).RequireAuthorization(AdminIdentityServices.ManageReconciliations);
         app.MapGet("/api/admin/payment-reconciliations/{id:long}/history", async (long id, SangRentalDbContext db, HttpContext context, CancellationToken ct) =>
         {
             context.Response.Headers.CacheControl = "no-store";
@@ -44,13 +45,13 @@ public static class SePayWebhookEndpoints
             var events = await db.Set<PaymentReconciliationEvent>().AsNoTracking().Where(x => x.TransactionId == id)
                 .OrderByDescending(x => x.Sequence).Take(100).Select(x => new { x.Sequence, x.Status, x.Note, x.ActorReference, x.OccurredAtUtc }).ToListAsync(ct);
             return Results.Ok(events);
-        }).RequireAuthorization("AdminAccess");
+        }).RequireAuthorization(AdminIdentityServices.ManageReconciliations);
         app.MapPost("/api/admin/payment-reconciliations/{id:long}/history", async (long id, ReconciliationUpdate request,
             PaymentReconciliationService service, CancellationToken ct) =>
         {
             await service.RecordAsync(id, request.RequestId, request.ExpectedSequence, request.Status, request.Note, ct);
             return Results.NoContent();
-        }).RequireAuthorization("AdminAccess").AddEndpointFilter<SecureMutationFilter>();
+        }).RequireAuthorization(AdminIdentityServices.ManageReconciliations).AddEndpointFilter<SecureMutationFilter>();
         app.MapPost("/api/payments/webhooks/sepay", async (HttpContext context,
             IConfiguration configuration, SePayPaymentService payments, CancellationToken ct) =>
         {

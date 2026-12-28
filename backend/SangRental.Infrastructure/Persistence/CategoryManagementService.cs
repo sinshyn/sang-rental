@@ -8,7 +8,7 @@ public sealed partial class CatalogFleetCommandService
 {
     public async Task ManageCategoryAsync(Guid id, string action, string? name, string? family, byte[] version, CancellationToken ct)
     {
-        var actor = RequireActor(a => a.IsAdmin);
+        var actor = RequireActor(a => a.IsAdmin || a.CanManageCategories);
         if (version.Length != 8 || action is not ("edit" or "delete")) throw new CatalogFleetRuleException("catalog.invalid");
         await InTransactionAsync(async () =>
         {

@@ -1,5 +1,11 @@
 {
   "vi": {
+    "formTitle": "Thông tin tư vấn",
+    "formDescription": "Hãy điền thông tin bên dưới để đội ngũ của chúng tôi liên hệ tư vấn.",
+    "namePlaceholder": "Nhập họ và tên của bạn...",
+    "phonePlaceholder": "Nhập số điện thoại...",
+    "pickupPlaceholder": "Nhập địa điểm nhận xe...",
+    "notePlaceholder": "Nhập ghi chú của bạn (nếu có)...",
     "title": "Đăng ký tư vấn & nhận báo giá",
     "description": "Để lại thông tin để SangRental liên hệ và tư vấn mẫu xe phù hợp cho chuyến đi của bạn.",
     "notice": "Yêu cầu tư vấn không giữ xe và không phát sinh thanh toán.",

@@ -8,7 +8,7 @@ public sealed partial class CatalogFleetCommandService
 {
     public async Task<Guid> AddVehicleMediaAsync(Guid vehicleId, Guid requestId, string action, VehicleIntakeMedia file, byte[] version, CancellationToken ct)
     {
-        var actor = RequireActor(a => a.IsAdmin);
+        var actor = RequireActor(a => a.IsAdmin || a.CanManageVehicleRecords);
         if (requestId == Guid.Empty || action is not ("primary" or "photo" or "document") || file.Kind != (action == "document" ? "RegistrationDocument" : "VehiclePhoto"))
             throw new CatalogFleetRuleException("vehicle.media_invalid");
         return await InTransactionAsync(async () =>
@@ -44,7 +44,7 @@ public sealed partial class CatalogFleetCommandService
 
     public async Task RetireVehiclePhotoAsync(Guid vehicleId, Guid mediaId, byte[] version, CancellationToken ct)
     {
-        var actor = RequireActor(a => a.IsAdmin);
+        var actor = RequireActor(a => a.IsAdmin || a.CanManageVehicleRecords);
         await InTransactionAsync(async () =>
         {
             await SqlApplicationLock.AcquireAsync(db, $"SangRental:Fleet:Media:{vehicleId:N}", ct);

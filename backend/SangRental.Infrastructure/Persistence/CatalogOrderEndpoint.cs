@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using SangRental.Application.CatalogFleet;
+using SangRental.Infrastructure.Security;
 using SangRental.Domain.CatalogFleet;
 
 namespace SangRental.Infrastructure.Persistence;
@@ -17,7 +18,7 @@ public static class CatalogOrderEndpoint
     public sealed record OrderItem(Guid Id, string Version);
 
     public static void MapCatalogOrderEndpoint(this IEndpointRouteBuilder endpoints) =>
-        endpoints.MapPut("/api/admin/catalog/model-order", MoveAsync).RequireAuthorization("AdminAccess");
+        endpoints.MapPut("/api/admin/catalog/model-order", MoveAsync).RequireAuthorization(AdminIdentityServices.ManageModels);
 
     private static async Task<IResult> MoveAsync(MoveRequest request, HttpContext context, IAntiforgery antiforgery,
         SangRentalDbContext db, ICatalogFleetActorSource actors, TimeProvider clock, CancellationToken ct)
@@ -27,7 +28,7 @@ public static class CatalogOrderEndpoint
         try { await antiforgery.ValidateRequestAsync(context); }
         catch (AntiforgeryValidationException) { return Results.BadRequest(); }
         var actor = actors.GetRequiredActor();
-        if (!actor.IsAdmin) return Results.Forbid();
+        if (!actor.IsAdmin && !actor.CanManageModels) return Results.Forbid();
         if (request.Items is null || request.Id == Guid.Empty || request.Position < 1) return Results.BadRequest();
         try
         {

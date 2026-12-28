@@ -11,7 +11,7 @@ public sealed class PaymentReconciliationService(SangRentalDbContext db, ICatalo
     public async Task RecordAsync(long transactionId, Guid requestId, int expectedSequence, string? status, string? note, CancellationToken ct)
     {
         var actor = actors.GetRequiredActor();
-        if (!actor.IsAdmin) throw new UnauthorizedAccessException();
+        if (!actor.IsAdmin && !actor.CanManageReconciliations) throw new UnauthorizedAccessException();
         note = note?.Trim();
         if (transactionId <= 0 || requestId == Guid.Empty || expectedSequence is < 0 or int.MaxValue || status is not ("InProgress" or "Handled" or "Reopened")
             || string.IsNullOrWhiteSpace(note) || note.Length > 1000 || note.Any(c => char.IsControl(c) && c is not ('\n' or '\r' or '\t')))

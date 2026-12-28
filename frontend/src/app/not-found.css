@@ -1,0 +1,6 @@
+.not-found-page{position:fixed;inset:0;z-index:100;overflow:auto;background:#d9edff;text-align:center}
+.not-found-scene{position:relative;display:flex;min-height:100dvh;flex-direction:column;align-items:center;justify-content:space-between;overflow:hidden;padding:clamp(2rem,6vh,4rem) 1rem max(1.5rem,env(safe-area-inset-bottom));isolation:isolate;background:#fff}
+.not-found-heading{position:relative;z-index:2;margin:0;font-size:clamp(2.25rem,4vw,4rem)!important;font-weight:300;line-height:1;color:#4397ed}
+.not-found-art{position:absolute;z-index:-1;inset:0;background:#d9edff url('/images/not-found-illustration.png') center center / cover no-repeat}
+.not-found-home{position:relative;z-index:2;display:inline-flex;min-height:48px;align-items:center;justify-content:center;gap:.6rem;padding:.75rem 1.5rem;border-radius:999px;background:#087ea4;color:#fff;font-weight:700;box-shadow:0 8px 20px #397fb52b;transition:background-color .2s}.not-found-home:hover{background:#056585}.not-found-home:focus-visible{outline:2px solid #087ea4;outline-offset:4px}
+@media(max-width:600px){.not-found-art{background:url('/images/not-found-illustration.png') center / 100% auto no-repeat,linear-gradient(#fff 0 45%,#d9edff 70%)}}

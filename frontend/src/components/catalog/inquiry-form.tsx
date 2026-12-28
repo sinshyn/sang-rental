@@ -2,16 +2,16 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faArrowRight, faLocationDot, faMotorcycle, faPhone, faUser, faCommentDots, faHeadset } from "@fortawesome/free-solid-svg-icons";
+import { faArrowRight, faLocationDot, faMotorcycle, faPhone, faUser, faCommentDots, faPaperPlane } from "@fortawesome/free-solid-svg-icons";
 import type { CatalogCategory } from "@/lib/catalog/types";
 import { NotificationService } from "@/lib/notification-service";
 import messages from "@/messages/inquiry.json";
 
 type Inquiry = { id: string; customerName: string; phone: string; vehicleInterest: string; pickupLocation: string; note: string };
 const text = messages.vi;
-const inputClass = "mt-2 h-12 w-full rounded-xl border border-transparent bg-[#e9f5ff] px-4 text-sm text-[#123c50] outline-none focus:border-[#087ea4] focus:ring-2 focus:ring-[#087ea4]/20 disabled:opacity-60";
+const inputClass = "mt-2 h-12 w-full rounded-xl border border-[#dce9f3] bg-[#eaf3fb] px-4 text-sm font-normal text-[#123c50] outline-none focus:border-[#087ea4] focus:ring-2 focus:ring-[#087ea4]/20 disabled:opacity-60";
 
-export function InquiryForm({ categories, hotline }: { categories: CatalogCategory[]; hotline: string }) {
+export function InquiryForm({ categories }: { categories: CatalogCategory[] }) {
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Inquiry | null>(null);
   const [error, setError] = useState("");
@@ -59,15 +59,15 @@ export function InquiryForm({ categories, hotline }: { categories: CatalogCatego
     void send({ id: crypto.randomUUID(), customerName: value("customerName"), phone: value("phone"), vehicleInterest: value("vehicleInterest"), pickupLocation: value("pickupLocation"), note: value("note") });
   }
   const disabled = busy || pending !== null;
-  return <section id="tu-van" className="bg-[#f5faff] px-4 py-8 sm:px-8 sm:py-12 lg:px-12" aria-labelledby="inquiry-title"><div className="mx-auto grid max-w-7xl overflow-hidden rounded-3xl bg-white shadow-xl lg:grid-cols-[0.85fr_1.15fr]">
-    <div className="flex flex-col justify-center bg-gradient-to-br from-[#087ea4] to-[#087e88] p-4 text-white sm:p-8 lg:p-12"><span className="mb-4 inline-flex w-fit items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold"><FontAwesomeIcon icon={faCommentDots} aria-hidden="true" /> SangRental</span><h2 id="inquiry-title" className="text-2xl font-bold leading-tight sm:text-4xl">{text.title}</h2><p className="mt-5 max-w-md leading-7 text-white/90">{text.description}</p><p className="mt-6 border-t border-white/25 pt-5 text-sm text-white/90">{text.notice}</p>{hotline && <a className="mt-6 inline-flex items-center gap-3 text-lg font-semibold" href={`tel:${hotline}`}><FontAwesomeIcon icon={faHeadset} aria-hidden="true" /><span><span className="block text-xs font-normal">{text.hotline}</span>{hotline}</span></a>}</div>
-    <form ref={form} onSubmit={submit} className="grid min-w-0 gap-4 p-4 sm:grid-cols-2 sm:p-8 lg:p-12" aria-busy={busy}>
-      <label className="text-sm font-semibold"><FontAwesomeIcon icon={faUser} aria-hidden="true" className="mr-2 text-[#087ea4]" />{text.name} *<input name="customerName" required minLength={2} maxLength={150} autoComplete="name" disabled={disabled} className={inputClass} /></label>
-      <label className="text-sm font-semibold"><FontAwesomeIcon icon={faPhone} aria-hidden="true" className="mr-2 text-[#087ea4]" />{text.phone} *<input name="phone" type="tel" required minLength={8} maxLength={25} pattern="\+?[0-9 ()-]{8,25}" autoComplete="tel" disabled={disabled} className={inputClass} /></label>
-      <label className="text-sm font-semibold"><FontAwesomeIcon icon={faMotorcycle} aria-hidden="true" className="mr-2 text-[#087ea4]" />{text.vehicle}<select name="vehicleInterest" value={interest} onChange={event => setInterest(event.target.value)} disabled={disabled} className={inputClass}><option value="">{text.choose}</option>{specificInterest && <option value={specificInterest}>{specificInterest}</option>}{categories.map(c => <option key={c.code} value={c.name}>{c.name}</option>)}</select></label>
-      <label className="text-sm font-semibold"><FontAwesomeIcon icon={faLocationDot} aria-hidden="true" className="mr-2 text-[#087ea4]" />{text.pickup}<input name="pickupLocation" maxLength={500} disabled={disabled} className={inputClass} /></label>
-      <label className="text-sm font-semibold sm:col-span-2"><FontAwesomeIcon icon={faCommentDots} aria-hidden="true" className="mr-2 text-[#087ea4]" />{text.note}<textarea name="note" maxLength={1000} rows={3} disabled={disabled} className={`${inputClass} h-auto py-3`} /></label>
+  return <section id="tu-van" className="min-w-0 rounded-3xl border border-[#d5e6ed] bg-white p-5 shadow-sm sm:p-8" aria-labelledby="inquiry-title">
+    <form ref={form} onSubmit={submit} className="grid min-w-0 content-start gap-5 sm:grid-cols-2" aria-busy={busy}>
+      <div className="mb-2 sm:col-span-2"><h2 id="inquiry-title" className="!text-xl font-bold !leading-snug text-[#123c50] sm:!text-2xl">{text.title}</h2><span aria-hidden="true" className="mt-3 block h-1 w-12 rounded-full bg-[#16b8b0]" /></div>
+      <label className="text-sm font-semibold text-[#123c50]"><FontAwesomeIcon icon={faUser} aria-hidden="true" className="mr-2 text-[#087ea4]" />{text.name} *<input name="customerName" placeholder={text.namePlaceholder} required minLength={2} maxLength={150} autoComplete="name" disabled={disabled} className={inputClass} /></label>
+      <label className="text-sm font-semibold text-[#123c50]"><FontAwesomeIcon icon={faPhone} aria-hidden="true" className="mr-2 text-[#087ea4]" />{text.phone} *<input name="phone" placeholder={text.phonePlaceholder} type="tel" required minLength={8} maxLength={25} pattern="\+?[0-9 ()-]{8,25}" autoComplete="tel" disabled={disabled} className={inputClass} /></label>
+      <label className="text-sm font-semibold text-[#123c50]"><FontAwesomeIcon icon={faMotorcycle} aria-hidden="true" className="mr-2 text-[#087ea4]" />{text.vehicle}<select name="vehicleInterest" value={interest} onChange={event => setInterest(event.target.value)} disabled={disabled} className={inputClass}><option value="">{text.choose}</option>{specificInterest && <option value={specificInterest}>{specificInterest}</option>}{categories.map(c => <option key={c.code} value={c.name}>{c.name}</option>)}</select></label>
+      <label className="text-sm font-semibold text-[#123c50]"><FontAwesomeIcon icon={faLocationDot} aria-hidden="true" className="mr-2 text-[#087ea4]" />{text.pickup}<input name="pickupLocation" placeholder={text.pickupPlaceholder} maxLength={500} disabled={disabled} className={inputClass} /></label>
+      <label className="text-sm font-semibold text-[#123c50] sm:col-span-2"><FontAwesomeIcon icon={faCommentDots} aria-hidden="true" className="mr-2 text-[#087ea4]" />{text.note}<textarea name="note" placeholder={text.notePlaceholder} maxLength={1000} rows={3} disabled={disabled} className={`${inputClass} h-auto py-3`} /></label>
       {error && <p role="alert" className="text-sm text-red-700 sm:col-span-2">{error}</p>}
-      <button type={pending ? "button" : "submit"} disabled={busy} onClick={pending ? () => void send(pending) : undefined} className="inline-flex h-12 items-center justify-center gap-3 rounded-xl bg-[#087ea4] px-5 font-bold text-white hover:bg-[#066b8c] disabled:opacity-60 sm:col-span-2">{busy ? text.sending : pending ? text.retry : text.send}<FontAwesomeIcon icon={faArrowRight} aria-hidden="true" /></button>
-    </form></div></section>;
+      <button type={pending ? "button" : "submit"} disabled={busy} onClick={pending ? () => void send(pending) : undefined} className="inline-flex h-14 items-center justify-center gap-3 rounded-xl bg-gradient-to-r from-[#087e98] to-[#00647e] px-5 font-bold text-white shadow-lg hover:brightness-95 disabled:opacity-60 sm:col-span-2"><FontAwesomeIcon icon={faPaperPlane} aria-hidden="true" />{busy ? text.sending : pending ? text.retry : text.send}<FontAwesomeIcon icon={faArrowRight} aria-hidden="true" /></button>
+    </form></section>;
 }

@@ -18,10 +18,27 @@ public static class AdminIdentityServices
     public const string ManageFleet = "fleet.manage";
     public const string ApproveFleet = "fleet.approve";
     public const string PublishCatalog = "catalog.publish";
+    public const string ManageSystemSettings = "page.system-settings";
+    public const string ManageReconciliations = "page.payment-reconciliations";
+    public const string LogoUploadAccess = "settings.logo-upload";
+    public const string ManageOrders = "page.orders";
+    public const string CatalogImageAccess = "catalog.image-access";
+    public const string ManageModels = "page.catalog-models";
+    public const string ManageVouchers = "page.vouchers";
+    public const string ManageFleetPage = "page.fleet";
+    public const string FleetPageAccess = "fleet.page-access";
+    public const string ManageCategories = "page.catalog-categories";
+    public const string ManageBrands = "page.catalog-brands";
+    public const string CatalogPageAccess = "catalog.page-access";
     public const string ViewInquiries = "page.inquiries";
     public const string ManageCustomerAlbum = "page.customer-album";
     public const string ManageCustomerReviews = "page.customer-reviews";
-    public static readonly string[] PagePermissions = [ViewInquiries, ManageCustomerAlbum, ManageCustomerReviews];
+    public const string ManageEmployees = "page.employees";
+    public const string ManageBookingLocations = "page.booking-locations";
+    public const string ManageArticles = "page.articles";
+    public const string ViewRentals = "page.rentals";
+    public const string ManageCustomers = "page.customers";
+    public static readonly string[] PagePermissions = [ManageSystemSettings, ManageReconciliations, ManageOrders, ManageModels, ManageVouchers, ManageFleetPage, ManageCategories, ManageBrands, ViewInquiries, ManageCustomerAlbum, ManageCustomerReviews, ManageEmployees, ManageBookingLocations, ManageArticles, ViewRentals, ManageCustomers];
 
     public static IServiceCollection AddAdminIdentity(
         this IServiceCollection services,
@@ -88,6 +105,39 @@ public static class AdminIdentityServices
                 options.AddPolicy(pagePermission, policy => policy.RequireAuthenticatedUser().RequireAssertion(context =>
                     context.User.IsInRole("Admin") || (context.User.IsInRole("Manager") || context.User.IsInRole("Staff"))
                     && context.User.HasClaim(PermissionClaim, pagePermission)));
+            options.AddPolicy(CatalogPageAccess, policy => policy.RequireAuthenticatedUser().RequireAssertion(context =>
+            {
+                if (context.User.IsInRole("Admin")) return true;
+                if (!context.User.IsInRole("Manager") && !context.User.IsInRole("Staff")) return false;
+                if (context.Resource is not HttpContext http) return false;
+                var path = http.Request.Path;
+                if (HttpMethods.IsGet(http.Request.Method) && path.Equals(new PathString("/api/admin/catalog/management/models"))
+                    && context.User.HasClaim(PermissionClaim, ManageFleetPage)) return true;
+                if ((path.StartsWithSegments("/api/admin/catalog/models") || path.StartsWithSegments("/api/admin/catalog/management/models")
+                    || path.StartsWithSegments("/api/admin/catalog/management/model-options") || path.StartsWithSegments("/api/admin/catalog/model-order"))
+                    && context.User.HasClaim(PermissionClaim, ManageModels)) return true;
+                if (path.StartsWithSegments("/api/admin/catalog/management/vouchers") && context.User.HasClaim(PermissionClaim, ManageVouchers)) return true;
+                return (path.StartsWithSegments("/api/admin/catalog/categories") || path.StartsWithSegments("/api/admin/catalog/management/categories"))
+                    && context.User.HasClaim(PermissionClaim, ManageCategories)
+                    || (path.StartsWithSegments("/api/admin/catalog/brands") || path.StartsWithSegments("/api/admin/catalog/management/brands"))
+                    && context.User.HasClaim(PermissionClaim, ManageBrands);
+            }));
+            options.AddPolicy(LogoUploadAccess, policy => policy.RequireAuthenticatedUser().RequireAssertion(context =>
+                context.User.IsInRole("Admin") || (context.User.IsInRole("Staff") || context.User.IsInRole("Manager"))
+                && (context.User.HasClaim(PermissionClaim, ManageBrands) || context.User.HasClaim(PermissionClaim, ManageSystemSettings))));
+            options.AddPolicy(CatalogImageAccess, policy => policy.RequireAuthenticatedUser().RequireAssertion(context =>
+            {
+                if (context.User.IsInRole("Admin")) return true;
+                if (!context.User.IsInRole("Staff") && !context.User.IsInRole("Manager")) return false;
+                if (context.User.HasClaim(PermissionClaim, ManageModels)) return true;
+                return context.Resource is HttpContext http && HttpMethods.IsGet(http.Request.Method)
+                    && http.Request.Path.Value?.EndsWith("/content", StringComparison.OrdinalIgnoreCase) == true
+                    && context.User.HasClaim(PermissionClaim, ManageOrders);
+            }));
+            options.AddPolicy(FleetPageAccess, policy => policy.RequireAuthenticatedUser().RequireAssertion(context =>
+                context.User.IsInRole("Admin") || (context.User.IsInRole("Staff") || context.User.IsInRole("Manager"))
+                && context.User.HasClaim(PermissionClaim, ManageFleetPage) || context.User.IsInRole("Manager")
+                && context.User.HasClaim(PermissionClaim, ManageFleet)));
             foreach (var permission in new[] { ManageFleet, ApproveFleet, PublishCatalog })
                 options.AddPolicy(permission, policy => policy.RequireAuthenticatedUser().RequireAssertion(context =>
                     context.User.IsInRole("Admin") || context.User.IsInRole("Manager")
@@ -145,8 +195,13 @@ public sealed class HttpCatalogFleetActorSource(IHttpContextAccessor accessor) :
             throw new UnauthorizedAccessException("An authenticated server-side actor is required.");
         bool Has(string permission) => principal.IsInRole("Manager")
             && principal.HasClaim(AdminIdentityServices.PermissionClaim, permission);
+        bool HasPage(string permission) => (principal.IsInRole("Manager") || principal.IsInRole("Staff"))
+            && principal.HasClaim(AdminIdentityServices.PermissionClaim, permission);
         return new CatalogFleetActor(id, principal.IsInRole("Admin"),
-            Has(AdminIdentityServices.ManageFleet), Has(AdminIdentityServices.ApproveFleet),
-            Has(AdminIdentityServices.PublishCatalog));
+            Has(AdminIdentityServices.ManageFleet) || HasPage(AdminIdentityServices.ManageFleetPage), Has(AdminIdentityServices.ApproveFleet) || HasPage(AdminIdentityServices.ManageFleetPage),
+            Has(AdminIdentityServices.PublishCatalog),
+            HasPage(AdminIdentityServices.ManageCategories), HasPage(AdminIdentityServices.ManageBrands), HasPage(AdminIdentityServices.ManageFleetPage),
+            HasPage(AdminIdentityServices.ManageModels), HasPage(AdminIdentityServices.ManageVouchers),
+            HasPage(AdminIdentityServices.ManageSystemSettings), HasPage(AdminIdentityServices.ManageReconciliations), HasPage(AdminIdentityServices.ManageBookingLocations));
     }
 }

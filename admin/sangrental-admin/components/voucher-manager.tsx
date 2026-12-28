@@ -66,8 +66,8 @@ function VoucherTable({ data, page, pageSize, onPageChange, onPageSizeChange, on
   return <div className="mb-5">
     <div className="mb-4 flex justify-end"><Button type="button" onClick={onCreate}>Tạo voucher mới</Button></div>
     <div className="overflow-x-auto rounded-xl border border-border">
-      <table className="data-table w-full text-left">
-        <thead className="bg-muted/50 text-xs font-semibold text-foreground"><tr>
+      <table className="admin-data-table data-table w-full text-left">
+        <thead ><tr>
           <th scope="col" className={cell}>Mã &amp; nhóm voucher</th><th scope="col" className={cell}>Giá trị giảm</th>
           <th scope="col" className={cell}>Điều kiện áp dụng</th><th scope="col" className={cell}>Lượt dùng</th>
           <th scope="col" className={cell}>Thời hạn</th><th scope="col" className={cell}>Trạng thái</th><th scope="col" className={cell}>Thao tác</th>

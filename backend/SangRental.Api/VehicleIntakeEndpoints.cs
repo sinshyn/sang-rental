@@ -8,6 +8,7 @@ using SangRental.Application.Media;
 using SangRental.Domain.CatalogFleet;
 using SangRental.Infrastructure.Media;
 using SangRental.Infrastructure.Persistence;
+using SangRental.Infrastructure.Security;
 
 namespace SangRental.Api;
 
@@ -15,7 +16,7 @@ public static class VehicleIntakeEndpoints
 {
     public static void MapVehicleIntakeEndpoints(this WebApplication app)
     {
-        var group = app.MapGroup("/api/admin/fleet/intake").RequireAuthorization("AdminAccess");
+        var group = app.MapGroup("/api/admin/fleet/intake").RequireAuthorization(AdminIdentityServices.ManageFleetPage);
         group.MapPost("/vehicles/check-duplicate", async (DuplicateVehicleIdentifier request, HttpContext context, SangRentalDbContext db, CancellationToken ct) =>
         {
             context.Response.Headers.CacheControl = "private, no-store";
@@ -132,7 +133,7 @@ public static class VehicleIntakeEndpoints
             SangRentalDbContext db, IMediaStorage storage, ICatalogFleetActorSource actors, TimeProvider clock, CancellationToken ct) =>
         {
             var actor = actors.GetRequiredActor();
-            if (!actor.IsAdmin) return Results.Forbid();
+            if (!actor.IsAdmin && !actor.CanManageVehicleRecords) return Results.Forbid();
             var media = await db.Set<PhysicalVehicleMedia>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == mediaId && x.PhysicalVehicleId == id, ct);
             if (media is null) return Results.NotFound();
             var bytes = await storage.ReadPrivateOriginalAsync(media.StorageKey, ct);

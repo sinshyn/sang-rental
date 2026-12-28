@@ -32,6 +32,9 @@ internal static partial class IdentityIntegrationRunner
         await using var staffApp = app.WithWebHostBuilder(builder => builder.ConfigureServices(services => services.AddAuthentication(o => { o.DefaultAuthenticateScheme = "CustomerStaff"; o.DefaultChallengeScheme = "CustomerStaff"; }).AddScheme<AuthenticationSchemeOptions, BookingStaffTestHandler>("CustomerStaff", _ => { })));
         using var staff = Client(staffApp);
         Check((await staff.GetAsync("/api/admin/customers")).StatusCode == HttpStatusCode.Forbidden, "Staff customer list denied");
+        await using var grantedApp = app.WithWebHostBuilder(builder => builder.ConfigureServices(services => services.AddAuthentication(o => { o.DefaultAuthenticateScheme = "CustomerPageStaff"; o.DefaultChallengeScheme = "CustomerPageStaff"; }).AddScheme<AuthenticationSchemeOptions, CustomerPageStaffHandler>("CustomerPageStaff", _ => { })));
+        using var granted = Client(grantedApp);
+        Check((await granted.GetAsync("/api/admin/customers")).StatusCode == HttpStatusCode.OK, "Granted staff may view customers");
         await using var adminApp = app.WithWebHostBuilder(builder => builder.ConfigureServices(services => services.AddAuthentication(o => { o.DefaultAuthenticateScheme = "CustomerAdmin"; o.DefaultChallengeScheme = "CustomerAdmin"; }).AddScheme<AuthenticationSchemeOptions, ReconciliationAdminHandler>("CustomerAdmin", _ => { })));
         using var admin = Client(adminApp);
         var first = await admin.GetFromJsonAsync<JsonElement>("/api/admin/customers?page=1");
@@ -53,14 +56,14 @@ internal static partial class IdentityIntegrationRunner
             var payload = new { isActive = false, version = user.ConcurrencyStamp };
             Check((await staff.PutAsJsonAsync($"/api/admin/customers/{user.Id}/activity", payload)).StatusCode == HttpStatusCode.Forbidden, "Staff cannot change activity");
             Check((await admin.PutAsJsonAsync($"/api/admin/customers/{user.Id}/activity", payload)).StatusCode == HttpStatusCode.BadRequest, "Activity change requires CSRF");
-            var csrf = await admin.GetAsync("/auth/csrf");
+            var csrf = await granted.GetAsync("/auth/csrf");
             var token = (await csrf.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("requestToken").GetString();
             var cookie = csrf.Headers.GetValues("Set-Cookie").First(x => x.StartsWith("__Host-SangRental.Antiforgery=", StringComparison.Ordinal)).Split(';')[0];
             async Task<HttpResponseMessage> Update(object body)
             {
                 using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/admin/customers/{user.Id}/activity") { Content = JsonContent.Create(body) };
                 request.Headers.Add("Cookie", cookie); request.Headers.Add("X-CSRF-TOKEN", token);
-                return await admin.SendAsync(request);
+                return await granted.SendAsync(request);
             }
             Check((await Update(payload)).StatusCode == HttpStatusCode.NoContent, "Admin can deactivate");
             Check((await Update(payload)).StatusCode == HttpStatusCode.Conflict, "Stale activity change rejected");

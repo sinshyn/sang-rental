@@ -7,6 +7,10 @@
 - Ngôn ngữ trao đổi, báo cáo và tài liệu: tiếng Việt.
 - Tên code, class, API, biến và database: tiếng Anh.
 - Không mở rộng phạm vi công việc khi không cần thiết.
+- Chỉ sửa đúng nội dung người dùng yêu cầu; không tự ý thay đổi các phần không liên quan.
+- Không tự ý loại bỏ nội dung, thành phần hoặc chức năng hiện có trên trang chủ và trang quản trị, trừ khi người dùng yêu cầu.
+- Môi trường local dùng một API HTTPS tại `https://localhost:7261` và một frontend khách tại `http://localhost:3000`; proxy HTTPS khách `https://localhost:7448` chuyển tiếp tới frontend này. Admin dùng frontend `localhost:3001` và proxy HTTPS `localhost:7443`.
+- Các cổng frontend `3002` và API `7262` đã ngừng sử dụng: không khởi động, cấu hình hoặc dùng lại chúng cho chức năng mới, trừ khi người dùng yêu cầu rõ ràng. Các cổng kiểm thử tạm và biệt lập vẫn được phép khi thực sự cần và phải dừng sau kiểm thử.
 - Không hy sinh tính đúng đắn hoặc bỏ qua kiểm thử cần thiết chỉ để tiết kiệm quota.
 
 ## 2. Khởi động phiên làm việc

@@ -1,5 +1,6 @@
 {
   "vi": {
+    "suitable": "Phù hợp",
     "tag": "SangRental · Đà Nẵng",
     "title": "Khám phá Đà Nẵng theo cách của bạn",
     "description": "Khám phá các dòng xe máy và ô tô cho hành trình của bạn tại Đà Nẵng.",
@@ -13,6 +14,8 @@
     "tagline": "Đà Nẵng · Xe máy & Ô tô",
     "navigation": "Điều hướng chính",
     "home": "Trang chủ",
+    "navNews": "Tin tức",
+    "navBooking": "Đặt xe",
     "offers": "Ưu đãi dài ngày",
     "orders": "Lịch sử đơn",
     "account": "Tài khoản",
@@ -27,11 +30,33 @@
     "offersLink": "Xem tất cả ưu đãi",
     "familyLabel": "Loại phương tiện",
     "fleetEyebrow": "Đội xe đa dạng tại SangRental",
-    "fleetTitle": "Khám phá đội xe nổi bật",
+    "fleetTitle": "Các mẫu xe được yêu thích nhất",
     "fleetDescription": "Lựa chọn phương tiện phù hợp cho hành trình của bạn.",
     "filterAll": "Tất cả",
     "fleetUnavailable": "Danh sách xe đang chờ kết nối API.",
     "fleetEmpty": "Chưa có mẫu xe nổi bật được công bố.",
+    "rentalTime": "Chọn thời gian thuê",
+    "durationLabel": "Tổng thời gian thuê:",
+    "durationDay": "ngày",
+    "durationHour": "giờ",
+    "durationMinute": "phút",
+    "dailyRate": "Đơn giá",
+    "addFavorite": "Thêm vào yêu thích",
+    "removeFavorite": "Bỏ khỏi yêu thích",
+    "favorites": "Yêu thích",
+    "favoriteStorageError": "Không thể lưu yêu thích trên trình duyệt này.",
+    "favoriteEmpty": "Chưa có xe yêu thích trong danh sách nổi bật.",
+    "previousVehicles": "Xe trước",
+    "nextVehicles": "Xe tiếp theo",
+    "seats": "chỗ",
+    "transmissions": {
+      "Automatic": "Tự động",
+      "Manual": "Số"
+    },
+    "featuredBadge": "Nổi bật",
+    "priceFrom": "Từ",
+    "bookNow": "Đặt ngay",
+    "bookingUnavailable": "Chức năng đặt xe đang được hoàn thiện",
     "modelLabel": "Chọn mẫu xe",
     "modelPlaceholder": "Chọn mẫu xe để tính giá",
     "pickupLabel": "Thời gian nhận xe",
@@ -44,9 +69,13 @@
     "estimateLoading": "Đang tính giá...",
     "estimateUnavailable": "Chưa thể tính giá cho lựa chọn này.",
     "estimateFees": "Chưa bao gồm phí giao nhận; ưu đãi được chọn tại bước đặt xe. Vui lòng chọn lại thời gian và địa điểm khi đặt xe.",
-    "discountLabel": "Ưu đãi hiện có"
+    "discountLabel": "Ưu đãi hiện có",
+    "fleetShowMore": "Xem th?m",
+    "fleetLoading": "?ang t?i...",
+    "fleetLoadError": "Kh?ng th? t?i th?m xe. Vui l?ng th? l?i."
   },
   "en": {
+    "suitable": "Suitable for",
     "tag": "SangRental · Da Nang",
     "title": "Discover Da Nang your way",
     "description": "Explore motorcycles and cars for your journey in Da Nang.",
@@ -56,9 +85,13 @@
     "find": "Find the right vehicle",
     "help": "Browse motorcycles and cars for your trip.",
     "motorcycle": "Motorcycles",
-    "car": "Cars"
+    "car": "Cars",
+    "fleetShowMore": "Show more",
+    "fleetLoading": "Loading...",
+    "fleetLoadError": "Could not load more vehicles. Please try again."
   },
   "ko": {
+    "suitable": "추천 용도",
     "tag": "SangRental · 다낭",
     "title": "나만의 방식으로 다낭을 발견하세요",
     "description": "다낭 여행을 위한 오토바이와 자동차를 살펴보세요.",
@@ -68,9 +101,13 @@
     "find": "알맞은 차량 찾기",
     "help": "여행을 위한 오토바이와 자동차를 살펴보세요.",
     "motorcycle": "오토바이",
-    "car": "자동차"
+    "car": "자동차",
+    "fleetShowMore": "? ??",
+    "fleetLoading": "???? ?...",
+    "fleetLoadError": "??? ???? ?????. ?? ??? ???."
   },
   "zh-CN": {
+    "suitable": "适合",
     "tag": "SangRental · 岘港",
     "title": "用自己的方式探索岘港",
     "description": "探索适合岘港之旅的摩托车和汽车。",
@@ -80,9 +117,13 @@
     "find": "寻找合适的车辆",
     "help": "浏览适合您旅程的摩托车和汽车。",
     "motorcycle": "摩托车",
-    "car": "汽车"
+    "car": "汽车",
+    "fleetShowMore": "????",
+    "fleetLoading": "???...",
+    "fleetLoadError": "?????????????"
   },
   "ja": {
+    "suitable": "おすすめ用途",
     "tag": "SangRental · ダナン",
     "title": "自分らしくダナンを楽しもう",
     "description": "ダナンの旅に合うバイクと車を探しましょう。",
@@ -92,9 +133,13 @@
     "find": "ぴったりの車両を探す",
     "help": "旅に合うバイクと車をご覧ください。",
     "motorcycle": "バイク",
-    "car": "車"
+    "car": "車",
+    "fleetShowMore": "?????",
+    "fleetLoading": "?????...",
+    "fleetLoadError": "??????????????????????????"
   },
   "th": {
+    "suitable": "เหมาะสำหรับ",
     "tag": "SangRental · ดานัง",
     "title": "เที่ยวดานังในแบบของคุณ",
     "description": "ค้นหารถจักรยานยนต์และรถยนต์สำหรับการเดินทางในดานัง",
@@ -104,6 +149,9 @@
     "find": "ค้นหารถที่เหมาะสม",
     "help": "เลือกดูรถจักรยานยนต์และรถยนต์สำหรับทริปของคุณ",
     "motorcycle": "รถจักรยานยนต์",
-    "car": "รถยนต์"
+    "car": "รถยนต์",
+    "fleetShowMore": "???????????",
+    "fleetLoading": "?????????...",
+    "fleetLoadError": "??????????????????????????? ????????????????"
   }
 }

@@ -4,6 +4,8 @@ const allowed = new Map([
   ["csrf", ["GET", "/auth/csrf"]],
   ["auth/register", ["POST", "/api/customer/auth/register"]],
   ["auth/confirm", ["POST", "/api/customer/auth/confirm"]],
+  ["auth/forgot-password", ["POST", "/api/customer/auth/forgot-password"]],
+  ["auth/reset-password", ["POST", "/api/customer/auth/reset-password"]],
   ["auth/login", ["POST", "/api/customer/auth/login"]],
   ["auth/google", ["POST", "/api/customer/auth/google"]],
   ["auth/logout", ["POST", "/api/customer/auth/logout"]],

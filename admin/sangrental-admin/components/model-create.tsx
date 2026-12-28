@@ -40,7 +40,7 @@ export function failureReason(error: unknown): string {
     "catalog.specification_unverified": "Thông số kỹ thuật của mẫu chưa được xác minh.",
     "catalog.parent_unavailable": "Loại xe hoặc hãng xe không còn hoạt động.",
     "pricing.invalid_policy": "Ngưỡng hoặc tỷ lệ phụ thu không hợp lệ.",
-    "pricing.invalid": "Giá thuê hoặc tóm tắt không hợp lệ.",
+    "pricing.invalid": "Giá thuê hoặc nội dung phù hợp không hợp lệ.",
     "catalog.description_too_long": "Mô tả vượt quá giới hạn cho phép.",
     "auth.csrf_invalid": "Phiên bảo mật đã thay đổi. Hãy tải lại trang và thử lại.",
     "concurrency.resource_changed": "Dữ liệu đã thay đổi; hãy tải lại trước khi công bố.",
@@ -149,7 +149,7 @@ export function ModelCreate() {
     <MoneyInput label="Giá thuê mỗi ngày (VND)" name="rate" />
     <label className="flex gap-2 text-sm"><input type="checkbox" checked={custom} onChange={e => setCustom(e.target.checked)} />Cấu hình ngưỡng phụ thu giờ lẻ (không bắt buộc)</label>
     {custom ? <div className="grid gap-3 sm:grid-cols-2"><Input label="Ngưỡng đầu (phút)" name="firstMinutes" type="number" min="1" max="1438" required /><Input label="Phụ thu ngưỡng đầu (%)" name="firstPercent" type="number" min="0" max="100" step="0.01" required /><Input label="Ngưỡng tiếp theo (phút)" name="secondMinutes" type="number" min="1" max="1439" required /><Input label="Phụ thu ngưỡng tiếp theo (%)" name="secondPercent" type="number" min="0" max="100" step="0.01" required /></div> : <p className="text-sm text-muted-foreground">Nếu không cấu hình, mỗi khoảng thời gian lẻ dương tính một ngày.</p>}
-    <Input label="Tóm tắt" name="summary" maxLength={1000} /><RichTextEditor name="description" />
+    <Input label="Phù hợp" name="summary" maxLength={1000} /><RichTextEditor name="description" />
     <ModelImagePicker required disabled={busy} />
     <label className="flex gap-2 text-sm"><input name="featured" type="checkbox" />Hiển thị trên trang chủ</label><label className="flex gap-2 text-sm"><input name="approved" type="checkbox" required />Tôi xác nhận đã kiểm duyệt toàn bộ mẫu xe và ảnh.</label><Button type="submit" isLoading={busy}>{recoveryId ? "Thử lại và công bố mẫu xe" : "Duyệt và công bố mẫu xe"}</Button>
   </form>}</ModelFormLayout>;

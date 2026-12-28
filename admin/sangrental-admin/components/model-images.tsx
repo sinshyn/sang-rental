@@ -11,6 +11,8 @@ import { apiRequest } from "@/services/api-client";
 import { NotificationService } from "@/services/notification-service";
 import Link from "next/link";
 import { ModelImagePicker } from "@/components/model-image-picker";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faTrashCan } from "@fortawesome/free-solid-svg-icons";
 
 type ImageItem = { id: string; mediaType: string; width: number; height: number; isVisible: boolean; isPrimary: boolean; isRetired: boolean; rowVersion: string };
 export function ModelImages({ modelId, embedded = false }: { modelId: string; embedded?: boolean }) {
@@ -20,7 +22,6 @@ export function ModelImages({ modelId, embedded = false }: { modelId: string; em
   const [images, setImages] = useState<ImageItem[] | null>(null);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const deleting = useRef(false);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const inputId = useId();
@@ -50,38 +51,15 @@ export function ModelImages({ modelId, embedded = false }: { modelId: string; em
     finally { setBusy(false); }
   }
   async function change(image: ImageItem, action: string) {
-    if (!await NotificationService.confirm(action === "retire" ? (image.isPrimary ? "Ngừng sử dụng ảnh đại diện này? Hãy tải ảnh đại diện khác để thay thế." : "Ngừng sử dụng ảnh này?") : "Xác nhận thay đổi ảnh này?")) return;
-    setBusy(true);
-    try { await apiRequest(`${endpoint}/${image.id}/${action}`, { method: "POST", headers: { "If-Match": `"${image.rowVersion}"` } }); await load(); }
-    catch { await NotificationService.error("Không thể cập nhật ảnh. Hãy tải lại và thử lại."); }
-    finally { setBusy(false); }
-  }
-  async function retireSelected() {
-    if (deleting.current || busy || !images) return;
-    const selected = images.filter(image => selectedIds.includes(image.id) && image.isVisible && !image.isRetired);
-    if (!selected.length) return;
+    if (deleting.current || busy) return;
     deleting.current = true;
     try {
-      const primaryWarning = selected.some(image => image.isPrimary) ? " Có ảnh đại diện; hãy tải ảnh đại diện khác để thay thế." : "";
-      if (!await NotificationService.confirm(`Ngừng sử dụng ${selected.length} ảnh đã chọn?${primaryWarning}`)) return;
+      if (!await NotificationService.confirm(action === "retire" ? (image.isPrimary ? "Ngừng sử dụng ảnh đại diện này? Hãy tải ảnh đại diện khác để thay thế." : "Ngừng sử dụng ảnh này?") : "Xác nhận thay đổi ảnh này?")) return;
       setBusy(true);
-      let completed = 0;
-      let failed = false;
-      for (const image of selected) {
-        try {
-          await apiRequest(`${endpoint}/${image.id}/retire`, { method: "POST", headers: { "If-Match": `"${image.rowVersion}"` } });
-          completed++;
-        } catch {
-          failed = true;
-          break;
-        }
-      }
-      setSelectedIds([]);
-      try { await load(); }
-      catch { setImages(null); setError(true); failed = true; }
-      if (failed) await NotificationService.error(`Đã xác nhận ngừng sử dụng ${completed}/${selected.length} ảnh. Kết quả ảnh gặp lỗi có thể chưa rõ; hãy tải lại danh sách và kiểm tra trước khi thử lại.`);
-      else await NotificationService.success(`Đã ngừng sử dụng ${completed} ảnh.`);
-    } finally { deleting.current = false; setBusy(false); }
+      try { await apiRequest(`${endpoint}/${image.id}/${action}`, { method: "POST", headers: { "If-Match": `"${image.rowVersion}"` } }); await load(); }
+      catch { await NotificationService.error("Không thể cập nhật ảnh. Hãy tải lại và thử lại."); }
+      finally { setBusy(false); }
+    } finally { deleting.current = false; }
   }
   async function uploadSelected(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -124,13 +102,10 @@ export function ModelImages({ modelId, embedded = false }: { modelId: string; em
   function savedPreviews(primary: boolean) {
     return images?.filter(image => !image.isRetired && image.isVisible && image.isPrimary === primary).map(image => <div key={image.id} className="group relative h-20 w-20">
       <button type="button" aria-label={primary ? "Xem lớn ảnh đại diện đã lưu" : "Xem lớn ảnh bổ sung đã lưu"} onClick={() => setSelectedImage(`${endpoint}/${image.id}/content`)} className="rounded border border-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"><img src={`${endpoint}/${image.id}/content`} alt="" loading="lazy" className="h-20 w-20 rounded object-cover" /></button>
-      <label className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded bg-black/75 text-white">
-        <input type="checkbox" disabled={busy} checked={selectedIds.includes(image.id)} onChange={event => { const checked = event.currentTarget.checked; setSelectedIds(ids => checked ? [...ids, image.id] : ids.filter(id => id !== image.id)); }} aria-label={primary ? "Chọn ảnh đại diện để xóa" : "Chọn ảnh bổ sung để xóa"} className="h-4 w-4 accent-primary" />
-      </label>
+      <button type="button" disabled={busy} onClick={() => void change(image, "retire")} aria-label={primary ? "Xóa ảnh đại diện" : "Xóa ảnh bổ sung"} title="Xóa ảnh" className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded bg-black/75 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 disabled:opacity-50 [@media(hover:none)]:opacity-100"><FontAwesomeIcon icon={faTrashCan} aria-hidden="true" className="h-4 w-4" /></button>
     </div>);
   }
   if (embedded) return <div className="space-y-4">
-    {images && images.some(image => image.isVisible && !image.isRetired) && <div className="flex flex-wrap items-center gap-3"><Button type="button" variant="outline" disabled={busy || selectedIds.length === 0} onClick={() => void retireSelected()}>Xóa ảnh đã chọn ({selectedIds.length})</Button><span className="text-sm text-muted-foreground">Chọn một hoặc nhiều ảnh để xóa cùng lúc.</span></div>}
     <form className="space-y-4" onSubmit={event => void uploadSelected(event)}>
       <div><p className="text-sm">Ảnh đại diện</p><div className="mt-2 flex flex-wrap gap-2">{savedPreviews(true)}{images && !images.some(image => image.isPrimary && image.isVisible && !image.isRetired) && <><label htmlFor={`${inputId}-thumbnail`} className={`flex h-20 w-20 cursor-pointer items-center justify-center rounded border border-dashed border-border bg-muted text-2xl text-muted-foreground ${busy ? "pointer-events-none opacity-50" : ""}`} aria-label="Thêm ảnh đại diện">+</label><input key={`thumbnail-${pickerKey}`} id={`${inputId}-thumbnail`} className="sr-only focus:not-sr-only" type="file" name="thumbnail" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp" disabled={busy} onChange={event => { if (event.currentTarget.files?.length) event.currentTarget.form?.requestSubmit(); }} /></>}</div></div>
       <div><p className="text-sm">Ảnh bổ sung</p><div className="mt-2 flex flex-wrap gap-2">{savedPreviews(false)}<label htmlFor={`${inputId}-gallery`} className={`flex h-20 w-20 cursor-pointer items-center justify-center rounded border border-dashed border-border bg-muted text-2xl text-muted-foreground ${busy ? "pointer-events-none opacity-50" : ""}`} aria-label="Thêm ảnh bổ sung">+</label><input key={`gallery-${pickerKey}`} id={`${inputId}-gallery`} className="sr-only focus:not-sr-only" type="file" name="gallery" multiple accept="image/jpeg,image/png,image/webp,image/gif,image/bmp" disabled={busy} onChange={event => { if (event.currentTarget.files?.length) event.currentTarget.form?.requestSubmit(); }} /></div></div>

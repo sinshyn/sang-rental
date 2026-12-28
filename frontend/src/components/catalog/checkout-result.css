@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap');
 
   .checkout-result-wrap .box-warpper {
     background: #eef1f6;
@@ -24,13 +23,12 @@
 
 
   .checkout-result-wrap {
-    font-family: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     box-sizing: border-box;
   }
 
   .checkout-result-wrap h2.page-title {
     font-size: 1.4rem;
-    font-weight: 800;
+    font-weight: 700;
     margin-bottom: 20px;
   }
 
@@ -62,7 +60,7 @@
 
   .checkout-result-wrap .thanks-title {
     font-size: clamp(1rem, 0.85rem + 0.8vw, 1.25rem);
-    font-weight: 800;
+    font-weight: 700;
     margin-bottom: 2px;
     letter-spacing: -0.02em;
   }
@@ -99,7 +97,7 @@
 
   .checkout-result-wrap .order-code-value {
     font-size: 1.25rem;
-    font-weight: 800;
+    font-weight: 700;
     color: var(--brand-dark);
     letter-spacing: 0.02em;
   }
@@ -478,7 +476,7 @@
     margin-top: 4px;
     padding-top: 14px;
     font-size: 1.25rem;
-    font-weight: 800;
+    font-weight: 700;
     color: var(--ink);
   }
 
@@ -528,7 +526,7 @@
 
   .checkout-result-wrap .invoice-title {
     text-align: center;
-    font-weight: 800;
+    font-weight: 700;
     font-size: 1.5rem;
     letter-spacing: 0.03em;
     padding: 6px 0;
@@ -560,7 +558,7 @@
 
   .checkout-result-wrap .amount-box .val {
     font-size: 2rem;
-    font-weight: 800;
+    font-weight: 700;
     color: var(--brand-dark);
     letter-spacing: -0.01em;
   }
@@ -595,7 +593,7 @@
     align-items: center;
     gap: 6px;
     margin-bottom: 12px;
-    font-weight: 800;
+    font-weight: 700;
     font-size: 1rem;
   }
 
@@ -809,4 +807,4 @@ main:has(.checkout-result-wrap) { background: #eef1f6; }
 @media (max-width: 991.98px) { .checkout-result-wrap .checkout-result-grid { grid-template-columns: 1fr; } }
 @media (max-width: 480px) { .checkout-result-wrap .warning-icon { width: 70px; height: 55px; font-size: 28px; } }
 @media (max-width: 480px) { .checkout-result-wrap .result-trip { grid-template-columns: 1fr; } .checkout-result-wrap .result-contact .info-left { gap: 8px; } }
-.booking-success-popup{width:min(420px,calc(100% - 32px))!important;border-radius:22px!important;padding:22px 16px 20px!important;box-shadow:0 20px 60px #10243c35!important}.booking-success-popup .swal2-icon.swal2-success{background:#10b956;border:9px solid #d9f5e5;color:#fff;width:82px;height:82px;margin:0 auto 8px;box-shadow:0 8px 18px #10b95640}.booking-success-popup .swal2-success [class^=swal2-success-line]{background:#fff}.booking-success-popup .swal2-success .swal2-success-ring,.booking-success-popup .swal2-success .swal2-success-fix,.booking-success-popup .swal2-success [class^=swal2-success-circular-line]{display:none}.booking-success-popup .swal2-title{font-size:21px;font-weight:800;color:#172638}.booking-success-popup .swal2-html-container{margin:12px 8px 0;font-size:15px;line-height:1.5;color:#526175}.booking-success-actions{display:flex;flex-wrap:wrap;gap:12px;width:100%;margin:20px 0 0!important}.booking-success-view,.booking-success-continue{flex:1 1 160px;min-height:46px;margin:0!important;border-radius:24px!important;font-weight:700!important;font-size:14px!important}.booking-success-view{background:#0640a4!important;color:white!important}.booking-success-continue{border:1px solid #0640a4!important;background:white!important;color:#0640a4!important}.booking-success-view svg,.booking-success-continue svg{width:1em;height:1em;margin-right:5px;vertical-align:-.1em}.booking-success-popup .swal2-close{border-radius:50%;background:#eef3f7;color:#687b91;font-size:26px}
+.booking-success-popup{width:min(420px,calc(100% - 32px))!important;border-radius:22px!important;padding:22px 16px 20px!important;box-shadow:0 20px 60px #10243c35!important}.booking-success-popup .swal2-icon.swal2-success{background:#10b956;border:9px solid #d9f5e5;color:#fff;width:82px;height:82px;margin:0 auto 8px;box-shadow:0 8px 18px #10b95640}.booking-success-popup .swal2-success [class^=swal2-success-line]{background:#fff}.booking-success-popup .swal2-success .swal2-success-ring,.booking-success-popup .swal2-success .swal2-success-fix,.booking-success-popup .swal2-success [class^=swal2-success-circular-line]{display:none}.booking-success-popup .swal2-title{font-size:21px;font-weight:700;color:#172638}.booking-success-popup .swal2-html-container{margin:12px 8px 0;font-size:15px;line-height:1.5;color:#526175}.booking-success-actions{display:flex;flex-wrap:wrap;gap:12px;width:100%;margin:20px 0 0!important}.booking-success-view,.booking-success-continue{flex:1 1 160px;min-height:46px;margin:0!important;border-radius:24px!important;font-weight:700!important;font-size:14px!important}.booking-success-view{background:#0640a4!important;color:white!important}.booking-success-continue{border:1px solid #0640a4!important;background:white!important;color:#0640a4!important}.booking-success-view svg,.booking-success-continue svg{width:1em;height:1em;margin-right:5px;vertical-align:-.1em}.booking-success-popup .swal2-close{border-radius:50%;background:#eef3f7;color:#687b91;font-size:26px}

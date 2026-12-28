@@ -35,7 +35,7 @@ public sealed class SangRentalDbContext(DbContextOptions<SangRentalDbContext> op
                 throw new InvalidOperationException("Price history can only close a current interval.");
         }
         if (ChangeTracker.Entries().Any(entry => entry.State is EntityState.Modified or EntityState.Deleted
-            && entry.Entity is CatalogFleetAuditEvent or VehicleInspection or VehicleOperationalStatusHistory or AdminSecurityEvent or VoucherUsage or Booking or SePayTransaction or PaymentReconciliationEvent))
+            && entry.Entity is CatalogFleetAuditEvent or VehicleInspection or VehicleOperationalStatusHistory or AdminSecurityEvent or VoucherUsage or Booking or SePayTransaction or PaymentReconciliationEvent or HandoverRecord or CompanySigningAsset))
             throw new InvalidOperationException("History records are append-only through this context.");
         foreach (var entry in ChangeTracker.Entries<VehicleRegistration>())
         {
@@ -165,6 +165,31 @@ public sealed class SangRentalDbContext(DbContextOptions<SangRentalDbContext> op
             foreach (var name in new[] { nameof(Booking.DailyRate), nameof(Booking.RentalAmount), nameof(Booking.DiscountAmount), nameof(Booking.DeliveryFee), nameof(Booking.TotalAmount), nameof(Booking.DueNow), nameof(Booking.DueAtPickup) })
                 e.Property<decimal>(name).HasPrecision(18, 2);
         });
+        modelBuilder.Entity<CompanySigningAsset>(e =>
+        {
+            e.ToTable("CompanySigningAssets");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.SignatureStorageKey).HasMaxLength(256).IsUnicode(false).IsRequired();
+            e.Property(x => x.SealStorageKey).HasMaxLength(256).IsUnicode(false).IsRequired();
+            e.Property(x => x.SignatureHash).HasColumnType("binary(32)").IsRequired();
+            e.Property(x => x.SealHash).HasColumnType("binary(32)").IsRequired();
+            e.Property(x => x.CreatedByReference).HasMaxLength(256).IsRequired();
+            e.HasIndex(x => x.CreatedAtUtc);
+        });
+        modelBuilder.Entity<HandoverRecord>(e =>
+        {
+            e.ToTable("HandoverRecords");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.CustomerSignatureStorageKey).HasMaxLength(256).IsUnicode(false).IsRequired();
+            e.Property(x => x.CustomerSignatureHash).HasColumnType("binary(32)").IsRequired();
+            e.Property(x => x.ReceiptSnapshotHash).HasColumnType("binary(32)").IsRequired();
+            e.Property(x => x.ProtectedReceiptSnapshot).IsRequired();
+            e.Property(x => x.CreatedByReference).HasMaxLength(256).IsRequired();
+            e.HasOne<Booking>().WithOne().HasForeignKey<HandoverRecord>(x => x.BookingId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<CompanySigningAsset>().WithMany().HasForeignKey(x => x.CompanySigningAssetId).OnDelete(DeleteBehavior.Restrict);
+        });
         modelBuilder.Entity<BookingDocument>(e =>
         {
             e.ToTable("BookingDocuments", t =>
@@ -248,6 +273,7 @@ public sealed class SangRentalDbContext(DbContextOptions<SangRentalDbContext> op
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).ValueGeneratedNever();
             e.Property(x => x.CompanyName).HasMaxLength(200);
+            e.Property(x => x.TaxCode).HasMaxLength(50);
             e.Property(x => x.LogoUrl).HasMaxLength(2048);
             e.Property(x => x.FacebookUrl).HasMaxLength(2048);
             e.Property(x => x.YoutubeUrl).HasMaxLength(2048);
@@ -258,6 +284,14 @@ public sealed class SangRentalDbContext(DbContextOptions<SangRentalDbContext> op
             e.Property(x => x.OpeningHours).HasMaxLength(500);
             e.Property(x => x.Address).HasMaxLength(500);
             e.Property(x => x.DisplayAddress).HasMaxLength(500);
+            e.Property(x => x.OfferOneTag).HasMaxLength(200);
+            e.Property(x => x.OfferOneTitle).HasMaxLength(200);
+            e.Property(x => x.OfferOneDescription).HasMaxLength(500);
+            e.Property(x => x.OfferTwoTag).HasMaxLength(200);
+            e.Property(x => x.OfferTwoTitle).HasMaxLength(200);
+            e.Property(x => x.OfferTwoDescription).HasMaxLength(500);
+            e.Property(x => x.OfferOnePercent).HasPrecision(5, 2);
+            e.Property(x => x.OfferTwoPercent).HasPrecision(5, 2);
             e.Property(x => x.RowVersion).IsRowVersion();
         });
         modelBuilder.Entity<Article>(e =>

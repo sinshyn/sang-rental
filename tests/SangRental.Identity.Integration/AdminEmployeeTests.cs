@@ -25,16 +25,23 @@ internal static partial class IdentityIntegrationRunner
         await using var staffApp = app.WithWebHostBuilder(builder => builder.ConfigureServices(services => services.AddAuthentication(o => { o.DefaultAuthenticateScheme = "EmployeeStaff"; o.DefaultChallengeScheme = "EmployeeStaff"; }).AddScheme<AuthenticationSchemeOptions, BookingStaffTestHandler>("EmployeeStaff", _ => { })));
         using var staff = Client(staffApp);
         Check((await staff.GetAsync("/api/admin/employees")).StatusCode == HttpStatusCode.Forbidden, "Staff employee list denied");
+        await using var grantedApp = app.WithWebHostBuilder(builder => builder.ConfigureServices(services => services.AddAuthentication(o => { o.DefaultAuthenticateScheme = "EmployeePageStaff"; o.DefaultChallengeScheme = "EmployeePageStaff"; }).AddScheme<AuthenticationSchemeOptions, EmployeePageStaffHandler>("EmployeePageStaff", _ => { })));
+        using var granted = Client(grantedApp);
+        await using var managerApp = app.WithWebHostBuilder(builder => builder.ConfigureServices(services => services.AddAuthentication(o => { o.DefaultAuthenticateScheme = "EmployeePageManager"; o.DefaultChallengeScheme = "EmployeePageManager"; }).AddScheme<AuthenticationSchemeOptions, EmployeePageManagerHandler>("EmployeePageManager", _ => { })));
+        using var manager = Client(managerApp);
+        Check((await granted.GetAsync("/api/admin/employees")).StatusCode == HttpStatusCode.OK, "Granted staff may access employees");
         await using var adminApp = app.WithWebHostBuilder(builder => builder.ConfigureServices(services => services.AddAuthentication(o => { o.DefaultAuthenticateScheme = "EmployeeAdmin"; o.DefaultChallengeScheme = "EmployeeAdmin"; }).AddScheme<AuthenticationSchemeOptions, ReconciliationAdminHandler>("EmployeeAdmin", _ => { })));
         using var admin = Client(adminApp);
         var name = "employeetest" + Guid.NewGuid().ToString("N");
         var password = "SyntheticPassword1!";
-        var body = new { userName = name, email = name + "@example.invalid", password, role = "Staff", permissions = new[] { AdminIdentityServices.ViewInquiries, AdminIdentityServices.ManageCustomerAlbum, AdminIdentityServices.ManageCustomerReviews } };
+        var body = new { userName = name, email = name + "@example.invalid", password, role = "Staff", permissions = AdminIdentityServices.PagePermissions.Where(permission => permission != AdminIdentityServices.ManageEmployees).ToArray() };
         var id = Guid.Empty;
         try
         {
             Check((await staff.PostAsJsonAsync("/api/admin/employees", body)).StatusCode == HttpStatusCode.Forbidden, "Staff cannot create employee");
             Check((await admin.PostAsJsonAsync("/api/admin/employees", body)).StatusCode == HttpStatusCode.BadRequest, "Employee create requires CSRF");
+            Check((await granted.PostAsJsonAsync("/api/admin/employees", body)).StatusCode == HttpStatusCode.Forbidden, "Granted staff cannot create or assign permissions");
+            Check((await manager.PostAsJsonAsync("/api/admin/employees", body)).StatusCode == HttpStatusCode.Forbidden, "Granted manager cannot create or assign permissions");
             var csrf = await admin.GetAsync("/auth/csrf");
             var token = (await csrf.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("requestToken").GetString();
             var cookie = csrf.Headers.GetValues("Set-Cookie").First(x => x.StartsWith("__Host-SangRental.Antiforgery=", StringComparison.Ordinal)).Split(';')[0];
@@ -67,6 +74,16 @@ internal static partial class IdentityIntegrationRunner
             Check((await anonymous.GetAsync("/api/admin/inquiries")).StatusCode == HttpStatusCode.OK, "Granted inquiry page API is accessible");
             Check((await anonymous.GetAsync("/api/admin/customer-album")).StatusCode == HttpStatusCode.OK, "Granted album API is accessible");
             Check((await anonymous.GetAsync("/api/admin/customer-reviews")).StatusCode == HttpStatusCode.OK, "Granted reviews API is accessible");
+            Check((await anonymous.GetAsync("/api/admin/articles/")).StatusCode == HttpStatusCode.OK, "Granted articles API is accessible");
+            Check((await anonymous.GetAsync("/api/admin/booking-locations")).StatusCode == HttpStatusCode.OK, "Granted booking locations API is accessible");
+            Check((await anonymous.GetAsync("/api/admin/rentals")).StatusCode == HttpStatusCode.OK, "Granted rentals API is accessible");
+            Check((await anonymous.GetAsync("/api/admin/customers")).StatusCode == HttpStatusCode.OK, "Granted customers API is accessible");
+            foreach (var path in new[] { "/api/admin/catalog/management/categories", "/api/admin/catalog/management/brands", "/api/admin/catalog/management/models", "/api/admin/fleet/vehicles", "/api/admin/bookings", "/api/admin/catalog/management/vouchers", "/api/admin/payment-reconciliations", "/api/admin/system-settings", "/api/admin/delivery-fees" })
+                Check((await anonymous.GetAsync(path)).StatusCode == HttpStatusCode.OK, $"Signed-in employee can access granted API {path}");
+            Check((await staff.GetAsync("/api/admin/articles/")).StatusCode == HttpStatusCode.Forbidden, "Article API denies missing page permission");
+            Check((await staff.GetAsync("/api/admin/booking-locations")).StatusCode == HttpStatusCode.Forbidden, "Booking locations API denies missing page permission");
+            Check((await staff.GetAsync("/api/admin/rentals")).StatusCode == HttpStatusCode.Forbidden, "Rentals API denies missing page permission");
+            Check((await staff.GetAsync("/api/admin/customers")).StatusCode == HttpStatusCode.Forbidden, "Customers API denies missing page permission");
             Check((await anonymous.GetAsync("/api/admin/employees")).StatusCode == HttpStatusCode.Forbidden, "Page grant does not permit employee administration");
             await using var scope = app.Services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<SangRentalDbContext>();
@@ -74,6 +91,8 @@ internal static partial class IdentityIntegrationRunner
             Check((await Send(HttpMethod.Put, $"/api/admin/employees/{protectedAdmin.Id}", new { userName = protectedAdmin.UserName, email = protectedAdmin.Email, role = "Staff", permissions = Array.Empty<string>(), isActive = false, version = protectedAdmin.ConcurrencyStamp })).StatusCode == HttpStatusCode.Forbidden, "Admin account cannot be modified as employee");
             var user = await db.Users.AsNoTracking().SingleAsync(x => x.Id == id);
             var revoke = new { userName = name, email = name + "@example.invalid", role = "Staff", permissions = Array.Empty<string>(), isActive = true, version = user.ConcurrencyStamp };
+            Check((await granted.PutAsJsonAsync($"/api/admin/employees/{id}", revoke)).StatusCode == HttpStatusCode.Forbidden, "Granted staff cannot change employee permissions");
+            Check((await manager.PutAsJsonAsync($"/api/admin/employees/{id}", revoke)).StatusCode == HttpStatusCode.Forbidden, "Granted manager cannot change employee permissions");
             Check((await Send(HttpMethod.Put, $"/api/admin/employees/{id}", revoke)).StatusCode == HttpStatusCode.NoContent, "Admin revokes page permission");
             Check((await anonymous.GetAsync("/api/admin/inquiries")).StatusCode == HttpStatusCode.Unauthorized, "Revoking page permission immediately invalidates existing session");
             user = await db.Users.AsNoTracking().SingleAsync(x => x.Id == id);

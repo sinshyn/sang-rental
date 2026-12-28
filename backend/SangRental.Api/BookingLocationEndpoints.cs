@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using SangRental.Application.CatalogFleet;
 using SangRental.Domain.CatalogFleet;
 using SangRental.Infrastructure.Persistence;
+using SangRental.Infrastructure.Security;
 
 namespace SangRental.Api;
 
@@ -25,11 +26,10 @@ public static class BookingLocationEndpoints
             context.Response.Headers.CacheControl = "no-store";
             var item = await db.Set<BookingLocationSettings>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == 1, ct);
             return Results.Ok(new { locations = item is null ? Defaults.Select(x => new BookingLocation(x, 0)).ToArray() : BookingLocationPolicy.Read(item.LocationsJson), version = item is null ? null : Convert.ToBase64String(item.RowVersion) });
-        }).RequireAuthorization("AdminAccess");
+        }).RequireAuthorization(AdminIdentityServices.ManageBookingLocations);
         app.MapPut("/api/admin/booking-locations", async (UpdateLocations request, SangRentalDbContext db, ICatalogFleetActorSource actors, CancellationToken ct) =>
         {
             var actor = actors.GetRequiredActor();
-            if (!actor.IsAdmin) return Results.Forbid();
             if (request.Locations is null || request.Locations.Length > 50 || request.Locations.Any(x => x is null || string.IsNullOrWhiteSpace(x.Name) || x.Name.Trim().Length > 400 || x.Name.Any(char.IsControl) || x.Fee < 0 || x.Fee > 100000000 || decimal.Truncate(x.Fee) != x.Fee)) return Results.BadRequest();
             var locations = request.Locations.Select(x => x with { Name = x.Name.Trim() }).ToArray();
             if (locations.Select(x => x.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != locations.Length) return Results.BadRequest();
@@ -44,6 +44,6 @@ public static class BookingLocationEndpoints
             db.Add(new CatalogFleetAuditEvent { EntityType = "BookingLocations", EntityId = Guid.Empty, ActionCode = "Updated", ActorReference = actor.Reference, OccurredAtUtc = DateTime.UtcNow, CorrelationId = Guid.NewGuid() });
             await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct);
             return Results.NoContent();
-        }).RequireAuthorization("AdminAccess").AddEndpointFilter<SecureMutationFilter>();
+        }).RequireAuthorization(AdminIdentityServices.ManageBookingLocations).AddEndpointFilter<SecureMutationFilter>();
     }
 }
