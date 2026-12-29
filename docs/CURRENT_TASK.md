@@ -4521,3 +4521,37 @@
 
 - Trạng thái: COMPLETED cho phạm vi điều tra. Đơn Confirmed, có bàn giao, chưa có sự kiện trả xe; PickupUtc 2026-12-29 23:00 (06:00 30/12 giờ Việt Nam), còn tương lai lúc kiểm tra. API chặn trả xe trước giờ nhận dự kiến; giao diện hiển thị lỗi chung. Chưa thu thập HTTP response của lần bấm.
 - Không gửi lại yêu cầu, không thay đổi dữ liệu hoặc code.
+
+## Kiểm tra ảnh riêng tư sau chuyển Azure — 30/12/2026
+- Trạng thái: BLOCKED. Danh sách giấy tờ trả 200; signature và receipt trả 500 sau khi bật tính năng. Chưa xác định chắc nguyên nhân.
+- Đã kiểm tra code: ảnh riêng tư và receipt dùng Data Protection; key ring local mặc định có hai key được bảo vệ. Azure có cấu hình key directory và certificate theo người dùng; chưa đối chiếu key ID hoặc chứng minh giải mã.
+- Chưa thay đổi R2, database, khóa hoặc cấu hình Azure. Azure CLI không có trong môi trường; chưa có quyền đọc key ring Azure qua công cụ hiện tại.
+- Tiếp theo: kiểm tra ID khóa dùng bởi dữ liệu cũ và ID key ring Azure chỉ đọc; đối chiếu file R2, lập phương án di chuyển khóa bảo toàn key hiện hữu và kiểm thử trước khi áp dụng.
+
+## Kiểm thử chuyển khóa Data Protection — 30/12/2026
+- Trạng thái: IN_PROGRESS. Kiểm thử biệt lập: bọc lại hai khóa local bằng certificate tự ký tạm, giữ ID và thêm vào key ring thử đã có khóa mới; key mới vẫn giải mã được dữ liệu thử và 120/120 file private local giải mã thành công. Không ghi nội dung ảnh hoặc khóa ra log; thư mục key ring thử đã được xóa sau kiểm thử.
+- Chưa kiểm thử certificate/key ring Azure, biên bản trong database, đối chiếu object R2 hoặc triển khai; không đổi Azure, database và R2. Bước tiếp theo: chuẩn bị kế hoạch dùng certificate Azure thực tế và sao lưu key ring, kiểm tra an toàn/khả năng khôi phục trước thao tác production.
+
+## Phương án triển khai khóa cũ — 30/12/2026
+- Trạng thái: IN_PROGRESS. Đề xuất thêm hai key cũ đã bọc bằng certificate Azure vào key ring hiện hữu, giữ ID và toàn bộ key Azure; tuyệt đối không thay certificate/key ring. Kiểm thử local 120/120, key giả lập hiện hữu còn đọc được.
+- Trước triển khai: xác minh quyền truy cập, backup an toàn key ring và certificate kèm kiểm tra phục hồi; đối chiếu key ID và xung đột/revocation, chứng minh key ring bền vững và cùng application name; đối chiếu object/DB, thử staging với bản sao an toàn; xác định cửa sổ bảo trì và dự phòng.
+- Triển khai production chỉ sau phê duyệt riêng: bọc khóa trong bộ nhớ bằng certificate Azure, chuyển qua kênh bảo mật, xác thực rồi thêm không ghi đè; restart có kiểm soát nếu cần; kiểm tra cả dữ liệu cũ/mới, giấy tờ, signature, receipt, đăng nhập và mọi instance; không ghi plaintext, secrets hoặc key vào log.
+- Rollback: giữ nguyên mọi key hiện hữu, khôi phục cấu hình/backup theo kế hoạch đã kiểm thử, không xóa key phát sinh hoặc ghi đè key ring. Chưa truy cập certificate Azure hoặc xác minh backup, staging, key ID receipt và R2; chưa thực hiện production.
+
+## Chuẩn bị khóa cho Azure — 30/12/2026
+- Trạng thái: IN_PROGRESS. Dùng certificate công khai do người dùng cung cấp để bọc lại 2 key cũ, giữ ID; tạo file trong thư mục local AppData/SangRental/azure-key-migration-prepared. Kiểm tra cấu trúc: cả hai có encryptedSecret, không có masterKey plaintext; certificate công khai hết hạn 29/12/2031 UTC.
+- Chưa xác minh giải mã bằng private key Azure, chưa sao lưu key ring Azure, chưa tải file hoặc thay đổi Azure/R2/database. Cần đối chiếu fingerprint certificate Azure, kiểm thử với private key trong staging và chuẩn bị/kiểm tra backup; triển khai production cần phê duyệt riêng.
+
+## Thêm khóa cũ vào Azure — 30/12/2026
+- Trạng thái: IN_PROGRESS. Người dùng phê duyệt thay đổi production; đã tải hai key cũ được bọc bằng certificate Azure vào C:\home\dpkeys, giữ key Azure hiện hữu. Người dùng xác nhận SHA-256 hai file Azure khớp bản đã thử; sao lưu key Azure và PFX về máy, SHA-256 khớp.
+- Thử biệt lập với PFX Azure: key Azure khả dụng, không bị thu hồi; 120/120 file private local giải mã, 0 lỗi. Chưa xác minh trang Azure, receipt trong database hoặc ảnh R2 sau khi thêm khóa; chưa restart API. Tiếp theo kiểm tra trang đơn hàng và status, chỉ restart có kiểm soát nếu cần.
+
+## Kiểm tra lại lỗi ảnh in trên Azure — 30/12/2026
+- Trạng thái: BLOCKED. Sau khi tải lại trang production, đơn XE261229006 vẫn báo lỗi chữ ký khách, ảnh chữ ký/dấu công ty và giấy tờ; ảnh/video bàn giao cũng báo lỗi. Nút in bị vô hiệu.
+- Kiểm tra code: ảnh riêng tư đọc từ R2 và giải mã Data Protection; biên bản dùng Data Protection nhưng không phụ thuộc R2. Các lỗi hiện tại chưa có HTTP status/log mới đủ để xác định thiếu object, lỗi R2 hay khóa/cache. Trước đó khóa đã được bổ sung vào Azure nhưng chưa xác nhận API restart.
+- Không sửa code, package, dữ liệu, khóa hoặc cấu hình. Chưa xác minh object R2, log API hoặc giải mã receipt trên production. Bước tiếp theo: đối chiếu trạng thái và log Azure, xác định API đã khởi động lại sau khi thêm key; kiểm tra HTTP receipt và object R2, sau đó xử lý theo nguyên nhân có bằng chứng.
+
+## Khởi động lại API Azure — 30/12/2026
+- Trạng thái: BLOCKED. Theo đồng ý của người dùng, Azure portal báo khởi động lại sangrental-web thành công. Sau đó trang admin trả Session verification unavailable; yêu cầu trực tiếp đến API từ máy hết thời gian và không nhận HTTP status. Chưa thể xác minh ảnh hoặc in sau restart.
+- Azure portal hiển thị Running nhưng chưa chứng minh API phục vụ request. Kudu mở trang nhưng danh sách và console chưa tải đầy đủ; chưa xác định nguyên nhân hay phục hồi xác thực. Không sửa code, dữ liệu, package, cấu hình hoặc khóa.
+- Tiếp theo: kiểm tra tính sẵn sàng API, nhật ký khởi động/ứng dụng và kết nối Azure; khôi phục phục vụ request trước khi xác minh lại ảnh, receipt, chữ ký và in đơn.
