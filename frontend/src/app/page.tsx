@@ -21,14 +21,14 @@ export default async function Home() {
   const map = mapAddress ? await resolveGoogleMapWithFallback(mapAddress, settings?.displayAddress ?? "") : null;
   const categories = facetsResult.data?.categories ?? [];
   const news = articlesResult.data ?? [];
-  return <main id="main-content" className="home-page bg-[#f5faff] text-[#001e2c]">
+  return <main id="main-content" className="home-page bg-[var(--customer-page-background)] text-[#001e2c]">
     <HomeHero models={quickModelsResult.data?.items ?? []} />
     <HomeBenefits />
     <HomeFleet models={modelsResult.data?.items ?? []} hasNext={modelsResult.data?.hasNext ?? false} categories={categories} unavailable={modelsResult.unavailable} bookingEnabled={process.env.BOOKING_UI_ENABLED === "true"} />
-    <HomeOffers settings={settings} />
-    <div id="tin-tuc" className="scroll-mt-20"><HomeNews articles={news} /></div>
     <CustomerReviews reviews={reviewsResult.data ?? []} unavailable={reviewsResult.unavailable} />
     <CustomerAlbum photos={albumResult.data ?? []} unavailable={albumResult.unavailable} />
+    <HomeOffers settings={settings} />
+    <div id="tin-tuc" className="scroll-mt-20"><HomeNews articles={news} /></div>
     <HomeContact settings={settings} mapQuery={map?.query ?? undefined} mapLink={map?.link} mapsEmbedKey={mapsEmbedKey}><InquiryForm categories={categories} /></HomeContact>
     <FloatingContact hotline={settings?.hotline ?? ""} zaloUrl={settings?.zaloUrl ?? ""} />
   </main>;

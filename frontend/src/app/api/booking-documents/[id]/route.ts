@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isBookingDocumentOriginAllowed } from "../origin";
 
 const headers = { "Cache-Control": "no-store" };
 const maxBodyBytes = 22 * 1024 * 1024;
@@ -6,12 +7,7 @@ const maxBodyBytes = 22 * 1024 * 1024;
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   if (process.env.BOOKING_UI_ENABLED !== "true" || process.env.NEXT_PUBLIC_BOOKING_DOCUMENTS_ENABLED !== "true")
     return new NextResponse(null, { status: 503, headers });
-  try {
-    const origin = new URL(request.headers.get("origin") ?? "");
-    const current = new URL(request.url);
-    if (origin.origin !== current.origin || (current.protocol !== "https:" && current.hostname !== "localhost" && current.hostname !== "127.0.0.1"))
-      return new NextResponse(null, { status: 403, headers });
-  } catch { return new NextResponse(null, { status: 403, headers }); }
+  if (!isBookingDocumentOriginAllowed(request)) return new NextResponse(null, { status: 403, headers });
   const { id } = await params;
   const token = request.headers.get("x-booking-document-token");
   const type = request.headers.get("content-type");

@@ -93,14 +93,36 @@ public static class AdminEndpoints
             context.HttpContext.Response.Headers.CacheControl = "no-store";
             return await next(context);
         });
-        fleet.MapGet("/vehicles/{id:guid}", async (Guid id, SangRentalDbContext db, CancellationToken ct) =>
+        fleet.MapGet("/vehicles/{id:guid}", async (Guid id, SangRentalDbContext db, TimeProvider clock, CancellationToken ct) =>
         {
+            var now = clock.GetUtcNow().UtcDateTime;
             var vehicle = await db.Set<PhysicalVehicle>().AsNoTracking().Where(x => x.Id == id)
                 .Select(x => new VehicleDetails(x.Id, x.VehicleModelId, x.AssetCode, x.VinOrChassisNumber,
                     x.RecordLifecycle, x.OperationalStatus, x.ReadyForRentAtUtc, x.RetiredAtUtc,
                     x.RetirementReason, Convert.ToBase64String(x.RowVersion), x.ColorName, x.ManufacturingYear,
-                    x.EngineNumber, x.InsuranceExpiresOn, x.InspectionExpiresOn, x.Notes)).SingleOrDefaultAsync(ct);
+                    x.EngineNumber, x.InsuranceExpiresOn, x.InspectionExpiresOn, x.Notes,
+                    (from hold in db.Set<BookingHold>()
+                     join booking in db.Set<Booking>() on hold.Id equals booking.HoldId
+                     where hold.PhysicalVehicleId == x.Id && hold.Status == "Confirmed" && hold.PickupUtc <= now
+                         && !db.Set<CatalogFleetAuditEvent>().Any(a => a.EntityType == "Booking" && a.EntityId == booking.Id && a.ActionCode == "VehicleReturned")
+                     select hold.Id).Any())).SingleOrDefaultAsync(ct);
             return vehicle is null ? Results.NotFound() : Results.Ok(vehicle);
+        });
+        fleet.MapGet("/vehicles/{id:guid}/rental-history", async (Guid id, int? page, SangRentalDbContext db, CancellationToken ct) =>
+        {
+            var number = page ?? 1;
+            if (number is < 1 or > 100000) return Results.BadRequest();
+            if (!await db.Set<PhysicalVehicle>().AsNoTracking().AnyAsync(v => v.Id == id, ct)) return Results.NotFound();
+            var rows = await (from hold in db.Set<BookingHold>().AsNoTracking()
+                join booking in db.Set<Booking>().AsNoTracking() on hold.Id equals booking.HoldId
+                where hold.PhysicalVehicleId == id && hold.Status == "Confirmed"
+                orderby hold.PickupUtc descending, booking.Id descending
+                select new { booking.Id, booking.PaymentReference, hold.PickupUtc, hold.ReturnUtc,
+                    handedOver = db.Set<CatalogFleetAuditEvent>().Any(a => a.EntityType == "Booking" && a.EntityId == booking.Id && a.ActionCode == "VehicleHandedOver"),
+                    returned = db.Set<CatalogFleetAuditEvent>().Any(a => a.EntityType == "Booking" && a.EntityId == booking.Id && a.ActionCode == "VehicleReturned") })
+                .Skip((number - 1) * 20).Take(21).ToListAsync(ct);
+            return Results.Ok(new { items = rows.Take(20).Select(x => new { x.Id, x.PaymentReference,
+                pickupUtc = DateTime.SpecifyKind(x.PickupUtc, DateTimeKind.Utc), returnUtc = DateTime.SpecifyKind(x.ReturnUtc, DateTimeKind.Utc), x.handedOver, x.returned }), hasNext = rows.Count > 20 });
         });
         fleet.MapPut("/vehicles/{id:guid}/profile", async (Guid id, UpdateVehicleProfileRequest request,
             HttpContext context, CatalogFleetCommandService service, CancellationToken ct) =>
@@ -156,9 +178,19 @@ public static class AdminEndpoints
                 request.WaterproofBag, Version(context), ct);
             return Results.NoContent();
         }).RequireAuthorization(AdminIdentityServices.ManageFleetPage).AddEndpointFilter<SecureMutationFilter>();
-        fleet.MapGet("/vehicles", async (SangRentalDbContext db, int? page, int? pageSize, bool? includeNext, string? modelIds, string? statuses, TimeProvider clock, CancellationToken ct) =>
+        fleet.MapGet("/vehicles", async (SangRentalDbContext db, int? page, int? pageSize, bool? includeNext, string? modelIds, string? statuses, string? search, TimeProvider clock, CancellationToken ct) =>
         {
             var query = db.Set<PhysicalVehicle>().AsNoTracking();
+            search = search?.Trim();
+            if (search?.Length > 150) return Results.BadRequest();
+            if (!string.IsNullOrEmpty(search))
+            {
+                var term = search.ToLowerInvariant();
+                var plate = new string(search.Where(char.IsAsciiLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
+                query = query.Where(vehicle => vehicle.AssetCode.ToLower().Contains(term)
+                    || db.Set<VehicleModel>().Any(model => model.Id == vehicle.VehicleModelId && model.CommercialName.ToLower().Contains(term))
+                    || (plate != "" && db.Set<VehicleRegistration>().Any(registration => registration.PhysicalVehicleId == vehicle.Id && registration.ValidToUtc == null && registration.NormalizedPlate.Contains(plate))));
+            }
             if (!string.IsNullOrWhiteSpace(modelIds))
             {
                 var parts = modelIds.Split(',');
@@ -209,7 +241,7 @@ public static class AdminEndpoints
             await db.Set<MaintenanceEpisode>().AsNoTracking().Where(x => x.PhysicalVehicleId == id)
                 .OrderBy(x => x.CreatedAtUtc).ThenBy(x => x.Id).Skip(Skip(page)).Take(50)
                 .Select(x => new MaintenanceSummary(x.Id, x.PhysicalVehicleId, x.ScheduledStartUtc, x.ScheduledEndUtc,
-                    x.StatusCode, x.ActualEndUtc, Convert.ToBase64String(x.RowVersion))).ToListAsync(ct));
+                    x.StatusCode, x.ActualEndUtc, Convert.ToBase64String(x.RowVersion), x.Reason)).ToListAsync(ct));
         fleet.MapPost("/vehicles/{id:guid}/maintenance", async (Guid id, ScheduleMaintenanceRequest request,
             CatalogFleetCommandService service, CancellationToken ct) =>
         {

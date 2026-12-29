@@ -73,7 +73,8 @@ public sealed class LocalMediaStorage : IMediaStorage
     public Task DeletePrivateCustomerDocumentAsync(string storageKey, CancellationToken ct = default)
     {
         if (!storageKey.StartsWith("private/IdentityDocument/", StringComparison.Ordinal)
-            && !storageKey.StartsWith("private/DrivingLicense/", StringComparison.Ordinal))
+            && !storageKey.StartsWith("private/DrivingLicense/", StringComparison.Ordinal)
+            && !storageKey.StartsWith("private/CustomerAvatar/", StringComparison.Ordinal))
             throw new MediaValidationException("media.invalid_storage_key");
         var path = Resolve(storageKey, false);
         ct.ThrowIfCancellationRequested();
@@ -118,8 +119,8 @@ public sealed class LocalMediaStorage : IMediaStorage
         const string tail = @"/[0-9]{4}/[0-9]{2}/[0-9]{2}/[a-f0-9]{32}";
         const string images = @"\.(?:webp|jpg|jpeg|png|gif|bmp)";
         var pattern = catalog
-            ? @"\A(?:catalog" + tail + images + "|content" + tail + @"\.(?:webp|jpg|jpeg|png|gif|bmp|mp4|webm))\z"
-            : @"\Aprivate/(?:IdentityDocument|DrivingLicense|Document|HandoverEvidence|VehicleMedia)" + tail + images + @"\z";
+            ? @"\A(?:catalog" + tail + images + "|content" + tail + @"\.(?:webp|jpg|jpeg|png|gif|bmp|ico|mp4|webm))\z"
+            : @"\Aprivate/(?:IdentityDocument|DrivingLicense|CustomerAvatar|Document|HandoverEvidence|VehicleMedia)" + tail + images + @"\z";
         if (!Regex.IsMatch(key, pattern, RegexOptions.CultureInvariant))
             throw new MediaValidationException("media.invalid_storage_key");
         return Path.Combine(root, key.Replace('/', Path.DirectorySeparatorChar));

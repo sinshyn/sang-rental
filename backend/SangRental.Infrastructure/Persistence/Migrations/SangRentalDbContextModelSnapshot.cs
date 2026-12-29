@@ -291,6 +291,9 @@ namespace SangRental.Infrastructure.Persistence.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<byte[]>("ProtectedIdentityNumber")
+                        .HasColumnType("varbinary(max)");
+
                     b.Property<string>("CustomerNote")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
@@ -1274,6 +1277,11 @@ namespace SangRental.Infrastructure.Persistence.Migrations
                         .HasMaxLength(2048)
                         .HasColumnType("nvarchar(2048)");
 
+                    b.Property<string>("FaviconUrl")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
+
                     b.Property<string>("LogoUrl")
                         .IsRequired()
                         .HasMaxLength(2048)
@@ -1287,6 +1295,16 @@ namespace SangRental.Infrastructure.Persistence.Migrations
                     b.Property<decimal?>("OfferOnePercent")
                         .HasPrecision(5, 2)
                         .HasColumnType("decimal(5,2)");
+
+                    b.Property<string>("OfferOneImageUrl")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
+
+                    b.Property<string>("OfferTwoImageUrl")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
 
                     b.Property<string>("OfferOneTag")
                         .IsRequired()

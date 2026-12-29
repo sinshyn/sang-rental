@@ -33,6 +33,9 @@ public static class DependencyInjection
         services.AddScoped<BookingCreationService>();
         services.AddScoped<BookingDocumentRetentionService>();
         services.AddScoped<BookingDocumentUploadService>();
+        services.AddScoped<CustomerProfileDocumentService>();
+        services.AddScoped<CustomerProfileDocumentCleanup>();
+        services.AddHostedService<CustomerProfileDocumentCleanupWorker>();
         services.AddScoped<BookingDocumentUploadToken>();
         services.AddHostedService<BookingDocumentRetentionWorker>();
         services.AddScoped<NotificationOutboxService>();

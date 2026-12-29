@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faCalendarDays } from "@fortawesome/free-solid-svg-icons";
+import { faCalendar } from "@fortawesome/free-solid-svg-icons";
 import messages from "@/messages/booking.json";
 
 const text = messages.vi;
@@ -23,7 +23,7 @@ export function BirthDatePicker() {
   return <div className="relative space-y-2">
     <span id="birth-date-label">{text.dateOfBirth}</span>
     <button type="button" aria-labelledby="birth-date-label birth-date-value" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-[60px] w-full items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2 text-left text-[#123c50] transition hover:border-[#087ea4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#087ea4]">
-      <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#eaf6f9] text-[#087ea4]"><FontAwesomeIcon icon={faCalendarDays} className="h-4 w-4" /></span>
+      <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#eaf6f9] text-[#087ea4]"><FontAwesomeIcon icon={faCalendar} className="h-4 w-4" /></span>
       <span id="birth-date-value" className={value ? "text-sm font-bold tabular-nums" : "text-sm text-slate-500"}>{value ? `${value.slice(8, 10)}/${value.slice(5, 7)}/${value.slice(0, 4)}` : text.chooseBirthDate}</span>
     </button>
     <input name="dateOfBirth" type="hidden" value={value} />

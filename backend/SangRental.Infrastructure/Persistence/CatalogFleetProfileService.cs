@@ -43,6 +43,7 @@ public sealed partial class CatalogFleetCommandService
             vehicle.ManufacturingYear = request.ManufacturingYear;
             vehicle.VinOrChassisNumber = vin;
             vehicle.NormalizedVinOrChassisNumber = normalized;
+            if (request.UpdateEngineNumber) vehicle.EngineNumber = OptionalText(request.EngineNumber);
             vehicle.UpdatedAtUtc = clock.GetUtcNow().UtcDateTime;
             vehicle.UpdatedByReference = actor.Reference;
             AddAudit("PhysicalVehicle", vehicleId, "ProfileUpdated", actor, request.Reason.Trim());

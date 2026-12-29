@@ -1,0 +1,8 @@
+{
+  "vi": { "close": "Đóng", "previous": "Ảnh trước", "next": "Ảnh tiếp theo", "photo": "Ảnh", "rentalPrice": "Giá thuê", "description": "Mô tả chi tiết", "loading": "Đang tải...", "contact": "Liên hệ" },
+  "en": { "close": "Close", "previous": "Previous photo", "next": "Next photo", "photo": "Photo", "rentalPrice": "Rental price", "description": "Details", "loading": "Loading...", "contact": "Contact us" },
+  "ko": { "close": "닫기", "previous": "이전 사진", "next": "다음 사진", "photo": "사진", "rentalPrice": "대여 요금", "description": "상세 설명", "loading": "불러오는 중...", "contact": "문의하기" },
+  "zh-CN": { "close": "关闭", "previous": "上一张照片", "next": "下一张照片", "photo": "照片", "rentalPrice": "租金", "description": "详细描述", "loading": "加载中...", "contact": "联系我们" },
+  "ja": { "close": "閉じる", "previous": "前の写真", "next": "次の写真", "photo": "写真", "rentalPrice": "レンタル料金", "description": "詳細", "loading": "読み込み中...", "contact": "お問い合わせ" },
+  "th": { "close": "ปิด", "previous": "รูปก่อนหน้า", "next": "รูปถัดไป", "photo": "รูป", "rentalPrice": "ค่าเช่า", "description": "รายละเอียด", "loading": "กำลังโหลด...", "contact": "ติดต่อสอบถาม" }
+}

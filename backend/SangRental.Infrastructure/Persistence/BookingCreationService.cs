@@ -5,6 +5,8 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.DataProtection;
+using System.Text;
 using SangRental.Application.CatalogFleet;
 using SangRental.Domain.CatalogFleet;
 using SangRental.Domain.Pricing;
@@ -13,7 +15,7 @@ namespace SangRental.Infrastructure.Persistence;
 
 public sealed record BookingCreationRequest(Guid RequestId, string ModelCode, string CustomerName, string Phone, string Email,
     string PickupLocation, string ReturnLocation, DateTimeOffset Pickup, DateTimeOffset Return,
-    BookingPaymentChoice PaymentChoice, IReadOnlyList<string> VoucherCodes, Guid? CustomerId = null, DateOnly? DateOfBirth = null, string? CustomerNote = null);
+    BookingPaymentChoice PaymentChoice, IReadOnlyList<string> VoucherCodes, Guid? CustomerId = null, DateOnly? DateOfBirth = null, string? CustomerNote = null, string? IdentityNumber = null);
 
 /// <summary>Delivery pricing must come from a server-controlled policy and distance provider.</summary>
 public sealed record BookingDeliveryQuote(decimal Fee, string PolicySnapshotJson,
@@ -26,7 +28,7 @@ public interface IBookingDeliveryQuoteProvider
 
 /// <summary>Creates the price snapshot and inventory hold in one serializable transaction.</summary>
 public sealed class BookingCreationService(SangRentalDbContext db, PublicPricingQueryService pricing,
-    BookingInventoryService inventory, IBookingDeliveryQuoteProvider delivery, TimeProvider clock)
+    BookingInventoryService inventory, IBookingDeliveryQuoteProvider delivery, TimeProvider clock, IDataProtectionProvider protection)
 {
     public async Task<Booking?> CreateAsync(BookingCreationRequest request, CancellationToken ct, bool statusOnly = false)
     {
@@ -41,6 +43,10 @@ public sealed class BookingCreationService(SangRentalDbContext db, PublicPricing
         var name = Clean(request.CustomerName, 150);
         var phone = Clean(request.Phone, 30);
         var email = Clean(request.Email, 254);
+        var identityNumber = request.IdentityNumber?.Trim();
+        if (identityNumber?.Length == 0) identityNumber = null;
+        if (identityNumber is not null && (identityNumber.Length > 50 || identityNumber.Any(char.IsControl))) throw new ValidationException();
+        var protector = protection.CreateProtector("SangRental.BookingIdentityNumber.v1");
         var customerNote = request.CustomerNote?.Trim();
         if (customerNote?.Length == 0) customerNote = null;
         if (customerNote is not null && (customerNote.Length > 1000 || customerNote.Any(c => char.IsControl(c) && c is not ('\n' or '\r' or '\t')))) throw new ValidationException();
@@ -69,6 +75,11 @@ public sealed class BookingCreationService(SangRentalDbContext db, PublicPricing
             var previous = await db.Set<Booking>().AsNoTracking().SingleOrDefaultAsync(b => b.Id == request.RequestId, ct);
             if (previous is not null && !CryptographicOperations.FixedTimeEquals(previous.RequestFingerprint, fingerprint))
                 throw new CatalogFleetRuleException("booking.request_conflict");
+            if (previous is not null)
+            {
+                var savedIdentity = previous.ProtectedIdentityNumber is null ? null : Encoding.UTF8.GetString(protector.Unprotect(previous.ProtectedIdentityNumber));
+                if (!string.Equals(savedIdentity, identityNumber, StringComparison.Ordinal)) throw new CatalogFleetRuleException("booking.request_conflict");
+            }
             return previous;
         }
         var previous = await ExistingAsync();
@@ -117,7 +128,7 @@ public sealed class BookingCreationService(SangRentalDbContext db, PublicPricing
                 throw new CatalogFleetRuleException("booking.delivery_policy_changed");
         }
         var reserved = request.VoucherCodes.Count == 0 ? null : await BookingVoucherReservations.CountActiveAsync(db, clock.GetUtcNow().UtcDateTime, ct);
-        var quote = await pricing.GetQuoteAsync(modelCode, request.Pickup, request.Return, request.VoucherCodes, "Online", ct, reserved)
+        var quote = await pricing.GetQuoteAsync(modelCode, request.Pickup, request.Return, request.VoucherCodes, "Online", ct, reserved, request.CustomerId)
             ?? throw new CatalogFleetRuleException("booking.model_unavailable");
         var modelId = await db.Set<VehicleModel>().Where(x => x.Code == modelCode && x.Status == "Active")
             .Select(x => (Guid?)x.Id).SingleOrDefaultAsync(ct)
@@ -147,7 +158,7 @@ public sealed class BookingCreationService(SangRentalDbContext db, PublicPricing
         var booking = new Booking
         {
             Id = request.RequestId, RequestFingerprint = fingerprint,
-            CustomerId = request.CustomerId,
+            CustomerId = request.CustomerId, ProtectedIdentityNumber = identityNumber is null ? null : protector.Protect(Encoding.UTF8.GetBytes(identityNumber)),
             HoldId = hold.Id, PaymentReference = paymentReference,
             CustomerName = name, Phone = phone, Email = email, DateOfBirth = request.DateOfBirth, CustomerNote = customerNote, PickupLocation = pickupLocation,
             ReturnLocation = returnLocation, DailyRate = Money(quote.DailyRate), ChargeableDays = quote.ChargeableDays,

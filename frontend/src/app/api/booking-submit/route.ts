@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { createHash } from "node:crypto";
 
 const noStore = { "Cache-Control": "no-store" };
 const bookingErrors = new Set(["booking.unavailable", "booking.delivery_unavailable", "booking.delivery_policy_changed", "booking.model_unavailable", "booking.request_conflict", "request.invalid"]);
@@ -22,6 +23,11 @@ export async function POST(request: Request) {
     }
     const body = new Uint8Array(length); let offset = 0;
     for (const chunk of chunks) { body.set(chunk, offset); offset += chunk.length; }
+    let submitted: unknown;
+    try { submitted = JSON.parse(new TextDecoder().decode(body)); }
+    catch { return new NextResponse(null, { status: 400, headers: noStore }); }
+    if (typeof submitted === "object" && submitted !== null && "identityNumber" in submitted && typeof submitted.identityNumber === "string" && submitted.identityNumber.trim() && (new URL(request.url).protocol !== "https:" || new URL(base).protocol !== "https:"))
+      return new NextResponse(null, { status: 400, headers: noStore });
     const headers = new Headers({ "Content-Type": "application/json" });
     if (process.env.CUSTOMER_IDENTITY_UI_ENABLED === "true") {
       const cookies = request.headers.get("cookie")?.split(";").map(value => value.trim()).filter(value =>
@@ -47,6 +53,14 @@ export async function POST(request: Request) {
       }
       return new NextResponse(null, { status: response.status, headers: noStore });
     }
-    return NextResponse.json(await response.json(), { headers: noStore });
+    const data = await response.json();
+    const resumeToken = data.resumeToken;
+    delete data.resumeToken;
+    const result = NextResponse.json(data, { headers: noStore });
+    if (typeof resumeToken === "string" && typeof submitted === "object" && submitted !== null && "modelCode" in submitted && typeof submitted.modelCode === "string") {
+      const key = createHash("sha256").update(submitted.modelCode).digest("hex").slice(0, 24);
+      result.cookies.set(`booking-resume-${key}`, resumeToken, { httpOnly: true, sameSite: "strict", secure: new URL(request.url).protocol === "https:", path: "/api/booking-resume", maxAge: 30 * 24 * 60 * 60 });
+    }
+    return result;
   } catch { return new NextResponse(null, { status: 503, headers: noStore }); }
 }

@@ -16,8 +16,14 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     return NextResponse.json({ error: "invalid_query" }, { status: 400, headers: { "Cache-Control": "no-store" } });
   for (const voucher of vouchers) query.append("voucher", voucher);
   try {
+    const headers = new Headers({ Accept: "application/json" });
+    const customerCookie = request.headers.get("cookie")?.split(";").map(value => value.trim()).find(value => value.startsWith("__Host-SangRental.Customer="));
+    if (customerCookie) {
+      if (new URL(request.url).protocol !== "https:" || new URL(base).protocol !== "https:") return new NextResponse(null, { status: 400, headers: { "Cache-Control": "no-store" } });
+      headers.set("Cookie", customerCookie);
+    }
     const response = await fetch(`${base}/api/catalog/models/${encodeURIComponent(code)}/quote?${query}`, {
-      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(5000), headers: { Accept: "application/json" },
+      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(5000), headers,
     });
     const body = await response.text();
     return new NextResponse(body, { status: response.status, headers: { "Content-Type": response.headers.get("Content-Type") ?? "application/json", "Cache-Control": "no-store" } });

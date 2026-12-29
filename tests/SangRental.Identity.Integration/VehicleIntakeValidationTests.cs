@@ -128,6 +128,15 @@ internal static partial class IdentityIntegrationRunner
         var noMatchingModels = await admin.GetFromJsonAsync<JsonElement>($"/api/admin/fleet/vehicles?page=1&pageSize=15&modelIds={Guid.NewGuid()}");
         Check(noMatchingModels.GetArrayLength() == 0, "Fleet model filter excludes other models");
         Status(await admin.GetAsync("/api/admin/fleet/vehicles?modelIds=invalid"), HttpStatusCode.BadRequest, "Invalid fleet model filter rejected");
+        var normalizedPlate = new string(payload.Plate.Where(char.IsAsciiLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
+        foreach (var term in new[] { payload.Plate, normalizedPlate, $"XE-{id:N}" })
+        {
+            var searched = await admin.GetFromJsonAsync<JsonElement>($"/api/admin/fleet/vehicles?page=1&pageSize=15&search={Uri.EscapeDataString(term)}");
+            Check(searched.EnumerateArray().Any(item => item.GetProperty("id").GetGuid() == id), "Fleet search finds plate or asset code before pagination");
+        }
+        var excludedSearch = await admin.GetFromJsonAsync<JsonElement>($"/api/admin/fleet/vehicles?search={Uri.EscapeDataString(normalizedPlate)}&modelIds={Guid.NewGuid()}");
+        Check(excludedSearch.GetArrayLength() == 0, "Fleet search respects the model filter");
+        Status(await admin.GetAsync($"/api/admin/fleet/vehicles?search={new string('a', 151)}"), HttpStatusCode.BadRequest, "Overlong fleet search rejected");
         Check(vehicle.AssetCode == $"XE-{id:N}" && vehicle.RecordLifecycle == "Active" && vehicle.OperationalStatus == "Ready" && vehicle.EngineNumber == "ENGINE", "Vehicle fields, code and state persisted");
         var details = await admin.GetFromJsonAsync<JsonElement>($"/api/admin/fleet/vehicles/{id}");
         Check(details.GetProperty("engineNumber").GetString() == "ENGINE" && details.GetProperty("insuranceExpiresOn").GetString() == "2028-01-01", "Vehicle details expose saved intake fields");

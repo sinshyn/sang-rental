@@ -1,5 +1,6 @@
 {
   "vi": {
+    "changeVehicle": "Đổi xe", "changeDates": "Đổi ngày", "suggestedDates": "Lịch trống gợi ý", "suggestionsLoading": "Đang tìm lịch trống…", "suggestionsEmpty": "Chưa tìm thấy lịch trống trong 14 ngày tiếp theo. Bạn có thể chọn ngày khác hoặc đổi xe.", "suggestionsFailed": "Chưa thể tìm lịch trống. Vui lòng thử lại hoặc chọn ngày khác.", "suggestionsNote": "Lịch có thể thay đổi và sẽ được kiểm tra lại khi bạn đặt xe.", "retrySuggestions": "Tìm lại lịch trống", "suggestionPickup": "Nhận xe", "suggestionReturn": "Trả xe",
     "chromeTagline": "Đà Nẵng • Xe máy & Ô tô", "chromeNavigation": "Điều hướng chính", "chromeHome": "Trang chủ", "chromeMotorcycles": "Thuê xe máy", "chromeCars": "Thuê ô tô", "chromeOtherVehicles": "Xem xe khác", "chromeLocation": "Đà Nẵng, Việt Nam", "chromeMotorcyclesShort": "Xe máy", "chromeCarsShort": "Ô tô", "documentsTitle": "Giấy tờ tùy thân", "documentsHelp": "Tải lên ảnh rõ nét theo đúng hướng dẫn mẫu bên dưới", "documentSelected": "Đã chọn", "documentSample": "Ảnh mẫu", "documentRemove": "Xóa",
     "voucherEnterHelp": "Nhập hoặc chọn mã ưu đãi", "voucherInputLabel": "Mã giảm giá", "voucherInputPlaceholder": "Nhập mã giảm giá...", "voucherApply": "Áp dụng", "voucherAvailable": "Ưu đãi hiện có", "voucherCount": "ưu đãi", "voucherCodeUnavailable": "Mã không có trong danh sách ưu đãi đủ điều kiện.", "paymentChooseHelp": "Chọn phương án thanh toán phù hợp", "paymentFullHelp": "Thanh toán toàn bộ khi đặt xe", "paymentAdvanceHelp": "Thanh toán trước, phần còn lại khi nhận xe",
     "customerNote": "Ghi chú (không bắt buộc)", "customerNotePlaceholder": "Nhập ghi chú cho đơn thuê xe",
@@ -16,6 +17,9 @@
     "showVouchers": "Xem mã giảm giá", "noVouchers": "Hiện không có mã giảm giá phù hợp.", "voucherLoadError": "Không thể tải mã giảm giá. Vui lòng thử lại.", "voucherDiscount": "Giảm",
     "voucherSelectHelp": "Chọn mã phù hợp; mỗi loại và mỗi nhóm áp dụng tối đa một mã.", "voucherChooseDates": "Chọn ngày giờ nhận và trả xe để kiểm tra điều kiện áp dụng.", "voucherLoading": "Đang tải mã ưu đãi…", "voucherAwaitingDates": "Chờ chọn ngày giờ thuê", "voucherEligible": "Có thể áp dụng", "voucherIneligible": "Chưa đủ điều kiện áp dụng", "voucherMinimumDays": "Áp dụng từ {days} ngày thuê", "voucherExhausted": "Đã hết lượt sử dụng", "voucherCustomerUnverified": "Chưa xác minh điều kiện khách hàng",
     "submit": "Tiếp tục đặt xe", "sending": "Đang xử lý…", "retry": "Thử lại yêu cầu", "refresh": "Cập nhật trạng thái",
+    "paymentSuccessTitle": "THANH TOÁN THÀNH CÔNG", "paymentRecorded": "Đã thanh toán", "paymentRecordedAmount": "Số tiền", "paymentRecordedTime": "Thời gian", "paymentUnavailable": "Chưa có thông tin", "paymentVehicleReady": "XE ĐÃ ĐƯỢC PHÂN BỔ", "paymentVehicleReadyDescription": "Đơn đặt xe của bạn đã được xác nhận.",
+    "bookingCreatedAt": "Đặt hàng lúc",
+    "restoreLoading": "Đang tải trạng thái đơn đặt xe…", "restoreFailed": "Không thể tải trạng thái đơn. Vui lòng thử lại.",
     "invalidDates": "Vui lòng chọn thời gian nhận từ 06:00, trong tương lai và thời gian trả sau thời gian nhận.",
     "pending": "Chưa xác định được kết quả. Hãy thử lại yêu cầu này để tránh tạo đơn trùng.",
     "unavailable": "Chưa thể tạo đơn. Vui lòng kiểm tra thông tin và thử lại.",

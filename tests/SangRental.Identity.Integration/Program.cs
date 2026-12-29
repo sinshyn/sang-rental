@@ -33,6 +33,60 @@ internal static partial class IdentityIntegrationRunner
 
     public static async Task<int> Main(string[] args)
     {
+        if (args.Contains("--identity-card-text-parser-only"))
+        {
+            var parsed = SangRental.Application.CustomerIdentity.IdentityCardTextParser.Parse("CĂN CƯỚC CÔNG DÂN\nSố / No.: 012345678901\nHọ và tên / Full name:\nNGUYỄN VĂN THỬ\nNgày sinh / Date of birth: 01/01/2000");
+            var unrelated = SangRental.Application.CustomerIdentity.IdentityCardTextParser.Parse("Mã đơn hàng: 012345678901\nNgày sinh / Date of birth: 01/01/2000");
+            if (parsed.IdentityNumber != "012345678901" || parsed.FullName != "NGUYỄN VĂN THỬ" || unrelated.IdentityNumber is not null || unrelated.FullName is not null) return 1;
+            Console.WriteLine("PASS identity card text parser synthetic cases.");
+            return 0;
+        }
+        if (args.Contains("--customer-phone-migrate-sangtest"))
+        {
+            try { await InspectCustomerProfileMigrationAsync(true, "20261228160000_CustomerNormalizedPhone"); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL customer phone migration: {e.GetType().Name}: {e.Message}"); return 1; }
+        }
+        if (args.Contains("--customer-phone-test-sangtest"))
+        {
+            try { await VerifyCustomerPhoneSqlAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL customer phone: {e.GetType().Name}: {e.Message}"); return 1; }
+        }
+        if (args.Contains("--customer-phone-normalization-only"))
+        {
+            if (!CustomerPhone.TryNormalize("0901 234 567", out var local) || !CustomerPhone.TryNormalize("+84 901-234-567", out var international) || local != international || CustomerPhone.TryNormalize("abc", out _) || CustomerPhone.TryNormalize("123", out _) || CustomerPhone.TryNormalize("12+345678", out _)) return 1;
+            Console.WriteLine("PASS customer phone normalization.");
+            return 0;
+        }
+        if (args.Contains("--customer-documents-test-sangtest"))
+        {
+            try { await VerifyCustomerDocumentsAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL customer documents: {e.GetType().Name}: {e.Message}"); return 1; }
+        }
+        if (args.Contains("--customer-document-schema-test-sangtest"))
+        {
+            try { await VerifyProfileDocumentSchemaAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL customer document schema: {e.GetType().Name}: {e.Message}"); return 1; }
+        }
+        if (args.Contains("--customer-profile-test-sangtest"))
+        {
+            try { await VerifyCustomerProfileAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL customer profile test: {e.GetType().Name}: {e.Message}"); return 1; }
+        }
+        if (args.Contains("--customer-profile-inspect-sangtest") || args.Contains("--customer-profile-migrate-sangtest"))
+        {
+            try { await InspectCustomerProfileMigrationAsync(args.Contains("--customer-profile-migrate-sangtest")); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL customer profile migration: {e.GetType().Name}: {e.Message}"); return 1; }
+        }
+        if (args.Contains("--offer-images-migrate-sangtest"))
+        {
+            try { await ApplyOfferImagesMigrationAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL offer image migration: {e.GetType().Name}: {e.Message}"); return 1; }
+        }
+        if (args.Contains("--favicon-migrate-sangtest"))
+        {
+            try { await ApplyFaviconMigrationAsync(); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL favicon migration: {e.GetType().Name}: {e.Message}"); return 1; }
+        }
         if (args.Contains("--remove-inquiry-image-migrate-sangtest"))
         {
             try { await ApplyRemoveInquiryImageSangtestAsync(); return 0; }
@@ -431,6 +485,26 @@ internal static partial class IdentityIntegrationRunner
             try { await VerifyHandoverMigrationAsync(); return 0; }
             catch (Exception e) { Console.Error.WriteLine($"FAIL handover migration test: {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
         }
+        if (args.Contains("--vehicle-maintenance-history-sangtest"))
+        {
+            try { await VerifyBookingCreationAsync(maintenanceHistoryOnly: true); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL maintenance history SQL ({step}): {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
+        }
+        if (args.Contains("--vehicle-engine-profile-sangtest"))
+        {
+            try { await VerifyBookingCreationAsync(vehicleEngineOnly: true); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL vehicle engine profile SQL ({step}): {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
+        }
+        if (args.Contains("--handover-confirm-sangtest"))
+        {
+            try { await VerifyBookingCreationAsync(handoverOnly: true); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL handover SQL ({step}): {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
+        }
+        if (args.Contains("--handover-cancel-race-sangtest") || args.Contains("--handover-return-race-sangtest"))
+        {
+            try { await VerifyBookingCreationAsync(handoverOnly: true, handoverRace: args.Contains("--handover-cancel-race-sangtest") ? "cancel" : "return"); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL handover race SQL ({step}): {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
+        }
         if (args.Contains("--booking-cancel-sangtest"))
         {
             try { await VerifyBookingCreationAsync(cancelOnly: true); return 0; }
@@ -445,6 +519,11 @@ internal static partial class IdentityIntegrationRunner
         {
             try { await VerifyBookingCreationAsync(cancelOnly: true, cancelPaymentRace: true); return 0; }
             catch (Exception e) { Console.Error.WriteLine($"FAIL cancel/payment race SQL ({step}): {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
+        }
+        if (args.Contains("--booking-return-availability-sangtest"))
+        {
+            try { await VerifyBookingCreationAsync(availabilityOnly: true); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL return availability: {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
         }
         if (args.Contains("--booking-creation-sangtest"))
         {
@@ -512,6 +591,92 @@ internal static partial class IdentityIntegrationRunner
         {
             try { await VerifyBookingInventoryAsync(); return 0; }
             catch (Exception e) { Console.Error.WriteLine($"FAIL booking inventory SQL: {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
+        }
+        if (args.Contains("--booking-identity-migrate-sangtest"))
+        {
+            try
+            {
+                var config = new ConfigurationBuilder().AddUserSecrets("SangRental-Api-development").AddEnvironmentVariables().Build();
+                var connection = new SqlConnectionStringBuilder(config.GetConnectionString("SangRental"));
+                if (connection.DataSource is not ("localhost,1436" or "127.0.0.1,1436" or "tcp:127.0.0.1,1436")) throw new InvalidOperationException("Unexpected database host");
+                connection.DataSource = "tcp:127.0.0.1,1436";
+                connection.InitialCatalog = "sangtest";
+                await using var db = new SangRentalDbContext(new DbContextOptionsBuilder<SangRentalDbContext>().UseSqlServer(connection.ConnectionString).Options);
+                if (!(await db.Database.GetPendingMigrationsAsync()).SequenceEqual(["20261228170000_BookingProtectedIdentityNumber"])) throw new InvalidOperationException("Unexpected pending migrations");
+                await db.Database.MigrateAsync();
+                if ((await db.Database.GetPendingMigrationsAsync()).Any()) throw new InvalidOperationException("Migration remains pending");
+                Console.WriteLine("PASS booking protected identity migration on sangtest"); return 0;
+            }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL booking identity migration: {e.GetType().Name}"); return 1; }
+        }
+        if (args.Contains("--booking-vario-interval-inspect"))
+        {
+            try
+            {
+                var config = new ConfigurationBuilder().AddUserSecrets("SangRental-Api-development").AddEnvironmentVariables().Build();
+                var connection = new SqlConnectionStringBuilder(config.GetConnectionString("SangRental"));
+                if (connection.DataSource is not ("localhost,1436" or "127.0.0.1,1436" or "tcp:127.0.0.1,1436")) throw new InvalidOperationException("Unexpected database host");
+                connection.DataSource = "tcp:127.0.0.1,1436"; connection.InitialCatalog = "sangtest";
+                await using var db = new SangRentalDbContext(new DbContextOptionsBuilder<SangRentalDbContext>().UseSqlServer(connection.ConnectionString).Options);
+                var model = await db.Set<VehicleModel>().AsNoTracking().SingleAsync(m => m.Code == "model-3a4befe1bc97475ab5c2650189e51d59");
+                var ids = await db.Set<PhysicalVehicle>().AsNoTracking().Where(v => v.VehicleModelId == model.Id && v.RecordLifecycle == "Active" && v.OperationalStatus == "Ready").Select(v => v.Id).ToListAsync();
+                var start = new DateTime(2026, 12, 28, 22, 30, 0, DateTimeKind.Utc);
+                var end = new DateTime(2026, 12, 30, 12, 0, 0, DateTimeKind.Utc);
+                var now = DateTime.UtcNow;
+                var type = typeof(BookingInventoryService).Assembly.GetType("SangRental.Infrastructure.Persistence.BookingHoldAvailability", true)!;
+                var method = type.GetMethod("Blocking")!;
+                var available = 0;
+                foreach (var id in ids)
+                {
+                    var query = (IQueryable<BookingHold>)method.Invoke(null, [db, id, start, end, now])!;
+                    var blocked = await query.AnyAsync();
+                    var maintenance = await db.Set<MaintenanceEpisode>().AnyAsync(m => m.PhysicalVehicleId == id && m.StatusCode != "Cancelled" && m.ScheduledStartUtc < end && (m.ActualEndUtc != null ? m.ActualEndUtc > start : m.ScheduledEndUtc == null || m.ScheduledEndUtc <= now || m.ScheduledEndUtc > start));
+                    if (!blocked && !maintenance) available++;
+                }
+                Console.WriteLine($"Read-only Vario interval check: ready={ids.Count}, available={available}"); return 0;
+            }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL interval inspection: {e.GetType().Name}"); return 1; }
+        }
+        if (args.Contains("--booking-availability-inspect"))
+        {
+            try
+            {
+                var config = new ConfigurationBuilder().AddUserSecrets("SangRental-Api-development").AddEnvironmentVariables().Build();
+                var connection = new SqlConnectionStringBuilder(config.GetConnectionString("SangRental"));
+                if (connection.DataSource is not ("localhost,1436" or "127.0.0.1,1436" or "tcp:127.0.0.1,1436")) throw new InvalidOperationException("Unexpected database host");
+                connection.DataSource = "tcp:127.0.0.1,1436"; connection.InitialCatalog = "sangtest";
+                await using var db = new SangRentalDbContext(new DbContextOptionsBuilder<SangRentalDbContext>().UseSqlServer(connection.ConnectionString).Options);
+                var now = DateTime.UtcNow;
+                var models = await db.Set<VehicleModel>().AsNoTracking().Where(m => m.Status == "Active").Select(m => new { m.Id, m.Code, m.CommercialName }).ToListAsync();
+                foreach (var model in models)
+                {
+                    var ready = await db.Set<PhysicalVehicle>().AsNoTracking().CountAsync(v => v.VehicleModelId == model.Id && v.RecordLifecycle == "Active" && v.OperationalStatus == "Ready");
+                    if (ready == 0) continue;
+                    var holds = await db.Set<BookingHold>().AsNoTracking().Where(h => h.VehicleModelId == model.Id && h.ReservedEndUtc > now && (h.Status == "Confirmed" || h.Status == "Held" && h.ExpiresAtUtc > now)).Select(h => new { h.Id, h.Status, h.PhysicalVehicleId, h.ReservedStartUtc, h.ReservedEndUtc }).OrderBy(h => h.ReservedStartUtc).ToListAsync();
+                    var maint = await (from m in db.Set<MaintenanceEpisode>().AsNoTracking() join v in db.Set<PhysicalVehicle>().AsNoTracking() on m.PhysicalVehicleId equals v.Id where v.VehicleModelId == model.Id && m.StatusCode != "Cancelled" && (m.ActualEndUtc == null || m.ActualEndUtc > now) select m.Id).CountAsync();
+                    Console.WriteLine($"{model.CommercialName} [{model.Code}]: ready={ready}, future/current holds={holds.Count}, maintenance={maint}");
+                    foreach (var hold in holds)
+                    {
+                        var returned = await (from b in db.Set<Booking>().AsNoTracking() join a in db.Set<CatalogFleetAuditEvent>().AsNoTracking() on b.Id equals a.EntityId
+                            where b.HoldId == hold.Id && a.EntityType == "Booking" && a.ActionCode == "VehicleReturned" select a.OccurredAtUtc).FirstOrDefaultAsync();
+                        var inspected = returned != default && await db.Set<VehicleInspection>().AsNoTracking().AnyAsync(i => i.PhysicalVehicleId == hold.PhysicalVehicleId && i.InspectionTypeCode == "ReturnInspection" && i.ResultCode == "Passed" && i.InspectedAtUtc >= returned && i.InspectedAtUtc <= now);
+                        Console.WriteLine($"  {hold.Status}: {hold.ReservedStartUtc:yyyy-MM-dd HH:mm} - {hold.ReservedEndUtc:yyyy-MM-dd HH:mm} UTC; returned={(returned == default ? "no" : "yes")}; inspection passed={inspected}");
+                    }
+                    var blockedVehicles = holds.Select(h => h.PhysicalVehicleId).Distinct().ToArray();
+                    var readyWithHolds = await db.Set<PhysicalVehicle>().AsNoTracking().CountAsync(v => v.VehicleModelId == model.Id && v.RecordLifecycle == "Active" && v.OperationalStatus == "Ready" && blockedVehicles.Contains(v.Id));
+                    Console.WriteLine($"  ready vehicles with holds: {readyWithHolds}");
+                    var visibleRented = await (from v in db.Set<PhysicalVehicle>().AsNoTracking()
+                        where v.VehicleModelId == model.Id && v.RecordLifecycle == "Active" && v.OperationalStatus == "Ready"
+                            && (from h in db.Set<BookingHold>() join b in db.Set<Booking>() on h.Id equals b.HoldId
+                                where h.PhysicalVehicleId == v.Id && h.Status == "Confirmed" && h.PickupUtc <= now
+                                    && !db.Set<CatalogFleetAuditEvent>().Any(a => a.EntityType == "Booking" && a.EntityId == b.Id && a.ActionCode == "VehicleReturned")
+                                select h.Id).Any()
+                        select v.Id).CountAsync();
+                    Console.WriteLine($"  ready vehicles reported as currently rented by current API: {visibleRented}");
+                }
+                return 0;
+            }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL availability inspection: {e.GetType().Name}"); return 1; }
         }
         if (args.Contains("--booking-schema-read-only"))
         {

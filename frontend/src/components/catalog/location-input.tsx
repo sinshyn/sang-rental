@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faLocationDot } from "@fortawesome/free-solid-svg-icons";
+import { faAsterisk, faLocationDot } from "@fortawesome/free-solid-svg-icons";
 import messages from "@/messages/booking.json";
 
 const locations = [
@@ -31,7 +31,7 @@ export function LocationInput({ name, label, value, onChange, suggestions }: { n
   function choose(location: string) { onChange(location); setOpen(false); setActive(-1); }
 
   return <div className="relative">
-    <label htmlFor={id} className="block text-xs font-semibold text-slate-700">{label}</label>
+    <label htmlFor={id} className="block text-sm customer-field-label text-[#00399b]">{label} <FontAwesomeIcon icon={faAsterisk} aria-hidden="true" className="text-[0.6em] text-red-600" /></label>
     <input id={id} name={name} value={value} onChange={event => { onChange(event.target.value); setOpen(true); setActive(-1); }} onFocus={() => setOpen(true)} onBlur={() => { setOpen(false); setActive(-1); }} onKeyDown={event => {
       if (event.key === "ArrowDown" && options.length) { event.preventDefault(); setOpen(true); setActive(current => Math.min(current + 1, options.length - 1)); }
       else if (event.key === "ArrowUp" && expanded) { event.preventDefault(); setActive(current => Math.max(current - 1, 0)); }

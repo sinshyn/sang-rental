@@ -25,6 +25,7 @@ export async function proxy(request: NextRequest) {
   if (session.roles.includes("Admin")) return NextResponse.next();
   if (!session.roles.some(role => role === "Staff" || role === "Manager")) return new NextResponse(null, { status: 403 });
   const permissions = session.permissions;
+  if (request.nextUrl.pathname === "/offer-images" && permissions.includes("page.system-settings")) return NextResponse.next();
   const allowedPages = pagePermissions.filter(page => permissions.includes(page.value));
   if (request.nextUrl.pathname === "/dashboard" && allowedPages.length > 0)
     return NextResponse.redirect(new URL(allowedPages[0].href, request.url));

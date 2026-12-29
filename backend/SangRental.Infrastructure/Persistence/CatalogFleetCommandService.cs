@@ -98,9 +98,7 @@ public sealed partial class CatalogFleetCommandService(
 
             var upper = scheduledEndUtc ?? DateTime.MaxValue;
             var now = clock.GetUtcNow().UtcDateTime;
-            var bookingOverlap = await db.Set<BookingHold>().AnyAsync(h => h.PhysicalVehicleId == vehicleId
-                && (h.Status == "Confirmed" || h.Status == "Held" && h.ExpiresAtUtc > now)
-                && h.ReservedStartUtc < upper && scheduledStartUtc < h.ReservedEndUtc, cancellationToken);
+            var bookingOverlap = await BookingHoldAvailability.Blocking(db, vehicleId, scheduledStartUtc, upper, now).AnyAsync(cancellationToken);
             if (bookingOverlap) throw new CatalogFleetRuleException("maintenance.booking_overlap");
             var overlap = await db.Set<MaintenanceEpisode>().AnyAsync(
                 e => e.PhysicalVehicleId == vehicleId && e.StatusCode != "Cancelled"

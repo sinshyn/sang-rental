@@ -11,11 +11,17 @@ using System.Text.Encodings.Web;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using SangRental.Infrastructure.Security;
+using SangRental.Domain.Pricing;
 
 internal static partial class IdentityIntegrationRunner
 {
     private static async Task VerifyPagePermissionsAsync()
     {
+        Check(RecordedBookingPayment.Amount(110000, 100000, 0, true, true, false) == 100000, "Manual advance records only the amount due now");
+        Check(RecordedBookingPayment.Amount(110000, 110000, 0, true, true, false) == 110000, "Manual full payment records the full amount");
+        Check(RecordedBookingPayment.Amount(110000, 100000, 0, true, true, true) == 110000, "Confirmed balance completes payment");
+        Check(RecordedBookingPayment.Amount(110000, 100000, 0, true, false, false) is null, "Ambiguous historical manual payment requires reconciliation");
+        Check(RecordedBookingPayment.Amount(110000, 100000, 100000, false, false, false) == 100000, "Online advance remains partial");
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddAdminIdentity(new ConfigurationBuilder().Build());
@@ -95,7 +101,8 @@ internal static partial class IdentityIntegrationRunner
     {
         await using var app = CreateFactory("Server=127.0.0.1,1;Database=unused;User Id=unused;Password=unused;TrustServerCertificate=True").WithWebHostBuilder(builder =>
             builder.ConfigureServices(services => services.AddAuthentication(o => { o.DefaultAuthenticateScheme = "PageGuard"; o.DefaultChallengeScheme = "PageGuard"; })
-                .AddScheme<AuthenticationSchemeOptions, PageGuardHandler>("PageGuard", _ => { })));
+                .AddScheme<AuthenticationSchemeOptions, PageGuardHandler>("PageGuard", _ => { }))
+            .ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?> { ["ManualPayments:Enabled"] = "true", ["Handover:Enabled"] = "true", ["BookingDocuments:Enabled"] = "false" })));
         using var client = Client(app);
         async Task CheckPost(string permission, string path, object body, HttpStatusCode expected)
         {
@@ -107,13 +114,31 @@ internal static partial class IdentityIntegrationRunner
         foreach (var role in new[] { "Staff", "Manager" })
         {
             client.DefaultRequestHeaders.Remove("X-Test-Role"); client.DefaultRequestHeaders.Add("X-Test-Role", role);
+            async Task CheckGet(string permission, string path, HttpStatusCode expected)
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, path);
+                request.Headers.Add("X-Test-Permission", permission);
+                using var response = await client.SendAsync(request);
+                Check(response.StatusCode == expected, $"{permission} GET {path}: expected {expected}, got {response.StatusCode}");
+            }
+            await CheckGet(AdminIdentityServices.ManageOrders, "/api/admin/bookings/00000000-0000-0000-0000-000000000001/handover/invalid", HttpStatusCode.NotFound);
+            await CheckGet(AdminIdentityServices.ViewInquiries, "/api/admin/bookings/00000000-0000-0000-0000-000000000001/handover/signature", HttpStatusCode.Forbidden);
+            await CheckGet(AdminIdentityServices.ManageOrders, "/api/admin/bookings/00000000-0000-0000-0000-000000000001/documents/", HttpStatusCode.ServiceUnavailable);
+            await CheckGet(AdminIdentityServices.ViewInquiries, "/api/admin/bookings/00000000-0000-0000-0000-000000000001/documents/", HttpStatusCode.Forbidden);
+            await CheckPost(AdminIdentityServices.ManageOrders, "/api/admin/bookings/00000000-0000-0000-0000-000000000001/reconcile-manual-payment", new { verifiedAmount = 1 }, HttpStatusCode.BadRequest);
+            await CheckPost(AdminIdentityServices.ViewInquiries, "/api/admin/bookings/00000000-0000-0000-0000-000000000001/reconcile-manual-payment", new { verifiedAmount = 1 }, HttpStatusCode.Forbidden);
+            await CheckPost(AdminIdentityServices.ManageOrders, "/api/admin/bookings/00000000-0000-0000-0000-000000000001/cancel", new { vehicleNotHandedOver = true }, HttpStatusCode.BadRequest);
+            await CheckPost(AdminIdentityServices.ViewInquiries, "/api/admin/bookings/00000000-0000-0000-0000-000000000001/cancel", new { vehicleNotHandedOver = true }, HttpStatusCode.Forbidden);
             await CheckPost(AdminIdentityServices.ManageCategories, "/api/admin/catalog/categories", new { }, HttpStatusCode.BadRequest);
             await CheckPost(AdminIdentityServices.ManageCategories, "/api/admin/catalog/brands", new { }, HttpStatusCode.Forbidden);
             await CheckPost(AdminIdentityServices.ManageBrands, "/api/admin/catalog/brands", new { }, HttpStatusCode.BadRequest);
             await CheckPost(AdminIdentityServices.ManageModels, "/api/admin/catalog/management/models/draft-with-price", new { }, HttpStatusCode.BadRequest);
             await CheckPost(AdminIdentityServices.ManageVouchers, "/api/admin/catalog/management/vouchers", new { }, HttpStatusCode.BadRequest);
             await CheckPost(AdminIdentityServices.ManageFleetPage, "/api/admin/fleet/vehicles/00000000-0000-0000-0000-000000000001/activate", new { }, HttpStatusCode.BadRequest);
-            await CheckPost(AdminIdentityServices.ManageOrders, "/api/admin/bookings/00000000-0000-0000-0000-000000000001/confirm-payment", new { }, HttpStatusCode.Forbidden);
+            await CheckPost(AdminIdentityServices.ManageOrders, "/api/admin/bookings/00000000-0000-0000-0000-000000000001/confirm-payment", new { }, HttpStatusCode.BadRequest);
+            await CheckPost(AdminIdentityServices.ViewInquiries, "/api/admin/bookings/00000000-0000-0000-0000-000000000001/confirm-payment", new { }, HttpStatusCode.Forbidden);
+            await CheckPost(AdminIdentityServices.ManageOrders, "/api/admin/bookings/00000000-0000-0000-0000-000000000001/confirm-handover-balance", new { }, HttpStatusCode.BadRequest);
+            await CheckPost(AdminIdentityServices.ViewInquiries, "/api/admin/bookings/00000000-0000-0000-0000-000000000001/confirm-handover-balance", new { }, HttpStatusCode.Forbidden);
             await CheckPost(AdminIdentityServices.ManageEmployees, "/api/admin/employees", new { }, HttpStatusCode.Forbidden);
             await CheckPost(AdminIdentityServices.ManageReconciliations, "/api/admin/payment-reconciliations/1/history", new { }, HttpStatusCode.BadRequest);
             await CheckPost(AdminIdentityServices.ManageOrders, "/api/admin/payment-reconciliations/1/history", new { }, HttpStatusCode.Forbidden);

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faBuilding, faClock, faEnvelope, faImage, faLocationDot, faPhone, faLink, faPlus, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { faFacebook, faInstagram, faYoutube } from "@fortawesome/free-brands-svg-icons";
@@ -14,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { apiRequest, ApiError } from "@/services/api-client";
 import { NotificationService } from "@/services/notification-service";
 
-type Settings = { companyName: string; taxCode: string; logoUrl: string; facebookUrl: string; youtubeUrl: string; instagramUrl: string; hotline: string; zaloUrl: string; email: string; openingHours: string; address: string; displayAddress: string; offerOneTag: string; offerOneTitle: string; offerOneDescription: string; offerTwoTag: string; offerTwoTitle: string; offerTwoDescription: string; offerOnePercent: number | null; offerTwoPercent: number | null };
+type Settings = { companyName: string; taxCode: string; logoUrl: string; faviconUrl: string; facebookUrl: string; youtubeUrl: string; instagramUrl: string; hotline: string; zaloUrl: string; email: string; openingHours: string; address: string; displayAddress: string; offerOneTag: string; offerOneTitle: string; offerOneDescription: string; offerTwoTag: string; offerTwoTitle: string; offerTwoDescription: string; offerOnePercent: number | null; offerTwoPercent: number | null };
 type Response = { settings: Settings | null; version: string | null };
 const fields: { key: Exclude<keyof Settings, "offerOnePercent" | "offerTwoPercent">; label: string; icon: IconDefinition; type?: string }[] = [
   { key: "companyName", label: "Tên công ty", icon: faBuilding },
@@ -26,9 +27,10 @@ const fields: { key: Exclude<keyof Settings, "offerOnePercent" | "offerTwoPercen
   { key: "displayAddress", label: "Địa chỉ hiển thị trên trang chủ", icon: faLocationDot },
 ];
 const showHomeOfferSettings = false;
-const empty: Settings = { companyName: "", taxCode: "", logoUrl: "", facebookUrl: "", youtubeUrl: "", instagramUrl: "", hotline: "", zaloUrl: "", email: "", openingHours: "", address: "", displayAddress: "", offerOneTag: "", offerOneTitle: "", offerOneDescription: "", offerTwoTag: "", offerTwoTitle: "", offerTwoDescription: "", offerOnePercent: 5, offerTwoPercent: 20 };
+const empty: Settings = { companyName: "", taxCode: "", logoUrl: "", faviconUrl: "", facebookUrl: "", youtubeUrl: "", instagramUrl: "", hotline: "", zaloUrl: "", email: "", openingHours: "", address: "", displayAddress: "", offerOneTag: "", offerOneTitle: "", offerOneDescription: "", offerTwoTag: "", offerTwoTitle: "", offerTwoDescription: "", offerOnePercent: 5, offerTwoPercent: 20 };
 
 export function SystemSettingsForm({ isAdmin }: { isAdmin: boolean }) {
+  const router = useRouter();
   const [brevo, setBrevo] = useState<{ configured: boolean; version: string | null; senderEmail: string | null; senderName: string | null } | null>(null);
   const [senderEmail, setSenderEmail] = useState("");
   const [senderName, setSenderName] = useState("");
@@ -45,10 +47,12 @@ export function SystemSettingsForm({ isAdmin }: { isAdmin: boolean }) {
   const [changedOffers, setChangedOffers] = useState({ offerOnePercent: false, offerTwoPercent: false });
   const [uploading, setUploading] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
+  const [faviconPreview, setFaviconPreview] = useState<string | null>(null);
   const uploadLock = useRef(false);
   const companySigningRef = useRef<CompanySigningSettingsHandle>(null);
   const [error, setError] = useState("");
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  useEffect(() => () => { if (faviconPreview) URL.revokeObjectURL(faviconPreview); }, [faviconPreview]);
   useEffect(() => { let active = true; apiRequest<Response>("/api/admin/system-settings").then(data => { if (active) { setSettings(data.settings ? { ...data.settings, offerOnePercent: data.settings.offerOnePercent ?? 5, offerTwoPercent: data.settings.offerTwoPercent ?? 20 } : empty); setVersion(data.version); } }).catch(() => { if (active) setError("Không thể tải cài đặt hệ thống."); }); return () => { active = false; }; }, []);
   useEffect(() => { let active = true; apiRequest<{ configured: boolean; version: string | null; senderEmail: string | null; senderName: string | null }>("/api/admin/system-settings/brevo").then(data => { if (active) { setBrevo(data); setSenderEmail(data.senderEmail ?? ""); setSenderName(data.senderName ?? ""); } }).catch(() => { if (active) setBrevoLoadError(true); }); return () => { active = false; }; }, []);
   async function saveBrevo(event: FormEvent<HTMLFormElement>) {
@@ -76,24 +80,30 @@ export function SystemSettingsForm({ isAdmin }: { isAdmin: boolean }) {
     try {
       await apiRequest("/api/admin/system-settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...settings, version, ...(!showHomeOfferSettings && { offerOneTag: undefined, offerOneTitle: undefined, offerOneDescription: undefined, offerTwoTag: undefined, offerTwoTitle: undefined, offerTwoDescription: undefined }), updateOfferOnePercent: showHomeOfferSettings && changedOffers.offerOnePercent, updateOfferTwoPercent: showHomeOfferSettings && changedOffers.offerTwoPercent }) });
       const data = await apiRequest<Response>("/api/admin/system-settings");
+      window.dispatchEvent(new CustomEvent("sangrental:logo-updated", { detail: data.settings?.logoUrl || null }));
       const taxCodeSaved = data.settings != null && (data.settings.taxCode ?? "") === settings.taxCode.trim();
+      const faviconSaved = data.settings != null && (data.settings.faviconUrl ?? "") === (settings.faviconUrl ?? "");
       setSettings(data.settings ? { ...data.settings, taxCode: taxCodeSaved ? (data.settings.taxCode ?? "") : settings.taxCode, offerOnePercent: data.settings.offerOnePercent ?? 5, offerTwoPercent: data.settings.offerTwoPercent ?? 20 } : { ...empty, taxCode: settings.taxCode }); setVersion(data.version); setPreview(null); setChangedOffers({ offerOnePercent: false, offerTwoPercent: false });
       if (!taxCodeSaved) { setError("Chưa xác nhận lưu mã số thuế. Hãy kiểm tra phiên bản API và cơ sở dữ liệu trước khi thử lại."); return; }
+      if (!faviconSaved) { setError("Chưa xác nhận lưu favicon. Hãy kiểm tra phiên bản API và cơ sở dữ liệu trước khi thử lại."); return; }
+      setFaviconPreview(null);
+      router.refresh();
       try { await companySigningRef.current?.savePending(); }
       catch { setError("Cài đặt hệ thống đã được lưu, nhưng chưa xác nhận lưu ảnh chữ ký và dấu mộc. Hãy kiểm tra thông báo tại ảnh."); return; }
       await NotificationService.success("Đã lưu cài đặt hệ thống.");
     } catch (failure) { setError(failure instanceof ApiError && failure.status === 409 ? "Cài đặt đã thay đổi. Hãy tải lại trang trước khi lưu." : "Không thể xác nhận kết quả lưu. Hãy kiểm tra lại cài đặt trước khi thử lại."); }
     finally { setBusy(false); }
   }
-  async function uploadLogo(file: File) {
+  async function uploadLogo(file: File, target: "logoUrl" | "faviconUrl" = "logoUrl") {
     if (uploadLock.current || busy) return;
     uploadLock.current = true; setUploading(true); setError("");
     try {
-      const data = new FormData(); data.set("upload", file);
+      const data = new FormData(); data.set("upload", file); if (target === "faviconUrl") data.set("target", "favicon");
       const result = await apiRequest<{ url: string }>("/api/admin/system-settings/logo", { method: "POST", body: data });
-      if (!/^\/media\/system-logo\/[0-9]{4}\/[0-9]{2}\/[0-9]{2}\/[a-f0-9]{32}\.(webp|jpg)$/.test(result.url)) throw new Error("Invalid logo URL");
-      setPreview(URL.createObjectURL(file)); setSettings(current => current ? { ...current, logoUrl: result.url } : current);
-    } catch { setError("Không thể tải logo. Hãy chọn ảnh JPG, PNG hoặc WebP và thử lại."); }
+      if (!(target === "faviconUrl" ? /^\/media\/system-logo\/[0-9]{4}\/[0-9]{2}\/[0-9]{2}\/[a-f0-9]{32}\.(webp|jpg|ico)$/ : /^\/media\/system-logo\/[0-9]{4}\/[0-9]{2}\/[0-9]{2}\/[a-f0-9]{32}\.(webp|jpg)$/).test(result.url)) throw new Error("Invalid logo URL");
+      if (target === "faviconUrl") setFaviconPreview(URL.createObjectURL(file)); else setPreview(URL.createObjectURL(file));
+      setSettings(current => current ? { ...current, [target]: result.url } : current);
+    } catch { setError(target === "faviconUrl" ? "Không thể tải favicon. Hãy chọn ảnh ICO, JPG, PNG hoặc WebP hợp lệ và thử lại." : "Không thể tải ảnh. Hãy chọn ảnh JPG, PNG hoặc WebP và thử lại."); }
     finally { uploadLock.current = false; setUploading(false); }
   }
   return <div className="space-y-5"><PageHeader title="Cài đặt hệ thống" /><Card><CardContent>
@@ -111,6 +121,17 @@ export function SystemSettingsForm({ isAdmin }: { isAdmin: boolean }) {
             <FontAwesomeIcon icon={faPlus} aria-hidden="true" className="h-5 w-5" /><span>Thêm logo</span>
           </label>}
           <div className="space-y-1"><p className="text-xs text-muted-foreground">JPG, PNG hoặc WebP. Bấm Lưu cài đặt để áp dụng thay đổi.</p>{uploading && <p role="status" className="text-xs">Đang tải ảnh...</p>}</div>
+        </div>
+        <p className="pt-3 text-sm font-medium"><FontAwesomeIcon icon={faImage} aria-hidden="true" className="mr-2 h-4 w-4 text-muted-foreground" />Favicon website và quản trị</p>
+        <div className="flex flex-wrap items-center gap-4 rounded-lg border border-dashed border-input p-4">
+          {faviconPreview || settings.faviconUrl ? <div className="group relative h-24 w-24 rounded-xl border border-border bg-muted/40 p-2">
+            <Image src={faviconPreview || settings.faviconUrl} alt="Xem trước favicon" width={80} height={80} unoptimized className="h-full w-full rounded-lg object-contain" />
+            <button type="button" aria-label="Xóa favicon" title="Xóa favicon" disabled={busy || uploading} onClick={() => { setSettings({ ...settings, faviconUrl: "" }); setFaviconPreview(null); }} className="absolute -right-2 -top-2 flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"><FontAwesomeIcon icon={faXmark} aria-hidden="true" className="h-4 w-4" /></button>
+          </div> : <label className="flex h-24 w-24 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-input bg-muted/30 text-sm font-medium text-muted-foreground focus-within:outline-2 focus-within:outline-primary">
+            <input type="file" accept=".ico,image/x-icon,image/vnd.microsoft.icon,image/jpeg,image/png,image/webp" className="sr-only" aria-label="Thêm favicon" disabled={busy || uploading} onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void uploadLogo(file, "faviconUrl"); }} />
+            <FontAwesomeIcon icon={faPlus} aria-hidden="true" className="h-5 w-5" /><span>Thêm ảnh</span>
+          </label>}
+          <p className="text-xs text-muted-foreground">ICO, JPG, PNG hoặc WebP; nên dùng ảnh vuông. Bấm Lưu cài đặt để áp dụng.</p>
         </div>
       </div>{isAdmin && <CompanySigningSettings ref={companySigningRef} disabled={busy || uploading} />}</div>
       <Button type="submit" isLoading={busy} disabled={uploading}>Lưu cài đặt</Button></form>}

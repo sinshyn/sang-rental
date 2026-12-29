@@ -59,7 +59,7 @@ internal static partial class IdentityIntegrationRunner
         }
         try
         {
-            async Task<Booking> CreateBooking(int day)
+            async Task<Booking> CreateBooking(int day, bool payFull = false)
             {
                 await using var db = new SangRentalDbContext(options);
                 var start = DateTimeOffset.UtcNow.AddDays(day);
@@ -68,7 +68,7 @@ internal static partial class IdentityIntegrationRunner
                 var booking = new Booking { HoldId = hold.Id, PaymentReference = "SR" + Guid.NewGuid().ToString("N")[..20].ToUpperInvariant(),
                     RequestFingerprint = new byte[32], CustomerName = "Test", Phone = "0900000000", Email = "customer@example.test", PickupLocation = "Test store", ReturnLocation = "Test store",
                     DailyRate = 200000, ChargeableDays = 1, RentalAmount = 200000, DiscountAmount = 0, DeliveryFee = 0,
-                    TotalAmount = 200000, DueNow = 100000, DueAtPickup = 100000, PaymentChoice = "Advance", CreatedAtUtc = DateTime.UtcNow };
+                    TotalAmount = 200000, DueNow = payFull ? 200000 : 100000, DueAtPickup = payFull ? 0 : 100000, PaymentChoice = payFull ? "Full" : "Advance", CreatedAtUtc = DateTime.UtcNow };
                 db.Add(booking); await db.SaveChangesAsync(); bookingIds.Add(booking.Id); return booking;
             }
             async Task<SePayProcessingResult> Process(long id, Booking booking, decimal amount = 100000, string account = "TESTACCOUNT")
@@ -110,10 +110,11 @@ internal static partial class IdentityIntegrationRunner
             if (withNotifications)
             {
                 var manual = await CreateBooking(17);
+                var manualFull = await CreateBooking(19, payFull: true);
                 await using var app = CreateFactory(connection.ConnectionString).WithWebHostBuilder(builder =>
                 {
                     builder.ConfigureAppConfiguration((_, cfg) => cfg.AddInMemoryCollection(new Dictionary<string, string?> {
-                        ["ManualPayments:Enabled"] = "true", ["Notifications:BookingEmailsEnabled"] = "true",
+                        ["ManualPayments:Enabled"] = "true", ["Handover:Enabled"] = "true", ["Notifications:BookingEmailsEnabled"] = "true",
                         ["Notifications:OutboxEnabled"] = "false", ["Brevo:SenderEmail"] = "admin@example.test" }));
                     builder.ConfigureServices(services =>
                     {
@@ -132,7 +133,15 @@ internal static partial class IdentityIntegrationRunner
                             .AddScheme<AuthenticationSchemeOptions, BookingStaffTestHandler>("ManualStaff", _ => { })));
                     using var staff = Client(staffApp);
                     using var staffAttempt = await staff.PostAsync($"/api/admin/bookings/{manual.Id}/confirm-payment", new ByteArrayContent([]));
-                    Check(staffAttempt.StatusCode == HttpStatusCode.Forbidden, "Staff cannot confirm manual payment");
+                    Check(staffAttempt.StatusCode == HttpStatusCode.Forbidden, "Staff without order permission cannot confirm manual payment");
+                    await using var grantedStaffApp = app.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+                        services.AddAuthentication(o => { o.DefaultAuthenticateScheme = "ManualGrantedStaff"; o.DefaultChallengeScheme = "ManualGrantedStaff"; })
+                            .AddScheme<AuthenticationSchemeOptions, PageGuardHandler>("ManualGrantedStaff", _ => { })));
+                    using var grantedStaff = Client(grantedStaffApp);
+                    grantedStaff.DefaultRequestHeaders.Add("X-Test-Role", "Staff");
+                    grantedStaff.DefaultRequestHeaders.Add("X-Test-Permission", AdminIdentityServices.ManageOrders);
+                    using (var granted = await SendAsync(grantedStaff, HttpMethod.Post, $"/api/admin/bookings/{manual.Id}/confirm-payment", null))
+                        Check(granted.StatusCode == HttpStatusCode.NoContent, "Granted staff can confirm the amount due now");
                     using var noCsrf = await admin.PostAsync($"/api/admin/bookings/{manual.Id}/confirm-payment", new ByteArrayContent([]));
                     Check(noCsrf.StatusCode == HttpStatusCode.BadRequest, "Manual payment requires CSRF");
                     using var csrf = await admin.GetAsync("/auth/csrf");
@@ -152,16 +161,43 @@ internal static partial class IdentityIntegrationRunner
                         && qrList.GetProperty("items")[0].GetProperty("id").GetGuid() == normal.Id, "QR filter selects only verified QR payment");
                     Check(manualList.GetProperty("total").GetInt32() == 1 && manualList.GetProperty("items")[0].GetProperty("id").GetGuid() == manual.Id,
                         "Admin filter selects only manually confirmed payment");
+                    Check(manualList.GetProperty("items")[0].GetProperty("manualDueNowRecorded").GetBoolean(), "Manual advance is distinguished from historical confirmations");
                     using var invalidFilter = await admin.GetAsync("/api/admin/bookings?paymentType=invalid");
                     Check(invalidFilter.StatusCode == HttpStatusCode.BadRequest, "Unknown payment filter is rejected");
                     await using var verify = new SangRentalDbContext(options);
                     Check(await verify.Set<CatalogFleetAuditEvent>().CountAsync(x => x.EntityId == manual.Id && x.ActionCode == "ManualPaymentConfirmed") == 1, "Manual confirmation has one audit");
+                    var manualAudit = await verify.Set<CatalogFleetAuditEvent>().SingleAsync(x => x.EntityId == manual.Id && x.ActionCode == "ManualPaymentConfirmed");
+                    Check(decimal.Parse(manualAudit.Reason!, System.Globalization.CultureInfo.InvariantCulture) == manual.DueNow, "Manual confirmation records the amount due now");
+                    Check(await verify.Set<CatalogFleetAuditEvent>().CountAsync(x => x.EntityId == manual.Id && x.ActionCode == "ManualPaymentDueNowConfirmed") == 1, "Manual amount marker is idempotent");
+                    async Task<HttpStatusCode> ConfirmBalance()
+                    {
+                        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/admin/bookings/{manual.Id}/confirm-handover-balance");
+                        request.Headers.Add("Cookie", cookie); request.Headers.Add("X-CSRF-TOKEN", token);
+                        using var response = await admin.SendAsync(request); return response.StatusCode;
+                    }
+                    var balanceOutcomes = await Task.WhenAll(ConfirmBalance(), ConfirmBalance());
+                    Check(balanceOutcomes.All(x => x == HttpStatusCode.NoContent), "Concurrent balance confirmations are idempotent");
+                    var balanceAudit = await verify.Set<CatalogFleetAuditEvent>().AsNoTracking().SingleAsync(x => x.EntityId == manual.Id && x.ActionCode == "HandoverBalanceConfirmed");
+                    Check(decimal.Parse(balanceAudit.Reason!, System.Globalization.CultureInfo.InvariantCulture) == manual.DueAtPickup, "Balance confirmation records the outstanding amount once");
                     var newItems = await verify.Set<NotificationOutbox>().Where(x => !baseline.Contains(x.Id)).ToListAsync();
                     using var scope = app.Services.CreateScope();
                     var outbox = scope.ServiceProvider.GetRequiredService<NotificationOutboxService>();
                     var recipients = newItems.Select(x => outbox.GetRecipientForReconciliation(x.EncryptedPayload)).Order().ToArray();
                     foreach (var item in newItems) notificationIds.Add(item.Id);
                     Check(recipients.SequenceEqual(new[] { "admin@example.test", "customer@example.test" }), "Manual confirmation queues exactly two emails");
+                    var emailProtector = scope.ServiceProvider.GetRequiredService<IDataProtectionProvider>().CreateProtector("SangRental.NotificationOutbox.v1");
+                    var confirmationEmails = newItems.Select(x => JsonSerializer.Deserialize<BrevoEmail>(emailProtector.Unprotect(x.EncryptedPayload))!).ToArray();
+                    var expectedAdvance = manual.DueNow.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"));
+                    Check(confirmationEmails.All(x => x.TextContent.Contains(expectedAdvance)), "Manual confirmation emails report the actual advance");
+                    using (var fullResponse = await SendAsync(admin, HttpMethod.Post, $"/api/admin/bookings/{manualFull.Id}/confirm-payment", null))
+                        Check(fullResponse.StatusCode == HttpStatusCode.NoContent, "Manual full payment confirms successfully");
+                    var fullAudit = await verify.Set<CatalogFleetAuditEvent>().AsNoTracking().SingleAsync(x => x.EntityId == manualFull.Id && x.ActionCode == "ManualPaymentConfirmed");
+                    Check(decimal.Parse(fullAudit.Reason!, System.Globalization.CultureInfo.InvariantCulture) == manualFull.TotalAmount, "Full manual payment records the total amount");
+                    var allManualItems = await verify.Set<NotificationOutbox>().Where(x => !baseline.Contains(x.Id)).ToListAsync();
+                    foreach (var item in allManualItems) notificationIds.Add(item.Id);
+                    var fullEmails = allManualItems.Select(x => JsonSerializer.Deserialize<BrevoEmail>(emailProtector.Unprotect(x.EncryptedPayload))!).Where(x => x.Subject.Contains(manualFull.PaymentReference)).ToArray();
+                    var expectedFull = manualFull.TotalAmount.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"));
+                    Check(fullEmails.Length == 2 && fullEmails.All(x => x.TextContent.Contains(expectedFull)), "Full payment confirmation emails report the total amount");
                 }
                 finally
                 {
@@ -177,7 +213,8 @@ internal static partial class IdentityIntegrationRunner
                         }
                         catch (System.Security.Cryptography.CryptographicException) { }
                     }
-                    await clean.Set<CatalogFleetAuditEvent>().Where(x => x.EntityType == "Booking" && x.EntityId == manual.Id && x.ActionCode == "ManualPaymentConfirmed").ExecuteDeleteAsync();
+                    await clean.Set<CatalogFleetAuditEvent>().Where(x => x.EntityType == "Booking" && x.EntityId == manual.Id && (x.ActionCode == "ManualPaymentConfirmed" || x.ActionCode == "ManualPaymentDueNowConfirmed" || x.ActionCode == "HandoverBalanceConfirmed")).ExecuteDeleteAsync();
+                    await clean.Set<CatalogFleetAuditEvent>().Where(x => x.EntityType == "Booking" && x.EntityId == manualFull.Id && (x.ActionCode == "ManualPaymentConfirmed" || x.ActionCode == "ManualPaymentDueNowConfirmed")).ExecuteDeleteAsync();
                 }
             }
             var unavailable = await CreateBooking(15);
@@ -192,8 +229,9 @@ internal static partial class IdentityIntegrationRunner
             {
                 await using var verify = new SangRentalDbContext(options);
                 var ids = notificationIds.ToArray();
-                Check(ids.Length == 4 && await verify.Set<NotificationOutbox>().CountAsync(x => ids.Contains(x.Id)) == 4,
-                    "QR and manual confirmations each create two emails despite retries and invalid events");
+                ids = ids.Distinct().ToArray();
+                Check(ids.Length == 6 && await verify.Set<NotificationOutbox>().CountAsync(x => ids.Contains(x.Id)) == 6,
+                    "QR, manual advance and full confirmations each create two emails despite retries and invalid events");
             }
             Console.WriteLine("PASS SePay payment SQL checks.");
         }

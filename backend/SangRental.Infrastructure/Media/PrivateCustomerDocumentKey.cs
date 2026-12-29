@@ -8,14 +8,14 @@ internal static class PrivateCustomerDocumentKey
 
     public static string Reserve(MediaPurpose purpose, string extension, DateTimeOffset now)
     {
-        if (purpose is not (MediaPurpose.IdentityDocument or MediaPurpose.DrivingLicense) || !Extensions.Contains(extension, StringComparer.Ordinal))
+        if (purpose is not (MediaPurpose.IdentityDocument or MediaPurpose.DrivingLicense or MediaPurpose.CustomerAvatar) || !Extensions.Contains(extension, StringComparer.Ordinal))
             throw new MediaValidationException("media.invalid_storage_key");
         return $"private/{purpose}/{now:yyyy/MM/dd}/{Guid.CreateVersion7(now):N}{extension}";
     }
 
     public static void ValidateMedia(string key, PreparedMedia media)
     {
-        if (media.Purpose is not (MediaPurpose.IdentityDocument or MediaPurpose.DrivingLicense)
+        if (media.Purpose is not (MediaPurpose.IdentityDocument or MediaPurpose.DrivingLicense or MediaPurpose.CustomerAvatar)
             || !Extensions.Contains(media.Extension, StringComparer.Ordinal)
             || !key.StartsWith($"private/{media.Purpose}/", StringComparison.Ordinal)
             || !key.EndsWith(media.Extension, StringComparison.Ordinal))

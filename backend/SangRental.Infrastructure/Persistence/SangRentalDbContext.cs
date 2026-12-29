@@ -158,6 +158,7 @@ public sealed class SangRentalDbContext(DbContextOptions<SangRentalDbContext> op
             e.Property(x => x.Phone).HasMaxLength(30).IsRequired();
             e.Property(x => x.Email).HasMaxLength(254);
             e.Property(x => x.CustomerNote).HasMaxLength(1000);
+            e.Property(x => x.ProtectedIdentityNumber).HasColumnType("varbinary(max)");
             e.Property(x => x.PickupLocation).HasMaxLength(500).IsRequired();
             e.Property(x => x.ReturnLocation).HasMaxLength(500).IsRequired();
             e.Property(x => x.PaymentChoice).HasMaxLength(16).IsRequired();
@@ -275,6 +276,7 @@ public sealed class SangRentalDbContext(DbContextOptions<SangRentalDbContext> op
             e.Property(x => x.CompanyName).HasMaxLength(200);
             e.Property(x => x.TaxCode).HasMaxLength(50);
             e.Property(x => x.LogoUrl).HasMaxLength(2048);
+            e.Property(x => x.FaviconUrl).HasMaxLength(2048);
             e.Property(x => x.FacebookUrl).HasMaxLength(2048);
             e.Property(x => x.YoutubeUrl).HasMaxLength(2048);
             e.Property(x => x.InstagramUrl).HasMaxLength(2048);
@@ -284,6 +286,8 @@ public sealed class SangRentalDbContext(DbContextOptions<SangRentalDbContext> op
             e.Property(x => x.OpeningHours).HasMaxLength(500);
             e.Property(x => x.Address).HasMaxLength(500);
             e.Property(x => x.DisplayAddress).HasMaxLength(500);
+            e.Property(x => x.OfferOneImageUrl).HasMaxLength(2048);
+            e.Property(x => x.OfferTwoImageUrl).HasMaxLength(2048);
             e.Property(x => x.OfferOneTag).HasMaxLength(200);
             e.Property(x => x.OfferOneTitle).HasMaxLength(200);
             e.Property(x => x.OfferOneDescription).HasMaxLength(500);

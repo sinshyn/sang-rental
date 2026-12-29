@@ -1,5 +1,6 @@
 import type { NavGroup } from "@/types";
-import { Award, Bike, CarFront, ClipboardList, KeyRound, LayoutDashboard, MapPin, MessageSquareText, Newspaper, Settings, TicketPercent, UsersRound, Warehouse } from "lucide-react";
+import { ArticleIcon, CustomerAlbumIcon, CustomerReviewIcon, OfferImageIcon } from "./navigation-icons";
+import { Award, Bike, CarFront, ClipboardList, KeyRound, LayoutDashboard, MapPin, MessageSquareText, Settings, TicketPercent, UsersRound, Warehouse } from "lucide-react";
 
 export const navigation: NavGroup[] = [
   { label: "Quản trị", items: [{ title: "Tổng quan", href: "/dashboard", icon: LayoutDashboard }] },
@@ -20,9 +21,10 @@ export const navigation: NavGroup[] = [
   ] },
   { label: "Nội dung trang web", items: [
     { title: "Yêu cầu liên hệ", href: "/inquiries", icon: MessageSquareText },
-    { title: "Tin tức, bài viết", href: "/articles", icon: Newspaper },
-    { title: "Album khách hàng", href: "/customer-album", icon: Newspaper },
-    { title: "Đánh giá khách hàng", href: "/customer-reviews", icon: Newspaper },
+    { title: "Ảnh ưu đãi trang chủ", href: "/offer-images", icon: OfferImageIcon },
+    { title: "Tin tức, bài viết", href: "/articles", icon: ArticleIcon },
+    { title: "Album khách hàng", href: "/customer-album", icon: CustomerAlbumIcon },
+    { title: "Đánh giá khách hàng", href: "/customer-reviews", icon: CustomerReviewIcon },
   ] },
   { label: "Giá và ưu đãi", items: [{ title: "Voucher", href: "/vouchers", icon: TicketPercent }] },
   { label: "Hệ thống", items: [{ title: "Cài đặt hệ thống", href: "/system-settings", icon: Settings }, { title: "Cài đặt nơi nhận / trả xe", href: "/booking-locations", icon: MapPin }] },

@@ -88,7 +88,26 @@ internal static partial class IdentityIntegrationRunner
             var id = await db.Set<CatalogFleetAuditEvent>().Where(x => x.EntityId == bookingId && x.ActionCode == "PickupReminderAdminQueued").Select(x => x.CorrelationId).SingleAsync();
             var entry = await db.Set<NotificationOutbox>().SingleAsync(x => x.Id == id);
             var email = JsonSerializer.Deserialize<BrevoEmail>(protection.CreateProtector("SangRental.NotificationOutbox.v1").Unprotect(entry.EncryptedPayload))!;
-            Check(email.TextContent.Contains("Không còn tiền thuê") && email.TextContent.Contains("Đã có CCCD và giấy phép lái xe"), "Paid booking with both documents has no missing or outstanding warning");
+            Check(email.TextContent.Contains("Cần đối soát số tiền") && email.TextContent.Contains("Đã có CCCD và giấy phép lái xe"), "Legacy manual payment is flagged for reconciliation");
+        }
+        await using (var db = new SangRentalDbContext(options))
+        {
+            var ids = await db.Set<CatalogFleetAuditEvent>().Where(x => x.EntityId == bookingId && x.ActionCode.StartsWith("PickupReminder")).Select(x => x.CorrelationId).ToListAsync();
+            await db.Set<CatalogFleetAuditEvent>().Where(x => x.EntityId == bookingId && x.ActionCode.StartsWith("PickupReminder")).ExecuteDeleteAsync();
+            await db.Set<NotificationOutbox>().Where(x => ids.Contains(x.Id)).ExecuteDeleteAsync();
+            db.Add(new CatalogFleetAuditEvent { EntityType = "Booking", EntityId = bookingId, ActionCode = "ManualPaymentDueNowConfirmed", ActorReference = "reminder-test", OccurredAtUtc = DateTime.UtcNow, CorrelationId = Guid.NewGuid() });
+            await db.SaveChangesAsync();
+        }
+        await Queue(pickup.AddMinutes(-20));
+        await using (var db = new SangRentalDbContext(options))
+        {
+            var booking = await db.Set<Booking>().SingleAsync(x => x.Id == bookingId);
+            var id = await db.Set<CatalogFleetAuditEvent>().Where(x => x.EntityId == bookingId && x.ActionCode == "PickupReminderAdminQueued").Select(x => x.CorrelationId).SingleAsync();
+            var entry = await db.Set<NotificationOutbox>().SingleAsync(x => x.Id == id);
+            var email = JsonSerializer.Deserialize<BrevoEmail>(protection.CreateProtector("SangRental.NotificationOutbox.v1").Unprotect(entry.EncryptedPayload))!;
+            var amount = booking.DueAtPickup.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"));
+            Check(email.TextContent.Contains("Cần kiểm tra và thu thêm") && email.TextContent.Contains(amount), "Manual advance reminder states the remaining amount");
+            await db.Set<CatalogFleetAuditEvent>().Where(x => x.EntityId == bookingId && x.ActionCode == "ManualPaymentDueNowConfirmed").ExecuteDeleteAsync();
         }
         Console.WriteLine("PASS pickup reminder scheduling, contents and concurrency.");
     }

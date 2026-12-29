@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -22,7 +23,8 @@ using SangRental.Infrastructure.Security;
 
 internal static partial class IdentityIntegrationRunner
 {
-    private static async Task VerifyBookingCreationAsync(bool returnOnly = false, bool documentOnly = false, bool reminderOnly = false, bool cancelOnly = false, bool cancelReturnRace = false, bool cancelPaymentRace = false)
+    private static readonly Microsoft.AspNetCore.DataProtection.IDataProtectionProvider bookingProtection = new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider();
+    private static async Task VerifyBookingCreationAsync(bool returnOnly = false, bool documentOnly = false, bool reminderOnly = false, bool cancelOnly = false, bool cancelReturnRace = false, bool cancelPaymentRace = false, bool availabilityOnly = false, bool handoverOnly = false, string? handoverRace = null, bool vehicleEngineOnly = false, bool maintenanceHistoryOnly = false)
     {
         step = "load test configuration";
         var config = new ConfigurationBuilder().AddUserSecrets("SangRental-Api-development").AddEnvironmentVariables().Build();
@@ -80,13 +82,13 @@ internal static partial class IdentityIntegrationRunner
             }
             var start = new DateTimeOffset(DateTime.UtcNow.Date.AddDays(7).AddHours(3), TimeSpan.Zero);
             var request = new BookingCreationRequest(requestId, code, "Test Customer", "0900000000", "booking@example.test", "Test pickup", "Test return",
-                start, start.AddHours(2), BookingPaymentChoice.Advance, [], customerId, new DateOnly(1995, 6, 15), "Synthetic customer note");
+                start, start.AddHours(2), BookingPaymentChoice.Advance, [], customerId, new DateOnly(1995, 6, 15), "Synthetic customer note", "012345678901");
             async Task<Booking?> Create(BookingCreationRequest input)
             {
                 await using var db = new SangRentalDbContext(options);
                 var catalog = new PublicCatalogQueryService(db);
                 return await new BookingCreationService(db, new PublicPricingQueryService(db, catalog),
-                    new BookingInventoryService(db, TimeProvider.System), new SyntheticDeliveryQuoteProvider(db), TimeProvider.System)
+                    new BookingInventoryService(db, TimeProvider.System), new SyntheticDeliveryQuoteProvider(db), TimeProvider.System, bookingProtection)
                     .CreateAsync(input, CancellationToken.None);
             }
             await using (var voucherDb = new SangRentalDbContext(options))
@@ -99,6 +101,64 @@ internal static partial class IdentityIntegrationRunner
             }
             var results = await Task.WhenAll(Create(request), Create(request));
             Check(results.All(x => x?.Id == requestId), "Concurrent repeat returns same booking");
+            step = "returning voucher fixture";
+            await using (var eligibilityDb = new SangRentalDbContext(options))
+            await using (var eligibilityTransaction = await eligibilityDb.Database.BeginTransactionAsync())
+            {
+                var oldCode = "OLD" + suffix.ToUpperInvariant();
+                eligibilityDb.Add(new Voucher { Code = oldCode, GroupName = "Returning " + suffix, EligibilityKind = "ReturningCustomer", DiscountPercent = 10, MinimumChargeableDays = 0, VehicleModelId = modelId, IsEnabled = true, IsVisible = true, CreatedAtUtc = DateTime.UtcNow, CreatedByReference = "booking-create-test" });
+                await eligibilityDb.SaveChangesAsync();
+                var pricing = new PublicPricingQueryService(eligibilityDb, new PublicCatalogQueryService(eligibilityDb));
+                async Task<bool> Eligible(Guid? owner) => (await pricing.GetQuoteAsync(code, start, start.AddHours(2), [], "Online", CancellationToken.None, customerId: owner))!.Vouchers.Single(x => x.Code == oldCode).Eligible;
+                Check(!await Eligible(customerId) && !await Eligible(null), "Unpaid customer and guest do not qualify for returning voucher");
+                step = "returning voucher online and reconciliation";
+                eligibilityDb.Add(new SePayTransaction { Id = RandomNumberGenerator.GetInt32(1000000000, int.MaxValue), BookingId = requestId, Amount = 100000m, Disposition = "Reconcile", ReceivedAtUtc = DateTime.UtcNow, ReconciliationReason = "amount_mismatch" });
+                await eligibilityDb.SaveChangesAsync();
+                Check(!await Eligible(customerId), "Unreconciled payment does not qualify");
+                eligibilityDb.Add(new SePayTransaction { Id = RandomNumberGenerator.GetInt32(1000000000, int.MaxValue), BookingId = requestId, Amount = 100000m, Disposition = "Confirmed", ReceivedAtUtc = DateTime.UtcNow });
+                await eligibilityDb.SaveChangesAsync();
+                Check(await Eligible(customerId) && !await Eligible(otherCustomerId) && !await Eligible(null), "Verified online payment qualifies only its owner");
+                await eligibilityTransaction.RollbackAsync();
+            }
+            await using (var eligibilityDb = new SangRentalDbContext(options))
+            await using (var eligibilityTransaction = await eligibilityDb.Database.BeginTransactionAsync())
+            {
+                var oldCode = "OLD" + suffix.ToUpperInvariant();
+                eligibilityDb.Add(new Voucher { Code = oldCode, GroupName = "Returning " + suffix, EligibilityKind = "ReturningCustomer", DiscountPercent = 10, MinimumChargeableDays = 0, VehicleModelId = modelId, IsEnabled = true, IsVisible = true, CreatedAtUtc = DateTime.UtcNow, CreatedByReference = "booking-create-test" });
+                await eligibilityDb.SaveChangesAsync();
+                var pricing = new PublicPricingQueryService(eligibilityDb, new PublicCatalogQueryService(eligibilityDb));
+                async Task<bool> Eligible(Guid? owner) => (await pricing.GetQuoteAsync(code, start, start.AddHours(2), [], "Online", CancellationToken.None, customerId: owner))!.Vouchers.Single(x => x.Code == oldCode).Eligible;
+                step = "returning voucher manual confirmation";
+                eligibilityDb.Add(new CatalogFleetAuditEvent { EntityType = "Booking", EntityId = requestId, ActionCode = "ManualPaymentConfirmed", ActorReference = "booking-create-test", OccurredAtUtc = DateTime.UtcNow, CorrelationId = Guid.NewGuid() });
+                await eligibilityDb.SaveChangesAsync();
+                Check(!await Eligible(customerId), "Legacy unverified manual payment does not qualify");
+                eligibilityDb.Add(new CatalogFleetAuditEvent { EntityType = "Booking", EntityId = requestId, ActionCode = "ManualPaymentDueNowConfirmed", ActorReference = "booking-create-test", OccurredAtUtc = DateTime.UtcNow, CorrelationId = Guid.NewGuid() });
+                await eligibilityDb.SaveChangesAsync();
+                Check(await Eligible(customerId) && !await Eligible(otherCustomerId) && !await Eligible(null), "Verified manual payment qualifies only its owner");
+                var selected = await pricing.GetQuoteAsync(code, start, start.AddHours(2), [oldCode], "Online", CancellationToken.None, customerId: customerId);
+                Check(selected!.SelectedCodes.Contains(oldCode), "Verified customer can select returning voucher");
+                await eligibilityTransaction.RollbackAsync();
+            }
+            if (maintenanceHistoryOnly)
+            {
+                await VerifyMaintenanceHistoryAsync(connection.ConnectionString, options, vehicleId);
+                return;
+            }
+            if (vehicleEngineOnly)
+            {
+                await VerifyVehicleEngineProfileAsync(connection.ConnectionString, options, vehicleId, modelId);
+                return;
+            }
+            if (handoverOnly)
+            {
+                await VerifyHandoverSqlAsync(connection.ConnectionString, options, requestId, results[0]!.HoldId, vehicleId, start, handoverRace);
+                return;
+            }
+            if (availabilityOnly)
+            {
+                await VerifyReturnedAvailabilityAsync(options, requestId, results[0]!.HoldId, modelId, vehicleId, start);
+                return;
+            }
             if (reminderOnly)
             {
                 await VerifyPickupReminderAsync(options, requestId, results[0]!.HoldId, start);
@@ -127,6 +187,9 @@ internal static partial class IdentityIntegrationRunner
             await ExpectAsync<CatalogFleetRuleException>(() => Create(request with { Email = "other@example.test" }));
             await ExpectAsync<CatalogFleetRuleException>(() => Create(request with { DateOfBirth = new DateOnly(1996, 6, 15) }));
             await ExpectAsync<CatalogFleetRuleException>(() => Create(request with { CustomerNote = "Changed note" }));
+            await ExpectAsync<CatalogFleetRuleException>(() => Create(request with { IdentityNumber = "012345678902" }));
+            await ExpectAsync<CatalogFleetRuleException>(() => Create(request with { IdentityNumber = null }));
+            await ExpectAsync<System.ComponentModel.DataAnnotations.ValidationException>(() => Create(request with { IdentityNumber = new string('1', 51) }));
             await ExpectAsync<System.ComponentModel.DataAnnotations.ValidationException>(() => Create(request with { CustomerNote = new string('x', 1001) }));
             await ExpectAsync<CatalogFleetRuleException>(() => Create(request with { CustomerId = otherCustomerId }));
             await ExpectAsync<CatalogFleetRuleException>(() => Create(request with { CustomerId = null }));
@@ -152,7 +215,7 @@ internal static partial class IdentityIntegrationRunner
                 var clock = new BookingTestClock(now);
                 var pickup = now.AddDays(10 + index * 3).AddHours(10);
                 return await new BookingCreationService(db, new PublicPricingQueryService(db, new PublicCatalogQueryService(db)),
-                    new BookingInventoryService(db, clock), new SyntheticDeliveryQuoteProvider(db), clock)
+                    new BookingInventoryService(db, clock), new SyntheticDeliveryQuoteProvider(db), clock, bookingProtection)
                     .CreateAsync(request with { RequestId = sequenceBookingIds[index], Pickup = pickup, Return = pickup.AddHours(2) }, CancellationToken.None);
             }
             await using (var sequenceCheck = new SangRentalDbContext(options))
@@ -177,15 +240,17 @@ internal static partial class IdentityIntegrationRunner
             await using var verify = new SangRentalDbContext(options);
             Check(await verify.Set<Booking>().CountAsync(x => x.Id == requestId) == 1, "One booking is persisted");
             Check(await verify.Set<Booking>().Where(x => x.Id == requestId).Select(x => x.CustomerNote).SingleAsync() == "Synthetic customer note", "Customer note is persisted");
+            var protectedIdentity = await verify.Set<Booking>().Where(x => x.Id == requestId).Select(x => x.ProtectedIdentityNumber).SingleAsync();
+            Check(protectedIdentity is not null && !protectedIdentity.SequenceEqual(System.Text.Encoding.UTF8.GetBytes(request.IdentityNumber!)) && System.Text.Encoding.UTF8.GetString(bookingProtection.CreateProtector("SangRental.BookingIdentityNumber.v1").Unprotect(protectedIdentity)) == request.IdentityNumber, "Identity number is encrypted and recoverable");
             Check(await verify.Set<BookingHold>().CountAsync(x => x.Id == results[0]!.HoldId && x.VehicleModelId == modelId) == 1, "One hold is persisted");
             var laterClock = new BookingTestClock(start.AddMinutes(1));
             var lateRetry = await new BookingCreationService(verify, new PublicPricingQueryService(verify, new PublicCatalogQueryService(verify)),
-                new BookingInventoryService(verify, laterClock), new SyntheticDeliveryQuoteProvider(verify), laterClock)
+                new BookingInventoryService(verify, laterClock), new SyntheticDeliveryQuoteProvider(verify), laterClock, bookingProtection)
                 .CreateAsync(request, CancellationToken.None);
             Check(lateRetry?.Id == requestId, "Retry returns the existing booking after pickup time");
             await ExpectAsync<System.ComponentModel.DataAnnotations.ValidationException>(() =>
                 new BookingCreationService(verify, new PublicPricingQueryService(verify, new PublicCatalogQueryService(verify)),
-                    new BookingInventoryService(verify, laterClock), new SyntheticDeliveryQuoteProvider(verify), laterClock)
+                    new BookingInventoryService(verify, laterClock), new SyntheticDeliveryQuoteProvider(verify), laterClock, bookingProtection)
                     .CreateAsync(request with { RequestId = Guid.NewGuid() }, CancellationToken.None));
             await using var factory = CreateFactory(connection.ConnectionString).WithWebHostBuilder(builder =>
             {
@@ -223,7 +288,7 @@ internal static partial class IdentityIntegrationRunner
             var ownerCookie = CustomerCookie(customerId, customerName, customerStamp);
             ownerClient.DefaultRequestHeaders.Add("Cookie", ownerCookie);
             var ownerStart = httpStart.AddDays(20);
-            var ownerPayload = new { requestId = ownedHttpId, modelCode = code, customerName = "Test Customer", phone = "0900000000", email = "booking@example.test",
+            var ownerPayload = new { requestId = ownedHttpId, modelCode = code, customerName = "Test Customer", phone = "0900000000", email = "booking@example.test", identityNumber = "012345678901",
                 pickupLocation = "Test pickup", returnLocation = "Test return", pickup = ownerStart, @return = ownerStart.AddHours(2),
                 paymentChoice = "Advance", voucherCodes = Array.Empty<string>() };
             using var missingCsrf = await ownerClient.PostAsJsonAsync("/api/bookings", ownerPayload);
@@ -236,6 +301,9 @@ internal static partial class IdentityIntegrationRunner
             authenticatedRequest.Headers.Add("X-CSRF-TOKEN", csrfToken);
             using var ownerBooking = await ownerClient.SendAsync(authenticatedRequest);
             Check(ownerBooking.StatusCode == HttpStatusCode.OK, "Authenticated booking with CSRF succeeds");
+            Check(!(await ownerBooking.Content.ReadAsStringAsync()).Contains("012345678901", StringComparison.Ordinal), "Booking response does not expose identity number");
+            var httpProtected = await verify.Set<Booking>().AsNoTracking().Where(x => x.Id == ownedHttpId).Select(x => x.ProtectedIdentityNumber).SingleAsync();
+            Check(httpProtected is not null && !httpProtected.SequenceEqual(System.Text.Encoding.UTF8.GetBytes("012345678901")), "HTTP booking stores identity number encrypted");
             var ownedHistory = await ownerClient.GetFromJsonAsync<JsonElement>("/api/customer/bookings");
             Check(ownedHistory.GetProperty("items").EnumerateArray().Any(x => x.GetProperty("id").GetGuid() == requestId), "Owner sees their booking");
             Check(ownedHistory.GetProperty("items").EnumerateArray().Any(x => x.GetProperty("id").GetGuid() == ownedHttpId), "Owner sees booking created through authenticated API");
@@ -244,6 +312,14 @@ internal static partial class IdentityIntegrationRunner
             otherClient.DefaultRequestHeaders.Add("Cookie", CustomerCookie(otherCustomerId, otherName, otherStamp));
             var otherHistory = await otherClient.GetFromJsonAsync<JsonElement>("/api/customer/bookings");
             Check(!otherHistory.GetProperty("items").EnumerateArray().Any(x => x.GetProperty("id").GetGuid() == requestId), "Other customer cannot see owner booking");
+            using (var ownerDetail = await ownerClient.GetAsync($"/api/customer/bookings/{ownedHttpId}"))
+            {
+                Check(ownerDetail.StatusCode == HttpStatusCode.OK, "Owner can read booking detail");
+                var detail = await ownerDetail.Content.ReadFromJsonAsync<JsonElement>();
+                Check(detail.GetProperty("id").GetGuid() == ownedHttpId && detail.TryGetProperty("verifiedAmount", out _) && !detail.TryGetProperty("identityNumber", out _), "Customer detail returns owned booking and verified payment without identity number");
+            }
+            using (var otherDetail = await otherClient.GetAsync($"/api/customer/bookings/{ownedHttpId}"))
+                Check(otherDetail.StatusCode == HttpStatusCode.NotFound, "Other customer cannot read booking detail");
             await using var adminFactory = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
                 services.AddAuthentication(options => { options.DefaultAuthenticateScheme = "BookingListAdmin"; options.DefaultChallengeScheme = "BookingListAdmin"; })
                     .AddScheme<AuthenticationSchemeOptions, ReconciliationAdminHandler>("BookingListAdmin", _ => { })));
@@ -375,6 +451,7 @@ internal static partial class IdentityIntegrationRunner
             if (returnOnly)
             {
                 await db.Set<BookingDocument>().Where(x => x.BookingId == requestId).ExecuteDeleteAsync();
+                await db.Set<CatalogFleetAuditEvent>().Where(x => x.EntityType == "Booking" && x.EntityId == requestId && (x.ActionCode == "PrivateDocumentViewed" || x.ActionCode == "PrivateDocumentListViewed")).ExecuteDeleteAsync();
                 await db.Set<CatalogFleetAuditEvent>().Where(x => x.EntityType == "Booking" && x.EntityId == requestId && x.ActionCode == "VehicleReturned").ExecuteDeleteAsync();
                 await db.Set<VehicleOperationalStatusHistory>().Where(x => x.PhysicalVehicleId == vehicleId && x.SourceCode == "Admin" && x.Reason == "Vehicle returned").ExecuteDeleteAsync();
             }

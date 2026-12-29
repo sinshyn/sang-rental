@@ -8,6 +8,7 @@ using SangRental.Application.Media;
 using SangRental.Domain.CatalogFleet;
 using SangRental.Infrastructure.Media;
 using SangRental.Infrastructure.Persistence;
+using SangRental.Infrastructure.Security;
 
 namespace SangRental.Api;
 
@@ -15,7 +16,7 @@ public static class CompanySigningEndpoints
 {
     public static void MapCompanySigningEndpoints(this WebApplication app)
     {
-        var group = app.MapGroup("/api/admin/handover-signing-assets").RequireAuthorization("AdminAccess");
+        var group = app.MapGroup("/api/admin/handover-signing-assets").RequireAuthorization(AdminIdentityServices.ManageOrders);
         group.MapGet("/current", async (SangRentalDbContext db, HttpContext context, IConfiguration config, IOptions<MediaOptions> options, CancellationToken ct) =>
         {
             context.Response.Headers.CacheControl = "private, no-store";
@@ -32,7 +33,6 @@ public static class CompanySigningEndpoints
             if (!config.GetValue<bool>("CompanySigning:Enabled")) return Results.StatusCode(503);
             if (kind is not ("signature" or "seal")) return Results.NotFound();
             var actor = actors.GetRequiredActor();
-            if (!actor.IsAdmin) return Results.Forbid();
             var asset = await db.Set<CompanySigningAsset>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == assetId, ct);
             if (asset is null) return Results.NotFound();
             var key = kind == "signature" ? asset.SignatureStorageKey : asset.SealStorageKey;
@@ -81,6 +81,6 @@ public static class CompanySigningEndpoints
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
             return Results.Ok(new { asset.Id, asset.CreatedAtUtc });
-        }).AddEndpointFilter<SecureMutationFilter>();
+        }).RequireAuthorization("AdminAccess").AddEndpointFilter<SecureMutationFilter>();
     }
 }

@@ -55,7 +55,7 @@ public static class AdminIdentityServices
                 || string.IsNullOrWhiteSpace(certificatePath) || !Path.IsPathFullyQualified(certificatePath) || !File.Exists(certificatePath)
                 || string.IsNullOrWhiteSpace(certificatePassword))
                 throw new InvalidOperationException("Production Data Protection requires a persistent key directory and encryption certificate.");
-            var certificate = X509CertificateLoader.LoadPkcs12FromFile(certificatePath, certificatePassword, System.Security.Cryptography.X509Certificates.X509KeyStorageFlags.EphemeralKeySet);
+      var certificate = X509CertificateLoader.LoadPkcs12FromFile(certificatePath, certificatePassword, System.Security.Cryptography.X509Certificates.X509KeyStorageFlags.MachineKeySet);
             if (!certificate.HasPrivateKey) throw new InvalidOperationException("Data Protection certificate requires a private key.");
             protection.PersistKeysToFileSystem(new DirectoryInfo(directory)).ProtectKeysWithCertificate(certificate);
         }

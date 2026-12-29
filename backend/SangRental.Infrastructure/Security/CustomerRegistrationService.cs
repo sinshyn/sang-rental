@@ -17,17 +17,20 @@ public sealed class CustomerRegistrationService(CustomerIdentityDbContext db, Us
 {
     private readonly IDataProtector protector = protection.CreateProtector("SangRental.NotificationOutbox.v1");
 
-    public async Task<IdentityResult> RegisterAsync(string username, string email, string password,
+    public async Task<IdentityResult> RegisterAsync(string username, string email, string password, string phone,
         CancellationToken ct)
     {
         if (!CustomerUsername.TryNormalize(username, out var normalizedUsername) || string.IsNullOrWhiteSpace(email)
             || email.Length > 254 || !new EmailAddressAttribute().IsValid(email) || string.IsNullOrEmpty(password)
-            || password.Length > 256) throw new ValidationException();
+            || password.Length > 256 || !CustomerPhone.TryNormalize(phone, out var normalizedPhone)) throw new ValidationException();
+
+        if (await CustomerPhoneLookup.ExistsAsync(db, protection, normalizedPhone, null, ct))
+            return IdentityResult.Failed(new IdentityError { Code = "DuplicatePhone" });
 
         if (await IsGoogleEmailAsync(email))
             return IdentityResult.Failed(new IdentityError { Code = "GoogleEmailDuplicate" });
 
-        var user = new CustomerUser { UserName = normalizedUsername, Email = email.Trim(), LockoutEnabled = true, CreatedAtUtc = clock.GetUtcNow().UtcDateTime };
+        var user = new CustomerUser { UserName = normalizedUsername, Email = email.Trim(), PhoneNumber = phone.Trim(), NormalizedPhone = normalizedPhone, LockoutEnabled = true, CreatedAtUtc = clock.GetUtcNow().UtcDateTime };
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         IdentityResult created;
         try { created = await users.CreateAsync(user, password); }
@@ -36,6 +39,7 @@ public sealed class CustomerRegistrationService(CustomerIdentityDbContext db, Us
             // A concurrent registration can win the unique username/email constraint.
             await transaction.RollbackAsync(ct);
             await transaction.DisposeAsync();
+            if (await db.Users.AsNoTracking().AnyAsync(x => x.NormalizedPhone == normalizedPhone, ct)) return IdentityResult.Failed(new IdentityError { Code = "DuplicatePhone" });
             if (await IsGoogleEmailAsync(email)) return IdentityResult.Failed(new IdentityError { Code = "GoogleEmailDuplicate" });
             return IdentityResult.Failed(new IdentityError { Code = "DuplicateUserName" });
         }

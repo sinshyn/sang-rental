@@ -60,7 +60,7 @@ export type PublicArticleDetail = PublicArticle & { content: string; seoTitle: s
 export async function getArticles() { return getJson<PublicArticle[]>("/api/articles"); }
 export async function getArticle(slug: string) { return getJson<PublicArticleDetail>(`/api/articles/${encodeURIComponent(slug)}`); }
 
-export type PublicSiteSettings = { companyName: string; taxCode?: string; logoUrl: string; facebookUrl: string; youtubeUrl: string; instagramUrl: string; hotline: string; zaloUrl: string; email: string; openingHours: string; address: string; displayAddress?: string; offerOneTag?: string; offerOneTitle?: string; offerOneDescription?: string; offerTwoTag?: string; offerTwoTitle?: string; offerTwoDescription?: string; offerOnePercent?: number | null; offerTwoPercent?: number | null };
+export type PublicSiteSettings = { companyName: string; taxCode?: string; logoUrl: string; faviconUrl?: string; facebookUrl: string; youtubeUrl: string; instagramUrl: string; hotline: string; zaloUrl: string; email: string; openingHours: string; address: string; displayAddress?: string; offerOneImageUrl?: string; offerTwoImageUrl?: string; offerOneTag?: string; offerOneTitle?: string; offerOneDescription?: string; offerTwoTag?: string; offerTwoTitle?: string; offerTwoDescription?: string; offerOnePercent?: number | null; offerTwoPercent?: number | null };
 export async function getSiteSettings() { return getJson<PublicSiteSettings | null>("/api/site-settings"); }
 export type CustomerAlbumPhoto = { id: string; caption: string };
 export async function getCustomerAlbum() { return getJson<CustomerAlbumPhoto[]>("/api/customer-album"); }

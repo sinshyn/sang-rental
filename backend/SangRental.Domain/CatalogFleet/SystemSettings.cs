@@ -6,6 +6,7 @@ public sealed class SystemSettings
     public string CompanyName { get; set; } = "";
     public string TaxCode { get; set; } = "";
     public string LogoUrl { get; set; } = "";
+    public string FaviconUrl { get; set; } = "";
     public string FacebookUrl { get; set; } = "";
     public string YoutubeUrl { get; set; } = "";
     public string InstagramUrl { get; set; } = "";
@@ -15,6 +16,8 @@ public sealed class SystemSettings
     public string OpeningHours { get; set; } = "";
     public string Address { get; set; } = "";
     public string DisplayAddress { get; set; } = "";
+    public string OfferOneImageUrl { get; set; } = "";
+    public string OfferTwoImageUrl { get; set; } = "";
     public string OfferOneTag { get; set; } = "";
     public string OfferOneTitle { get; set; } = "";
     public string OfferOneDescription { get; set; } = "";

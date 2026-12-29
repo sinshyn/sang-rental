@@ -84,12 +84,15 @@ public sealed class BookingPickupReminderService(SangRentalDbContext db, Notific
             {
                 var manual = await db.Set<CatalogFleetAuditEvent>().AnyAsync(a => a.EntityType == "Booking" && a.EntityId == bookingId && a.ActionCode == "ManualPaymentConfirmed", ct);
                 var paid = await db.Set<SePayTransaction>().Where(t => t.BookingId == bookingId && t.Disposition == "Confirmed").SumAsync(t => (decimal?)t.Amount, ct) ?? 0m;
-                var remaining = manual ? 0 : Math.Max(0, booking.TotalAmount - paid);
+                var dueNowRecorded = manual && await db.Set<CatalogFleetAuditEvent>().AnyAsync(a => a.EntityType == "Booking" && a.EntityId == bookingId && a.ActionCode == "ManualPaymentDueNowConfirmed", ct);
+                var balancePaid = await db.Set<CatalogFleetAuditEvent>().AnyAsync(a => a.EntityType == "Booking" && a.EntityId == bookingId && a.ActionCode == "HandoverBalanceConfirmed", ct);
+                var verified = RecordedBookingPayment.Amount(booking.TotalAmount, booking.DueNow, paid, manual, dueNowRecorded, balancePaid);
+                var remaining = verified.HasValue ? Math.Max(0m, booking.TotalAmount - verified.Value) : (decimal?)null;
                 var docs = await db.Set<BookingDocument>().Where(d => d.BookingId == bookingId && d.IsStored && d.DeletedAtUtc == null).Select(d => d.Kind).Distinct().ToListAsync(ct);
                 var missing = new List<string>();
                 if (!docs.Contains("IdentityDocument")) missing.Add("CCCD");
                 if (!docs.Contains("DrivingLicense")) missing.Add("giấy phép lái xe");
-                var payment = remaining > 0 ? $"Cần kiểm tra và thu thêm: {remaining.ToString("N0", CultureInfo.GetCultureInfo("vi-VN"))} VND." : "Không còn tiền thuê cần thu theo thanh toán đã ghi nhận.";
+                var payment = !remaining.HasValue ? "Cần đối soát số tiền đã nhận trước khi giao xe." : remaining.Value > 0 ? $"Cần kiểm tra và thu thêm: {remaining.Value.ToString("N0", CultureInfo.GetCultureInfo("vi-VN"))} VND." : "Không còn tiền thuê cần thu theo thanh toán đã ghi nhận.";
                 var documents = missing.Count > 0 ? $"Chưa có giấy tờ lưu trong hệ thống: {string.Join(", ", missing)}." : "Đã có CCCD và giấy phép lái xe lưu trong hệ thống; cần kiểm tra hợp lệ khi giao xe.";
                 Queue(booking.Id, AdminAction, adminEmail!, $"SangRental - Sắp giao xe đơn {booking.PaymentReference}", $"Sắp đến giờ giao xe.\n{details}\nKhách hàng: {booking.CustomerName}\n{payment}\n{documents}", now, item.PickupUtc);
             }

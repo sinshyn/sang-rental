@@ -13,9 +13,11 @@
     "confirmDelete": "Bạn có muốn xóa phân loại xe này không?",
     "confirmDeleteBrand": "Bạn có muốn xóa hãng xe này không?",
     "bookingSuccessTitle": "Cảm ơn bạn đã đặt hàng!",
-    "bookingSuccessText": "Thanh toán của bạn đã được ghi nhận thành công.",
+    "bookingSuccessText": "Đơn hàng đã thanh toán thành công.",
     "bookingView": "Xem đơn hàng",
-    "bookingContinue": "Tiếp tục mua sắm"
+    "bookingContinue": "Tiếp tục mua sắm",
+    "profileSaved": "Đã lưu thông tin cá nhân.",
+    "bookingEmailLabel": "Email xác nhận đã được gửi tới"
   },
   "en": {
     "ready": "The operation is complete.",
@@ -33,7 +35,9 @@
     "bookingSuccessTitle": "Thank you for your booking!",
     "bookingSuccessText": "Your payment has been recorded successfully.",
     "bookingView": "View booking",
-    "bookingContinue": "Continue shopping"
+    "bookingContinue": "Continue shopping",
+    "profileSaved": "Personal information saved.",
+    "bookingEmailLabel": "Confirmation email address:"
   },
   "ko": {
     "ready": "작업이 완료되었습니다.",
@@ -51,7 +55,9 @@
     "bookingSuccessTitle": "예약해 주셔서 감사합니다!",
     "bookingSuccessText": "결제가 정상적으로 기록되었습니다.",
     "bookingView": "예약 보기",
-    "bookingContinue": "계속 쇼핑하기"
+    "bookingContinue": "계속 쇼핑하기",
+    "profileSaved": "개인 정보가 저장되었습니다.",
+    "bookingEmailLabel": "확인 이메일 주소:"
   },
   "zh-CN": {
     "ready": "操作已完成。",
@@ -69,7 +75,9 @@
     "bookingSuccessTitle": "感谢您的预订！",
     "bookingSuccessText": "您的付款已成功记录。",
     "bookingView": "查看订单",
-    "bookingContinue": "继续浏览"
+    "bookingContinue": "继续浏览",
+    "profileSaved": "个人信息已保存。",
+    "bookingEmailLabel": "确认邮件地址："
   },
   "ja": {
     "ready": "操作が完了しました。",
@@ -87,7 +95,9 @@
     "bookingSuccessTitle": "ご予約ありがとうございます！",
     "bookingSuccessText": "お支払いを受け付けました。",
     "bookingView": "予約を見る",
-    "bookingContinue": "買い物を続ける"
+    "bookingContinue": "買い物を続ける",
+    "profileSaved": "個人情報を保存しました。",
+    "bookingEmailLabel": "確認メールアドレス："
   },
   "th": {
     "ready": "ดำเนินการเสร็จสิ้นแล้ว",
@@ -105,6 +115,8 @@
     "bookingSuccessTitle": "ขอบคุณสำหรับการจอง",
     "bookingSuccessText": "ระบบบันทึกการชำระเงินแล้ว",
     "bookingView": "ดูการจอง",
-    "bookingContinue": "เลือกชมรถต่อ"
+    "bookingContinue": "เลือกชมรถต่อ",
+    "profileSaved": "บันทึกข้อมูลส่วนตัวแล้ว",
+    "bookingEmailLabel": "อีเมลสำหรับรับการยืนยัน:"
   }
 }

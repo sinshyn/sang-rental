@@ -65,7 +65,10 @@ public static class CatalogManagementEndpoints
         {
             var now = clock.GetUtcNow().UtcDateTime;
             var models = await db.Set<VehicleModel>().AsNoTracking().OrderBy(x => x.DisplayOrder).ThenBy(x => x.Id)
-                .Select(x => new { x.Id, x.Code, name = x.CommercialName, x.Status, x.DisplayOrder, x.RowVersion,
+                .Select(x => new { x.Id, x.Code,
+                    name = db.Set<VehicleModelTranslation>().Where(t => t.VehicleModelId == x.Id && t.Locale == "vi")
+                        .Select(t => t.DisplayName).FirstOrDefault() ?? x.CommercialName,
+                    x.Status, x.DisplayOrder, x.RowVersion,
                     categoryName = db.Set<VehicleCategoryTranslation>().Where(t => t.VehicleCategoryId == x.VehicleCategoryId && t.Locale == "vi").Select(t => t.Name).FirstOrDefault(),
                     vehicleFamilyCode = db.Set<VehicleCategory>().Where(c => c.Id == x.VehicleCategoryId).Select(c => c.VehicleFamilyCode).FirstOrDefault(),
                     dailyRate = db.Set<ModelDailyPrice>().Where(p => p.VehicleModelId == x.Id && p.EffectiveFromUtc <= now && (p.EffectiveToUtc == null || p.EffectiveToUtc > now)).OrderByDescending(p => p.EffectiveFromUtc).Select(p => (decimal?)p.DailyRate).FirstOrDefault(),

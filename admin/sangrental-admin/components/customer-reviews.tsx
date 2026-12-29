@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faArrowsRotate, faTrash } from "@fortawesome/free-solid-svg-icons";
+import { faArrowsRotate, faPlus, faTrash } from "@fortawesome/free-solid-svg-icons";
 import { PageHeader } from "@/components/layout/page-header";
 import { EditIcon } from "@/components/ui/edit-icon";
 import { ApiError, apiRequest } from "@/services/api-client";
@@ -19,6 +19,16 @@ export function CustomerReviews() {
   const [rating, setRating] = useState(5);
   const [avatar, setAvatar] = useState<File | null>(null);
   const avatarInput = useRef<HTMLInputElement>(null);
+  const avatarUrl = useRef<string | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  useEffect(() => () => { if (avatarUrl.current) URL.revokeObjectURL(avatarUrl.current); }, []);
+  function updateAvatar(file: File | null) {
+    if (avatarUrl.current) URL.revokeObjectURL(avatarUrl.current);
+    avatarUrl.current = file ? URL.createObjectURL(file) : null;
+    setAvatar(file);
+    setAvatarPreview(avatarUrl.current);
+    if (!file && avatarInput.current) avatarInput.current.value = "";
+  }
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<Review | null>(null);
   const [editContent, setEditContent] = useState("");
@@ -43,12 +53,12 @@ export function CustomerReviews() {
           const body = new FormData(); body.set("image", avatar); body.set("version", current.version);
           await apiRequest(`/api/admin/customer-reviews/${created.id}/avatar`, { method: "POST", body });
         } catch {
-          setAvatar(null); if (avatarInput.current) avatarInput.current.value = "";
+          updateAvatar(null);
           try { await load(); } catch { setItems(null); }
           setError("Đánh giá đã được lưu và công bố, nhưng chưa xác minh được ảnh đại diện. Hãy kiểm tra danh sách và tải ảnh lại nếu cần."); return;
         }
       }
-      setAvatar(null); if (avatarInput.current) avatarInput.current.value = "";
+      updateAvatar(null);
       await load();
       await NotificationService.success("Đã lưu và công bố đánh giá.");
     } catch (err) {
@@ -116,7 +126,7 @@ export function CustomerReviews() {
   }
   return <div className="space-y-6"><PageHeader title="Đánh giá khách hàng" description="Trang chủ hiển thị tối đa 5 đánh giá đã công bố mới nhất." />
     {error && <div role="alert" className="flex gap-3 text-sm text-destructive"><span>{error}</span><button type="button" onClick={() => void load().then(() => setError("")).catch(() => setError("Không tải được danh sách đánh giá."))} aria-label="Tải lại danh sách" title="Tải lại danh sách" className="inline-flex h-9 w-9 shrink-0 items-center justify-center"><FontAwesomeIcon icon={faArrowsRotate} aria-hidden="true" /></button></div>}
-    <form onSubmit={event => void create(event)} className="space-y-4 rounded-xl border border-border bg-card p-5"><h2 className="text-lg font-semibold">Thêm đánh giá</h2><div className="grid gap-4 sm:grid-cols-2"><label className="space-y-1 text-sm"><span>Tên hiển thị của khách hàng</span><input className={inputClass} value={name} onChange={e => setName(e.target.value)} maxLength={120} required /></label><label className="space-y-1 text-sm"><span>Điểm đánh giá</span><select className={inputClass} value={rating} onChange={e => setRating(Number(e.target.value))}>{[5,4,3,2,1].map(value => <option key={value} value={value}>{value} sao</option>)}</select></label></div><label className="block space-y-1 text-sm"><span>Nội dung đánh giá</span><textarea className={inputClass} value={content} onChange={e => setContent(e.target.value)} maxLength={2000} rows={4} required /></label><label className="block space-y-1 text-sm"><span>Ảnh đại diện (không bắt buộc)</span><input ref={avatarInput} type="file" accept="image/jpeg,image/png,image/webp" onChange={e => setAvatar(e.target.files?.[0] ?? null)} className={inputClass} /></label><button type="submit" disabled={busy} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Lưu đánh giá</button></form>
+    <form onSubmit={event => void create(event)} className="space-y-4 rounded-xl border border-border bg-card p-5"><h2 className="text-lg font-semibold">Thêm đánh giá</h2><div className="grid gap-4 sm:grid-cols-2"><label className="space-y-1 text-sm"><span>Tên hiển thị của khách hàng</span><input className={inputClass} value={name} onChange={e => setName(e.target.value)} maxLength={120} required /></label><label className="space-y-1 text-sm"><span>Điểm đánh giá</span><select className={inputClass} value={rating} onChange={e => setRating(Number(e.target.value))}>{[5,4,3,2,1].map(value => <option key={value} value={value}>{value} sao</option>)}</select></label></div><label className="block space-y-1 text-sm"><span>Nội dung đánh giá</span><textarea className={inputClass} value={content} onChange={e => setContent(e.target.value)} maxLength={2000} rows={4} required /></label><div className="space-y-2 text-sm"><span className="block">Ảnh đại diện (không bắt buộc)</span><div className="group relative h-24 w-24 overflow-hidden rounded-lg border border-dashed border-border bg-muted">{avatarPreview ? <><Image src={avatarPreview} alt="Ảnh đại diện đã chọn" fill unoptimized sizes="96px" className="object-cover" /><button type="button" disabled={busy} onClick={() => updateAvatar(null)} aria-label="Xóa ảnh đại diện đã chọn" className="absolute right-1 top-1 grid h-8 w-8 place-items-center rounded-full bg-black/75 text-white hover:bg-red-700 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"><FontAwesomeIcon icon={faTrash} aria-hidden="true" /></button></> : <label className="flex h-full w-full cursor-pointer items-center justify-center text-xl text-muted-foreground hover:text-primary focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary"><FontAwesomeIcon icon={faPlus} aria-hidden="true" /><input ref={avatarInput} type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} aria-label="Thêm ảnh đại diện" onChange={e => { const file = e.target.files?.[0]; if (file) updateAvatar(file); }} className="sr-only" /></label>}</div></div><button type="submit" disabled={busy} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Lưu đánh giá</button></form>
     <section className="space-y-3">
       <h2 className="text-lg font-semibold">Danh sách đánh giá</h2>
       {items === null ? <p className="text-sm text-muted-foreground">{error ? "Chưa tải được danh sách." : "Đang tải..."}</p> : items.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có đánh giá nào.</p> :

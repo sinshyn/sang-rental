@@ -19,8 +19,10 @@ namespace SangRental.Api;
 public static class SystemSettingsEndpoints
 {
     private static readonly Regex LogoPath = new(@"\A/media/system-logo/[0-9]{4}/[0-9]{2}/[0-9]{2}/[a-f0-9]{32}\.(webp|jpg)\z", RegexOptions.CultureInvariant);
+    private static readonly Regex FaviconPath = new(@"\A/media/system-logo/[0-9]{4}/[0-9]{2}/[0-9]{2}/[a-f0-9]{32}\.(webp|jpg|ico)\z", RegexOptions.CultureInvariant);
     public sealed record UpdateSettings(string? CompanyName, string? LogoUrl, string? FacebookUrl, string? YoutubeUrl,
-        string? InstagramUrl, string? Hotline, string? ZaloUrl, string? Email, string? OpeningHours, string? Address, string? DisplayAddress, string? Version, string? OfferOneTag, string? OfferOneTitle, string? OfferOneDescription, string? OfferTwoTag, string? OfferTwoTitle, string? OfferTwoDescription, bool UpdateOfferOnePercent, bool UpdateOfferTwoPercent, decimal? OfferOnePercent, decimal? OfferTwoPercent, string? TaxCode);
+        string? InstagramUrl, string? Hotline, string? ZaloUrl, string? Email, string? OpeningHours, string? Address, string? DisplayAddress, string? Version, string? OfferOneTag, string? OfferOneTitle, string? OfferOneDescription, string? OfferTwoTag, string? OfferTwoTitle, string? OfferTwoDescription, bool UpdateOfferOnePercent, bool UpdateOfferTwoPercent, decimal? OfferOnePercent, decimal? OfferTwoPercent, string? TaxCode, string? FaviconUrl);
+    public sealed record UpdateOfferImages(string? OfferOneImageUrl, string? OfferTwoImageUrl, string? Version);
     public sealed record UpdateBrevoKey(string? ApiKey, string? Version);
     public sealed record UpdateBrevoSettings(string? ApiKey, string? SenderEmail, string? SenderName, string? Version);
     public sealed record TestBrevoEmail(Guid RequestId, string? Recipient);
@@ -103,36 +105,69 @@ public static class SystemSettingsEndpoints
             if (form.Files.Count != 1 || form.Files[0].Name != "upload" || form.Files[0].Length <= 0 || form.Files[0].Length > options.Value.MaxUploadBytes) return Results.BadRequest();
             var file = form.Files[0];
             await using var stream = file.OpenReadStream();
-            var original = await images.PrepareAsync(stream, file.FileName, MediaPurpose.HandoverEvidence, ct);
-            if (original.MediaType is not ("image/jpeg" or "image/png" or "image/webp")) return Results.BadRequest();
-            await using var verifiedStream = new MemoryStream(original.Bytes);
-            var prepared = (await images.PrepareAsync(verifiedStream, file.FileName, MediaPurpose.Catalog, ct)) with { Purpose = MediaPurpose.Content };
+            PreparedMedia prepared;
+            if (string.Equals(Path.GetExtension(file.FileName), ".ico", StringComparison.OrdinalIgnoreCase) && form["target"] == "favicon")
+            {
+                var actor = actors.GetRequiredActor();
+                if (!actor.IsAdmin && !actor.CanManageSystemSettings) return Results.Forbid();
+                prepared = (await images.PrepareAsync(stream, file.FileName, MediaPurpose.Favicon, ct)) with { Purpose = MediaPurpose.Content };
+            }
+            else
+            {
+                var original = await images.PrepareAsync(stream, file.FileName, MediaPurpose.HandoverEvidence, ct);
+                if (original.MediaType is not ("image/jpeg" or "image/png" or "image/webp")) return Results.BadRequest();
+                await using var verifiedStream = new MemoryStream(original.Bytes);
+                prepared = (await images.PrepareAsync(verifiedStream, file.FileName, MediaPurpose.Catalog, ct)) with { Purpose = MediaPurpose.Content };
+            }
             var stored = await storage.SaveNewAsync(prepared, ct);
             return Results.Ok(new { url = "/media/system-logo/" + stored.StorageKey["content/".Length..] });
         }).RequireAuthorization(AdminIdentityServices.LogoUploadAccess).AddEndpointFilter<SecureMutationFilter>();
         app.MapGet("/media/system-logo/{year}/{month}/{day}/{file}", async (string year, string month, string day, string file, SangRentalDbContext db, IMediaStorage storage, HttpContext context, CancellationToken ct) =>
         {
             var path = $"/media/system-logo/{year}/{month}/{day}/{file}";
-            if (!LogoPath.IsMatch(path) || !(await db.Set<SystemSettings>().AsNoTracking().AnyAsync(x => x.Id == 1 && x.LogoUrl == path, ct) || await db.Set<VehicleBrand>().AsNoTracking().AnyAsync(x => x.LogoUrl == path, ct))) return Results.NotFound();
+            if (!FaviconPath.IsMatch(path) || !(await db.Set<SystemSettings>().AsNoTracking().AnyAsync(x => x.Id == 1 && (x.LogoUrl == path || x.FaviconUrl == path || x.OfferOneImageUrl == path || x.OfferTwoImageUrl == path), ct) || await db.Set<VehicleBrand>().AsNoTracking().AnyAsync(x => x.LogoUrl == path, ct))) return Results.NotFound();
             try
             {
                 var stream = await storage.OpenCatalogReadAsync("content/" + path["/media/system-logo/".Length..], ct);
                 context.Response.Headers.XContentTypeOptions = "nosniff";
                 context.Response.Headers.CacheControl = "public, max-age=300";
-                return Results.Stream(stream, Path.GetExtension(file) == ".webp" ? "image/webp" : "image/jpeg");
+                return Results.Stream(stream, Path.GetExtension(file) switch { ".webp" => "image/webp", ".ico" => "image/x-icon", _ => "image/jpeg" });
             }
             catch (FileNotFoundException) { return Results.NotFound(); }
             catch (DirectoryNotFoundException) { return Results.NotFound(); }
         }).AllowAnonymous();
         app.MapGet("/api/site-settings", async (SangRentalDbContext db, CancellationToken ct) =>
             Results.Ok(await db.Set<SystemSettings>().AsNoTracking().Where(x => x.Id == 1)
-                .Select(x => new { x.CompanyName, x.TaxCode, x.LogoUrl, x.FacebookUrl, x.YoutubeUrl, x.InstagramUrl, x.Hotline, x.ZaloUrl, x.Email, x.OpeningHours, x.Address, x.DisplayAddress, x.OfferOneTag, x.OfferOneTitle, x.OfferOneDescription, x.OfferTwoTag, x.OfferTwoTitle, x.OfferTwoDescription, x.OfferOnePercent, x.OfferTwoPercent }).SingleOrDefaultAsync(ct)))
+                .Select(x => new { x.CompanyName, x.TaxCode, x.LogoUrl, x.FaviconUrl, x.FacebookUrl, x.YoutubeUrl, x.InstagramUrl, x.Hotline, x.ZaloUrl, x.Email, x.OpeningHours, x.Address, x.DisplayAddress, x.OfferOneImageUrl, x.OfferTwoImageUrl, x.OfferOneTag, x.OfferOneTitle, x.OfferOneDescription, x.OfferTwoTag, x.OfferTwoTitle, x.OfferTwoDescription, x.OfferOnePercent, x.OfferTwoPercent }).SingleOrDefaultAsync(ct)))
             .AllowAnonymous();
         app.MapGet("/api/admin/system-settings", async (SangRentalDbContext db, CancellationToken ct) =>
         {
             var settings = await db.Set<SystemSettings>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == 1, ct);
             return Results.Ok(new { settings, version = settings is null ? null : Convert.ToBase64String(settings.RowVersion) });
         }).RequireAuthorization(AdminIdentityServices.ManageSystemSettings);
+
+        app.MapPut("/api/admin/offer-images", async (UpdateOfferImages request, SangRentalDbContext db, IMediaStorage storage, ICatalogFleetActorSource actors, CancellationToken ct) =>
+        {
+            var actor = actors.GetRequiredActor();
+            if (!actor.IsAdmin && !actor.CanManageSystemSettings) return Results.Forbid();
+            foreach (var path in new[] { request.OfferOneImageUrl, request.OfferTwoImageUrl })
+            {
+                if (string.IsNullOrEmpty(path)) continue;
+                if (!LogoPath.IsMatch(path)) throw new ValidationException();
+                try { await using var image = await storage.OpenCatalogReadAsync("content/" + path["/media/system-logo/".Length..], ct); }
+                catch (FileNotFoundException) { throw new ValidationException(); }
+                catch (DirectoryNotFoundException) { throw new ValidationException(); }
+            }
+            await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+            var settings = await db.Set<SystemSettings>().SingleOrDefaultAsync(x => x.Id == 1, ct);
+            if (settings is null) { if (request.Version is not null) return Results.Conflict(); settings = new SystemSettings(); db.Add(settings); }
+            else if (request.Version != Convert.ToBase64String(settings.RowVersion)) return Results.Conflict();
+            settings.OfferOneImageUrl = request.OfferOneImageUrl ?? "";
+            settings.OfferTwoImageUrl = request.OfferTwoImageUrl ?? "";
+            db.Add(new CatalogFleetAuditEvent { EntityType = "SystemSettings", EntityId = Guid.Empty, ActionCode = "OfferImagesUpdated", ActorReference = actor.Reference, OccurredAtUtc = DateTime.UtcNow, CorrelationId = Guid.NewGuid() });
+            await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct);
+            return Results.NoContent();
+        }).RequireAuthorization(AdminIdentityServices.ManageSystemSettings).AddEndpointFilter<SecureMutationFilter>();
 
         app.MapPut("/api/admin/system-settings", async (UpdateSettings request, SangRentalDbContext db, IMediaStorage storage, ICatalogFleetActorSource actors, CancellationToken ct) =>
         {
@@ -159,6 +194,14 @@ public static class SystemSettingsEndpoints
                 catch (FileNotFoundException) { throw new ValidationException(); }
                 catch (DirectoryNotFoundException) { throw new ValidationException(); }
             }
+            var favicon = request.FaviconUrl is null ? null : Clean(request.FaviconUrl, 2048);
+            if (favicon is { Length: > 0 })
+            {
+                if (!FaviconPath.IsMatch(favicon)) throw new ValidationException();
+                try { await using var existingFavicon = await storage.OpenCatalogReadAsync("content/" + favicon["/media/system-logo/".Length..], ct); }
+                catch (FileNotFoundException) { throw new ValidationException(); }
+                catch (DirectoryNotFoundException) { throw new ValidationException(); }
+            }
             var facebook = Url(request.FacebookUrl); var youtube = Url(request.YoutubeUrl); var instagram = Url(request.InstagramUrl);
             var hotline = Clean(request.Hotline, 50); var zalo = Url(request.ZaloUrl); var email = Clean(request.Email, 254);
             var hours = Clean(request.OpeningHours, 500); var address = Clean(request.Address, 500);
@@ -172,6 +215,7 @@ public static class SystemSettingsEndpoints
             }
             else if (request.Version != Convert.ToBase64String(settings.RowVersion)) return Results.Conflict();
             settings.CompanyName = company; settings.LogoUrl = logo; settings.FacebookUrl = facebook; settings.YoutubeUrl = youtube;
+            if (favicon is not null) settings.FaviconUrl = favicon;
             settings.InstagramUrl = instagram; settings.Hotline = hotline; settings.ZaloUrl = zalo; settings.Email = email;
             settings.OpeningHours = hours; settings.Address = address;
             if (request.TaxCode is not null) settings.TaxCode = Clean(request.TaxCode, 50);

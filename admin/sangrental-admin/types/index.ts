@@ -2,13 +2,13 @@
 // Global Types for DropX Admin
 // ============================================
 
-import type { LucideIcon } from "lucide-react";
+import type { ComponentType } from "react";
 
 // Navigation
 export interface NavItem {
   title: string;
   href: string;
-  icon?: LucideIcon;
+  icon?: ComponentType<{ className?: string }>;
   badge?: string | number;
   disabled?: boolean;
   children?: NavItem[];

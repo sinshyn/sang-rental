@@ -35,22 +35,34 @@ public sealed class ImageProcessingService(IOptions<MediaOptions> options) : IIm
                 SKEncodedImageFormat.Webp => ("image/webp", new[] { ".webp" }),
                 SKEncodedImageFormat.Gif => ("image/gif", new[] { ".gif" }),
                 SKEncodedImageFormat.Bmp => ("image/bmp", new[] { ".bmp" }),
+                SKEncodedImageFormat.Ico when purpose == MediaPurpose.Favicon => ("image/x-icon", new[] { ".ico" }),
                 _ => throw new MediaValidationException("media.unsupported_format")
             };
             var extension = Path.GetExtension(originalName).ToLowerInvariant();
+            if (purpose == MediaPurpose.Favicon && (codec.EncodedFormat != SKEncodedImageFormat.Ico || extension != ".ico")) throw new MediaValidationException("media.unsupported_format");
+            if (purpose == MediaPurpose.CustomerSignature && (codec.EncodedFormat != SKEncodedImageFormat.Png || extension != ".png" || codec.FrameCount > 1)) throw new MediaValidationException("media.signature_png_required");
             if (!extensions.Contains(extension)) extension = extensions[0];
             var width = codec.Info.Width;
             var height = codec.Info.Height;
             if (width <= 0 || height <= 0 || width > settings.MaxDimension || height > settings.MaxDimension
                 || (long)width * height > settings.MaxPixels) throw new MediaValidationException("media.too_many_pixels");
-            if (purpose is MediaPurpose.Catalog or MediaPurpose.Content && codec.FrameCount > 1)
+            if (purpose is MediaPurpose.Catalog or MediaPurpose.Content or MediaPurpose.CustomerAvatar && codec.FrameCount > 1)
                 throw new MediaValidationException("media.animated_content_not_supported");
             using var decoded = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
             if (codec.GetPixels(decoded.Info, decoded.GetPixels()) != SKCodecResult.Success)
                 throw new MediaValidationException("media.invalid_image");
+            if (purpose == MediaPurpose.CustomerSignature)
+            {
+                if (width != 800 || height != 280) throw new MediaValidationException("media.invalid_signature_size");
+                var ink = false;
+                for (var y = 0; y < height && !ink; y++)
+                    for (var x = 0; x < width; x++)
+                        if (decoded.GetPixel(x, y).Alpha != 0) { ink = true; break; }
+                if (!ink) throw new MediaValidationException("media.empty_signature");
+            }
             ct.ThrowIfCancellationRequested();
             // Private documents/evidence are inspected only: return original bytes, extension, EXIF and dimensions.
-            if (purpose is not (MediaPurpose.Catalog or MediaPurpose.Content)) return new(bytes, extension, type, width, height, purpose);
+            if (purpose is not (MediaPurpose.Catalog or MediaPurpose.Content or MediaPurpose.CustomerAvatar)) return new(bytes, extension, type, width, height, purpose);
 
             var rotated = codec.EncodedOrigin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop
                 or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;

@@ -20,7 +20,7 @@ public sealed record PublicCatalogImage(
 
 public sealed record PublicCatalogCategory(string Code, string Name, string Family);
 
-public sealed record PublicCatalogBrand(string Code, string Name);
+public sealed record PublicCatalogBrand(string Code, string Name, string? LogoUrl = null);
 
 public sealed record PublicCatalogModelCard(
     string Code,

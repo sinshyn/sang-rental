@@ -1,9 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faArrowRight, faBolt, faCalendarDays, faCheck, faCrown, faGift, faHeadset, faIdCard, faTruckFast } from "@fortawesome/free-solid-svg-icons";
+import { faArrowRight, faBolt, faCalendar, faCheck, faCrown, faGift, faHeadset, faIdCard, faTruckFast } from "@fortawesome/free-solid-svg-icons";
 import messages from "@/messages/home-offers.json";
-import homeMessages from "@/messages/home-hero.json";
 import type { PublicSiteSettings } from "@/lib/catalog/api";
 
 export function HomeOffers({ settings }: { settings: PublicSiteSettings | null }) {
@@ -12,14 +11,13 @@ export function HomeOffers({ settings }: { settings: PublicSiteSettings | null }
     { tag: settings?.offerOneTag || t.shortTag, title: settings?.offerOneTitle || t.shortTitle, details: settings?.offerOneDescription ? [settings.offerOneDescription] : t.shortDetails, percent: settings?.offerOnePercent ?? 5, dark: false, image: "/images/offer-scooter.png" },
     { tag: settings?.offerTwoTag || t.longTag, title: settings?.offerTwoTitle || t.longTitle, details: settings?.offerTwoDescription ? [settings.offerTwoDescription] : t.longDetails, percent: settings?.offerTwoPercent ?? 20, dark: true, image: "/images/offer-car.png" },
   ];
-  return <section id="uu-dai" className="overflow-hidden bg-[#edf5fb] py-8 sm:py-12 lg:py-14"><div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
-    <a href="#doi-xe" aria-label={homeMessages.vi.fleetTitle} className="mb-5 block overflow-hidden rounded-3xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#005267]">
-      <Image src="/images/offer-banner.png" alt="" width={2048} height={756} sizes="(max-width: 1440px) 100vw, 1376px" className="h-auto w-full" />
-    </a>
-    <div className="grid gap-5 md:grid-cols-[0.9fr_1.1fr]">{offers.map(({tag,title,details,percent,dark,image}, index) => {
+  return <section id="uu-dai" className="overflow-hidden bg-[var(--customer-page-background)] py-8 sm:py-12 lg:py-14"><div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
+    <div className="grid gap-5 md:grid-cols-2">{offers.map(({tag,title,details,percent,dark,image}, index) => {
+      const customImage = index === 0 ? settings?.offerOneImageUrl : settings?.offerTwoImageUrl;
+      if (customImage) return <Link key={index} href="/#doi-xe" className="block self-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#087ea4]"><Image src={customImage} alt={index === 0 ? t.offerImageOneAlt : t.offerImageTwoAlt} width={1200} height={800} unoptimized sizes="(max-width: 767px) 100vw, 50vw" className="h-auto w-full rounded-lg" /></Link>;
       return <article key={index} className={`relative isolate flex min-h-[350px] flex-col overflow-hidden rounded-[30px] border-2 px-5 pb-5 pt-6 shadow-[0_7px_18px_rgba(12,57,75,0.13)] sm:min-h-[400px] sm:px-7 sm:pb-7 ${dark ? "border-white bg-gradient-to-br from-[#008b91] via-[#005e68] to-[#004953] text-white" : "border-[#f3cfbb] bg-gradient-to-br from-white via-[#fffaf6] to-[#ffe7d2] text-[#0b2d45]"}`}>
         <div aria-hidden="true" className={`absolute -bottom-20 -right-16 -z-10 h-64 w-64 rounded-full ${dark ? "bg-[#0da5a1]/30" : "bg-[#ffc99f]/50"}`} />
-        <div className="flex max-w-[65%] flex-wrap items-center gap-2"><div className={`inline-flex items-center gap-3 rounded-2xl px-3 py-2 text-sm font-extrabold sm:text-base ${dark ? "bg-[#007f89] text-white" : "bg-[#fff0e4] text-[#a74112]"}`}><FontAwesomeIcon icon={faCalendarDays} aria-hidden="true" className={`h-6 w-6 shrink-0 ${dark ? "text-[#ffe665]" : "text-[#df6d1b]"}`} /><span>{tag}</span></div>{dark && <span className="inline-flex items-center gap-1 rounded-full bg-[#ffdf47] px-3 py-1 text-[10px] font-black uppercase text-[#163b48]"><FontAwesomeIcon icon={faCrown} aria-hidden="true" />{t.bestOffer}</span>}</div>
+        <div className="flex max-w-[65%] flex-wrap items-center gap-2"><div className={`inline-flex items-center gap-3 rounded-2xl px-3 py-2 text-sm font-extrabold sm:text-base ${dark ? "bg-[#007f89] text-white" : "bg-[#fff0e4] text-[#a74112]"}`}><FontAwesomeIcon icon={faCalendar} aria-hidden="true" className={`h-6 w-6 shrink-0 ${dark ? "text-[#ffe665]" : "text-[#df6d1b]"}`} /><span>{tag}</span></div>{dark && <span className="inline-flex items-center gap-1 rounded-full bg-[#ffdf47] px-3 py-1 text-[10px] font-black uppercase text-[#163b48]"><FontAwesomeIcon icon={faCrown} aria-hidden="true" />{t.bestOffer}</span>}</div>
         <div className={`absolute right-3 top-3 max-w-[37%] rotate-3 rounded-2xl px-3 py-2 text-center font-black shadow-lg sm:right-5 sm:px-5 ${dark ? "border-4 border-[#ffd63b] bg-[#ffe45e] text-[#a61c0c]" : "border-4 border-[#ff8a73] bg-[#d92720] text-[#ffe66b]"}`}><span className="block text-[10px] uppercase sm:text-xs">{dark ? t.longDiscountLabel : t.discountLabel}</span><span className="block text-2xl leading-none sm:text-4xl">{percent}%{!dark && <FontAwesomeIcon icon={faBolt} aria-hidden="true" className="ml-1 text-[#ffe000]" />}</span></div>
         <h3 className="mt-5 max-w-[90%] text-2xl font-black leading-tight tracking-tight sm:text-3xl">{title.replaceAll("{percent}", `${percent}%`)}</h3>
         <div className="mt-4 mb-5 grid grid-cols-[minmax(0,1fr)_minmax(75px,30%)] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(110px,32%)]"><ul className={`min-w-0 space-y-2 text-sm leading-6 sm:text-base ${dark ? "text-[#e4f8f6]" : "text-[#395266]"}`}>{details.map((detail, detailIndex) => <li key={detailIndex} className="flex items-start gap-2"><FontAwesomeIcon icon={faCheck} aria-hidden="true" className={`mt-1 shrink-0 rounded-full p-1 ${dark ? "bg-[#75d99b] text-white" : "bg-[#ec801f] text-white"}`} /><span>{detail.replaceAll("{percent}", `${percent}%`)}</span></li>)}</ul><Image src={image} alt="" width={320} height={260} className="pointer-events-none h-auto w-full object-contain" /></div>
@@ -45,7 +43,7 @@ export function HomeBenefits() {
         <span aria-hidden="true" className="hidden h-7 w-px bg-[#d9e7e9] sm:block" />
         <h3 className="text-lg font-bold leading-tight text-[#123c50] sm:text-xl lg:text-2xl">{t.benefitHeading}</h3>
       </div>
-      <span className="rounded-full border-2 border-white bg-gradient-to-r from-[#1D4ED8] to-[#0284C7] px-4 py-2 text-sm font-bold text-white shadow-[0_5px_14px_rgba(255,143,0,0.28)] sm:text-base">{t.benefitValueCompact} <FontAwesomeIcon icon={faArrowRight} aria-hidden="true" className="ml-1" /></span>
+      <span className="rounded-full border-2 border-white bg-gradient-to-r from-[#1D4ED8] to-[#0284C7] px-4 py-2 text-sm font-bold text-white shadow-[0_5px_14px_rgba(255,143,0,0.28)] sm:text-base">{t.benefitValueCompact}</span>
     </div>
     <div className="mt-3 grid gap-y-3 sm:grid-cols-2 xl:grid-cols-4">
       {benefits.map(({ icon, title, badge, description, tone }, index) => <div key={title} className={`flex min-w-0 items-center gap-2 sm:px-3 ${index > 0 ? "xl:border-l xl:border-[#dce9eb]" : "sm:pl-0"}`}>

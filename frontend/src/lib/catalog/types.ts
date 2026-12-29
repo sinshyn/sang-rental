@@ -10,7 +10,7 @@ export type CatalogImage = {
 };
 
 export type CatalogCategory = { code: string; name: string; family: VehicleFamily };
-export type CatalogBrand = { code: string; name: string };
+export type CatalogBrand = { code: string; name: string; logoUrl?: string | null };
 
 export type CatalogModelCard = {
   code: string;

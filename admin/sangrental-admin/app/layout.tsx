@@ -4,6 +4,8 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
+export const dynamic = "force-dynamic";
+
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
@@ -14,7 +16,7 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = {
+const baseMetadata: Metadata = {
   metadataBase: new URL(siteConfig.url),
   title: {
     default: siteConfig.name,
@@ -22,7 +24,7 @@ export const metadata: Metadata = {
   },
   description: siteConfig.description,
   applicationName: siteConfig.name,
-  icons: { icon: "/sangrental-icon.svg", shortcut: "/sangrental-icon.svg", apple: "/sangrental-icon.svg" },
+  icons: { icon: "/default-icon.png", shortcut: "/default-favicon.ico", apple: "/sangrental-icon.svg" },
   authors: [{ name: siteConfig.author.name, url: siteConfig.author.url }],
   creator: siteConfig.author.name,
   publisher: siteConfig.author.name,
@@ -40,6 +42,19 @@ export const metadata: Metadata = {
     description: siteConfig.description,
   },
 };
+
+export async function generateMetadata(): Promise<Metadata> {
+  try {
+    const base = new URL(process.env.SANGRENTAL_API_ORIGIN ?? "");
+    if (base.protocol !== "https:" || base.pathname !== "/" || base.search || base.hash || base.username || base.password) return baseMetadata;
+    const response = await fetch(new URL("/api/site-settings", base), { cache: "no-store", redirect: "error", signal: AbortSignal.timeout(5000) });
+    if (!response.ok) return baseMetadata;
+    const data: { faviconUrl?: string } | null = await response.json();
+    const icon = data?.faviconUrl ?? "";
+    if (!/^\/media\/system-logo\/\d{4}\/\d{2}\/\d{2}\/[a-f0-9]{32}\.(webp|jpg|ico)$/.test(icon)) return baseMetadata;
+    return { ...baseMetadata, icons: { icon, shortcut: icon, apple: icon } };
+  } catch { return baseMetadata; }
+}
 
 export const viewport: Viewport = {
   themeColor: [

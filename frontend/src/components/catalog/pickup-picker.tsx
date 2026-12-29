@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faCalendarDays } from "@fortawesome/free-solid-svg-icons";
+import { faAsterisk, faCalendar } from "@fortawesome/free-solid-svg-icons";
 import messages from "@/messages/booking.json";
 
 const text = messages.vi;
@@ -11,13 +11,13 @@ const dateString = (date: Date) => date.toISOString().slice(0, 10);
 const two = (value: number) => String(value).padStart(2, "0");
 const quickTimes = ["06:00", "07:00", "08:30", "09:00", "14:00", "18:00"];
 
-export function PickupPicker({ onChange, kind = "pickup", after = "" }: { onChange: (value: string) => void; kind?: "pickup" | "return"; after?: string }) {
+export function PickupPicker({ onChange, kind = "pickup", after = "", initialValue = "" }: { onChange: (value: string) => void; kind?: "pickup" | "return"; after?: string; initialValue?: string }) {
   const [now, setNow] = useState(vietnamNow);
-  const [month, setMonth] = useState(() => { const selected = after ? new Date(`${after}:00Z`) : vietnamNow(); const date = Number.isFinite(selected.getTime()) && selected > vietnamNow() ? selected : vietnamNow(); return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1)); });
+  const [month, setMonth] = useState(() => { const initial = initialValue || after; const selected = initial ? new Date(`${initial}:00Z`) : vietnamNow(); const date = Number.isFinite(selected.getTime()) && selected > vietnamNow() ? selected : vietnamNow(); return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1)); });
   const [date, setDate] = useState("");
   const [hour, setHour] = useState("");
   const [minute, setMinute] = useState("");
-  const [confirmed, setConfirmed] = useState("");
+  const [confirmed, setConfirmed] = useState(initialValue);
   const [open, setOpen] = useState(false);
   useEffect(() => { if (!open) return; const timer = window.setInterval(() => setNow(vietnamNow()), 1000); return () => window.clearInterval(timer); }, [open]);
   const afterTime = after ? Date.parse(`${after}:00Z`) : NaN;
@@ -37,9 +37,9 @@ export function PickupPicker({ onChange, kind = "pickup", after = "" }: { onChan
   function validQuick(value: string) { const h = Number(value.slice(0, 2)); const m = Number(value.slice(3)); return Boolean(date && date >= minimumDate && h >= minimumHour && !(date === minimumDate && h === minimum.getUTCHours() && m < minimum.getUTCMinutes())); }
   const choice = "h-9 rounded-lg border border-slate-200 text-sm font-medium text-slate-700 hover:bg-[#e8f5f7] aria-pressed:border-[#087ea4] aria-pressed:bg-[#087ea4] aria-pressed:text-white disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-300 disabled:hover:bg-slate-50";
   return <div className="relative space-y-1.5">
-    <span id={`${kind}-label`} className="block text-xs font-semibold text-slate-700">{kind === "pickup" ? text.pickup : text.return} <span aria-hidden="true" className="text-rose-500">*</span></span>
+    <span id={`${kind}-label`} className="block text-sm customer-field-label text-[#00399b]">{kind === "pickup" ? text.pickup : text.return} <FontAwesomeIcon icon={faAsterisk} aria-hidden="true" className="text-[0.6em] text-red-600" /></span>
     <button type="button" aria-labelledby={`${kind}-label ${kind}-value`} aria-expanded={open} onClick={() => open ? setOpen(false) : openPicker()} className="flex min-h-[42px] w-full items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-left transition hover:border-slate-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600">
-      <FontAwesomeIcon icon={faCalendarDays} aria-hidden="true" className={`h-4 w-4 shrink-0 ${kind === "pickup" ? "text-emerald-600" : "text-rose-500"}`} />
+      <FontAwesomeIcon icon={faCalendar} aria-hidden="true" className={`h-4 w-4 shrink-0 ${kind === "pickup" ? "text-emerald-600" : "text-rose-500"}`} />
       <span id={`${kind}-value`} className="min-w-0 flex-1">{confirmed ? <span className="flex items-center justify-between gap-2 text-sm font-semibold tabular-nums text-slate-800"><span>{`${confirmed.slice(8, 10)}/${confirmed.slice(5, 7)}/${confirmed.slice(0, 4)}`}</span><span className="rounded-md bg-slate-100 px-2 py-0.5 font-bold text-slate-900">{confirmed.slice(11)}</span></span> : <span className="block text-sm text-slate-500">{kind === "pickup" ? text.choosePickup : text.chooseReturn}</span>}</span>
     </button>
     <input name={kind} value={confirmed} type="hidden" readOnly />

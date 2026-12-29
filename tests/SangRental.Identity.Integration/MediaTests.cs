@@ -41,9 +41,49 @@ internal static partial class IdentityIntegrationRunner
         var protection = new ServiceCollection().AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(directory + "/keys"));
         if (OperatingSystem.IsWindows()) protection.ProtectKeysWithDpapi();
         using var provider = protection.Services.BuildServiceProvider();
+        var receipts = new HandoverReceiptProtection(provider.GetRequiredService<IDataProtectionProvider>());
+        var receiptBookingId = Guid.NewGuid();
+        var receipt = receipts.Protect(receiptBookingId, new { contractCode = "TEST-ORDER-1", bookingId = receiptBookingId, signatureHash = "synthetic" });
+        var receiptJson = System.Text.Encoding.UTF8.GetString(receipts.Unprotect(receiptBookingId, receipt.ProtectedBytes, receipt.Hash));
+        Check(receiptJson.Contains("TEST-ORDER-1") && !System.Text.Encoding.UTF8.GetString(receipt.ProtectedBytes).Contains("TEST-ORDER-1"), "Handover receipt is protected and retains contract code");
+        var wrongHash = (byte[])receipt.Hash.Clone();
+        wrongHash[0] ^= 1;
+        await ExpectAsync<CryptographicException>(() => Task.Run(() => receipts.Unprotect(receiptBookingId, receipt.ProtectedBytes, wrongHash)));
+        var alteredReceipt = (byte[])receipt.ProtectedBytes.Clone();
+        alteredReceipt[alteredReceipt.Length / 2] ^= 1;
+        await ExpectAsync<CryptographicException>(() => Task.Run(() => receipts.Unprotect(receiptBookingId, alteredReceipt, receipt.Hash)));
+        await ExpectAsync<CryptographicException>(() => Task.Run(() => receipts.Unprotect(Guid.NewGuid(), receipt.ProtectedBytes, receipt.Hash)));
         var processor = new ImageProcessingService(Options.Create(settings));
         var storage = new LocalMediaStorage(Options.Create(settings), new MediaEnvironment(), provider.GetRequiredService<IDataProtectionProvider>(), TimeProvider.System);
         var png = TestImage();
+        byte[] customerSignature;
+        byte[] emptySignature;
+        using (var bitmap = new SKBitmap(800, 280))
+        {
+            bitmap.Erase(SKColors.Transparent);
+            using (var image = SKImage.FromBitmap(bitmap))
+            using (var encoded = image.Encode(SKEncodedImageFormat.Png, 100)) emptySignature = encoded.ToArray();
+            bitmap.SetPixel(40, 40, SKColors.Black);
+            using (var image = SKImage.FromBitmap(bitmap))
+            using (var encoded = image.Encode(SKEncodedImageFormat.Png, 100)) customerSignature = encoded.ToArray();
+        }
+        var validatedSignature = await processor.PrepareAsync(new MemoryStream(customerSignature), "signature.png", MediaPurpose.CustomerSignature);
+        Check(validatedSignature.Bytes.SequenceEqual(customerSignature), "Customer signature validation preserves original PNG bytes");
+        var storedCustomerSignature = await storage.SaveNewAsync(validatedSignature with { Purpose = MediaPurpose.HandoverEvidence });
+        Check((await storage.ReadPrivateOriginalAsync(storedCustomerSignature.StorageKey)).SequenceEqual(customerSignature), "Customer signature is stored privately without changing bytes");
+        await storage.DeleteUncommittedAsync(storedCustomerSignature);
+        await ExpectAsync<FileNotFoundException>(() => storage.ReadPrivateOriginalAsync(storedCustomerSignature.StorageKey));
+        await ExpectAsync<MediaValidationException>(() => processor.PrepareAsync(new MemoryStream(emptySignature), "signature.png", MediaPurpose.CustomerSignature));
+        await ExpectAsync<MediaValidationException>(() => processor.PrepareAsync(new MemoryStream(png), "signature.png", MediaPurpose.CustomerSignature));
+        await ExpectAsync<MediaValidationException>(() => processor.PrepareAsync(new MemoryStream(TestImage(SKEncodedImageFormat.Jpeg)), "signature.png", MediaPurpose.CustomerSignature));
+        var ico = await File.ReadAllBytesAsync(Path.GetFullPath("admin/sangrental-admin/public/default-favicon.ico"));
+        var favicon = await processor.PrepareAsync(new MemoryStream(ico), "favicon.ico", MediaPurpose.Favicon);
+        Check(favicon.MediaType == "image/x-icon" && favicon.Extension == ".ico" && favicon.Bytes.SequenceEqual(ico), "ICO favicon retains original bytes");
+        var storedFavicon = await storage.SaveNewAsync(favicon with { Purpose = MediaPurpose.Content });
+        using (var faviconStream = await storage.OpenCatalogReadAsync(storedFavicon.StorageKey))
+        using (var faviconResult = new MemoryStream()) { await faviconStream.CopyToAsync(faviconResult); Check(faviconResult.ToArray().SequenceEqual(ico), "ICO favicon storage round-trips unchanged"); }
+        await ExpectAsync<MediaValidationException>(() => processor.PrepareAsync(new MemoryStream(png), "invalid.ico", MediaPurpose.Favicon));
+        await ExpectAsync<MediaValidationException>(() => processor.PrepareAsync(new MemoryStream(ico), "favicon.ico", MediaPurpose.Catalog));
         var signaturePng = await processor.PrepareAsync(new MemoryStream(png), "signature.png", MediaPurpose.HandoverEvidence);
         Check(signaturePng.MediaType == "image/png" && signaturePng.Extension == ".png" && signaturePng.Bytes.SequenceEqual(png), "Signature PNG bytes and format are preserved");
         var storedSignaturePng = await storage.SaveNewAsync(signaturePng);
@@ -98,6 +138,15 @@ internal static partial class IdentityIntegrationRunner
         }
         await ExpectAsync<MediaValidationException>(() => storage.DeletePrivateCustomerDocumentAsync(vehicleStored.StorageKey));
         await ExpectAsync<MediaValidationException>(() => storage.DeletePrivateCustomerDocumentAsync(saved[0].StorageKey));
+        var avatar = await processor.PrepareAsync(new MemoryStream(jpeg), "avatar.jpeg", MediaPurpose.CustomerAvatar);
+        Check(avatar.Width == 3 && avatar.Height == 2 && !System.Text.Encoding.ASCII.GetString(avatar.Bytes).Contains("Exif"), "Avatar is oriented and stripped of metadata");
+        var avatarKey = storage.ReservePrivateCustomerDocumentKey(MediaPurpose.CustomerAvatar, avatar.Extension);
+        await storage.SaveReservedPrivateCustomerDocumentAsync(avatarKey, avatar);
+        Check((await storage.ReadPrivateOriginalAsync(avatarKey)).SequenceEqual(avatar.Bytes), "Avatar is stored privately");
+        Check(!File.ReadAllBytes(Path.Combine(directory, avatarKey)).SequenceEqual(avatar.Bytes), "Avatar storage is encrypted");
+        await ExpectAsync<MediaValidationException>(() => storage.OpenCatalogReadAsync(avatarKey));
+        await storage.DeletePrivateCustomerDocumentAsync(avatarKey);
+        await ExpectAsync<FileNotFoundException>(() => storage.ReadPrivateOriginalAsync(avatarKey));
         var reserved = storage.ReservePrivateCustomerDocumentKey(MediaPurpose.IdentityDocument, ".jpeg");
         var identity = await processor.PrepareAsync(new MemoryStream(jpeg), "identity.jpeg", MediaPurpose.IdentityDocument);
         await storage.SaveReservedPrivateCustomerDocumentAsync(reserved, identity);

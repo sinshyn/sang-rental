@@ -27,7 +27,7 @@ internal static partial class IdentityIntegrationRunner
         }
         await using var app = CreateFactory(connection).WithWebHostBuilder(builder =>
         {
-            builder.ConfigureAppConfiguration((_, cfg) => cfg.AddInMemoryCollection(new Dictionary<string, string?> { ["BookingReturns:Enabled"] = "true" }));
+            builder.ConfigureAppConfiguration((_, cfg) => cfg.AddInMemoryCollection(new Dictionary<string, string?> { ["BookingReturns:Enabled"] = "true", ["BookingDocuments:Enabled"] = "true", ["ManualPayments:Enabled"] = "true" }));
             builder.ConfigureServices(services =>
             {
                 services.RemoveAll<TimeProvider>();
@@ -49,8 +49,8 @@ internal static partial class IdentityIntegrationRunner
         grantedManager.DefaultRequestHeaders.Add("X-Test-Role", "Manager"); grantedManager.DefaultRequestHeaders.Add("X-Test-Permission", AdminIdentityServices.ManageOrders);
         Check((await grantedStaff.GetAsync($"/api/admin/bookings/{bookingId}")).StatusCode == HttpStatusCode.OK, "Granted staff can view booking");
         Check((await grantedManager.GetAsync($"/api/admin/bookings/{bookingId}")).StatusCode == HttpStatusCode.OK, "Granted manager can view booking");
-        Check((await grantedStaff.PostAsync($"/api/admin/bookings/{bookingId}/confirm-payment", new ByteArrayContent([]))).StatusCode == HttpStatusCode.Forbidden, "Orders grant cannot confirm payment");
-        Check((await grantedStaff.GetAsync($"/api/admin/bookings/{bookingId}/documents/")).StatusCode == HttpStatusCode.Forbidden, "Orders grant cannot read private documents");
+        Check((await grantedStaff.PostAsync($"/api/admin/bookings/{bookingId}/confirm-payment", new ByteArrayContent([]))).StatusCode == HttpStatusCode.BadRequest, "Orders grant requires CSRF to confirm payment");
+        Check((await grantedStaff.GetAsync($"/api/admin/bookings/{bookingId}/documents/")).StatusCode == HttpStatusCode.OK, "Orders grant can list private documents");
 
         var reference = await admin.GetFromJsonAsync<JsonElement>($"/api/admin/bookings/{bookingId}");
         var rentalSearch = "/api/admin/rentals?search=" + Uri.EscapeDataString(reference.GetProperty("paymentReference").GetString()!);

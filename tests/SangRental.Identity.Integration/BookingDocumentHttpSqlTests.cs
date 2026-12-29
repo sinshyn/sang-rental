@@ -57,8 +57,28 @@ internal static partial class IdentityIntegrationRunner
                 using var read = await admin.GetAsync($"/api/admin/bookings/{bookingId}/documents/{item.GetProperty("id").GetGuid()}");
                 Check(read.StatusCode == HttpStatusCode.OK && (await read.Content.ReadAsByteArrayAsync()).SequenceEqual(TestImage()), "Admin reads original document bytes");
             }
+            await using var grantedApp = app.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+                services.AddAuthentication(o => { o.DefaultAuthenticateScheme = "DocumentPage"; o.DefaultChallengeScheme = "DocumentPage"; })
+                    .AddScheme<AuthenticationSchemeOptions, PageGuardHandler>("DocumentPage", _ => { })));
+            foreach (var role in new[] { "Staff", "Manager" })
+            {
+                using var granted = Client(grantedApp);
+                granted.DefaultRequestHeaders.Add("X-Test-Role", role);
+                granted.DefaultRequestHeaders.Add("X-Test-Permission", AdminIdentityServices.ManageOrders);
+                var staffList = await granted.GetFromJsonAsync<JsonElement>($"/api/admin/bookings/{bookingId}/documents/");
+                Check(staffList.GetArrayLength() == 2, $"{role} with orders permission can list documents");
+                foreach (var item in staffList.EnumerateArray())
+                {
+                    using var read = await granted.GetAsync($"/api/admin/bookings/{bookingId}/documents/{item.GetProperty("id").GetGuid()}");
+                    Check(read.StatusCode == HttpStatusCode.OK && (await read.Content.ReadAsByteArrayAsync()).SequenceEqual(TestImage()), $"{role} with orders permission can read document");
+                }
+                using var unrelated = Client(grantedApp);
+                unrelated.DefaultRequestHeaders.Add("X-Test-Role", role);
+                unrelated.DefaultRequestHeaders.Add("X-Test-Permission", AdminIdentityServices.ViewInquiries);
+                Check((await unrelated.GetAsync($"/api/admin/bookings/{bookingId}/documents/")).StatusCode == HttpStatusCode.Forbidden, $"{role} without orders permission cannot list documents");
+            }
             await using var verify = new SangRentalDbContext(options);
-            Check(await verify.Set<CatalogFleetAuditEvent>().CountAsync(x => x.EntityType == "Booking" && x.EntityId == bookingId && x.ActionCode == "PrivateDocumentViewed") == 2, "Document views are audited");
+            Check(await verify.Set<CatalogFleetAuditEvent>().CountAsync(x => x.EntityType == "Booking" && x.EntityId == bookingId && x.ActionCode == "PrivateDocumentViewed") == 6, "Admin and granted staff document views are audited");
             Console.WriteLine("PASS booking document HTTP upload, authorization and audit SQL checks.");
         }
         finally

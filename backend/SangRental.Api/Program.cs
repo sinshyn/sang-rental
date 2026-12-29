@@ -18,6 +18,7 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddAdminIdentity(builder.Configuration, builder.Environment.IsDevelopment(), !builder.Environment.IsDevelopment());
 builder.Services.AddCustomerIdentity();
 builder.Services.AddSingleton<DevelopmentBrevoSecretStore>();
+builder.Services.AddSingleton<SiteChangeNotifications>();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddRateLimiter(options =>
 {
@@ -31,6 +32,9 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("inquiries", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    options.AddPolicy("availability", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 });
 builder.Services.AddOpenApi(options => options.AddOperationTransformer((operation, context, cancellationToken) =>
 {
@@ -68,6 +72,15 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 app.UseAntiforgery();
+app.Use(async (context, next) =>
+{
+    await next(context);
+    if (context.Request.Path.StartsWithSegments("/api/admin") &&
+        (HttpMethods.IsPost(context.Request.Method) || HttpMethods.IsPut(context.Request.Method) ||
+         HttpMethods.IsPatch(context.Request.Method) || HttpMethods.IsDelete(context.Request.Method)) &&
+        context.Response.StatusCode is >= 200 and < 300)
+        context.RequestServices.GetRequiredService<SiteChangeNotifications>().Publish();
+});
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
@@ -79,6 +92,7 @@ if (app.Environment.IsDevelopment())
 }
 app.MapAdminEndpoints();
 app.MapCustomerAuthEndpoints();
+app.MapCustomerProfileDocumentEndpoints();
 app.MapAdminCustomerEndpoints();
 app.MapAdminEmployeeEndpoints();
 app.MapCatalogManagementEndpoints();
@@ -88,10 +102,12 @@ app.MapCustomerReviewEndpoints();
 app.MapSystemSettingsEndpoints();
 app.MapCompanySigningEndpoints();
 app.MapHandoverReadinessEndpoints();
+app.MapHandoverConfirmationEndpoints();
 app.MapDeliveryFeeEndpoints();
 app.MapBookingLocationEndpoints();
 app.MapInquiryEndpoints();
 app.MapCatalogOrderEndpoint();
+app.MapGet("/api/site-change-events", (HttpContext context, SiteChangeNotifications notifications) => notifications.StreamAsync(context));
 app.MapFleetReadEndpoints();
 app.MapVehicleIntakeEndpoints();
 app.MapPublicCatalogEndpoints();

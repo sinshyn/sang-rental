@@ -17,10 +17,26 @@ namespace SangRental.Infrastructure.Persistence.CustomerIdentityMigrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+
+            modelBuilder.Entity("SangRental.Infrastructure.Persistence.CustomerProfileDocument", b =>
+                {
+                    b.Property<Guid>("Id").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("CustomerId").HasColumnType("uniqueidentifier");
+                    b.Property<DateTime>("CreatedAtUtc").HasColumnType("datetime2");
+                    b.Property<string>("Kind").IsRequired().HasMaxLength(24).HasColumnType("nvarchar(24)");
+                    b.Property<string>("MediaType").IsRequired().HasMaxLength(100).HasColumnType("nvarchar(100)");
+                    b.Property<string>("State").IsRequired().HasMaxLength(16).HasColumnType("nvarchar(16)");
+                    b.Property<string>("StorageKey").IsRequired().HasMaxLength(300).HasColumnType("nvarchar(300)");
+                    b.HasKey("Id");
+                    b.HasIndex("State");
+                    b.HasIndex("StorageKey").IsUnique();
+                    b.HasIndex("CustomerId", "Kind").IsUnique().HasFilter("[State] = 'Active'");
+                    b.ToTable("ProfileDocuments", "customer_identity");
+                });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
                 {
@@ -92,9 +108,6 @@ namespace SangRental.Infrastructure.Persistence.CustomerIdentityMigrations
 
             modelBuilder.Entity("SangRental.Infrastructure.Security.CustomerUser", b =>
                 {
-                    b.Property<DateTime?>("CreatedAtUtc").HasColumnType("datetime2");
-
-                    b.Property<bool>("IsActive").ValueGeneratedOnAdd().HasColumnType("bit").HasDefaultValue(true);
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
@@ -106,12 +119,20 @@ namespace SangRental.Infrastructure.Persistence.CustomerIdentityMigrations
                         .IsConcurrencyToken()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateTime?>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Email")
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
                     b.Property<bool>("EmailConfirmed")
                         .HasColumnType("bit");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
 
                     b.Property<bool>("LockoutEnabled")
                         .HasColumnType("bit");
@@ -122,6 +143,10 @@ namespace SangRental.Infrastructure.Persistence.CustomerIdentityMigrations
                     b.Property<string>("NormalizedEmail")
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("NormalizedPhone")
+                        .HasMaxLength(15)
+                        .HasColumnType("nvarchar(15)");
 
                     b.Property<string>("NormalizedUserName")
                         .HasMaxLength(256)
@@ -135,6 +160,9 @@ namespace SangRental.Infrastructure.Persistence.CustomerIdentityMigrations
 
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("bit");
+
+                    b.Property<byte[]>("ProtectedProfile")
+                        .HasColumnType("varbinary(max)");
 
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("nvarchar(max)");
@@ -157,6 +185,10 @@ namespace SangRental.Infrastructure.Persistence.CustomerIdentityMigrations
                         .IsUnique()
                         .HasDatabaseName("UserNameIndex")
                         .HasFilter("[NormalizedUserName] IS NOT NULL");
+
+                    b.HasIndex("NormalizedPhone")
+                        .IsUnique()
+                        .HasFilter("[NormalizedPhone] IS NOT NULL");
 
                     b.ToTable("Users", "customer_identity");
                 });

@@ -26,7 +26,9 @@ public sealed record UpdateVehicleProfileRequest(
     short? ManufacturingYear,
     [property: StringLength(100)] string? Vin,
     [property: Required, StringLength(1000)] string Reason,
-    ChangeVehicleRegistrationRequest? Registration = null);
+    ChangeVehicleRegistrationRequest? Registration = null,
+    [property: StringLength(100)] string? EngineNumber = null,
+    bool UpdateEngineNumber = false);
 public sealed record ChangeVehicleRegistrationRequest(
     [property: Required, RegularExpression("^[A-Z]{2}$")] string JurisdictionCode,
     [property: Required, StringLength(32)] string Plate,
@@ -37,7 +39,7 @@ public sealed record VehicleDetails(Guid Id, Guid ModelId, string AssetCode, str
     string RecordLifecycle, string OperationalStatus, DateTime? ReadyForRentAtUtc,
     DateTime? RetiredAtUtc, string? RetirementReason, string RowVersion,
     string? ColorName, short? ManufacturingYear, string? EngineNumber, DateOnly? InsuranceExpiresOn,
-    DateOnly? InspectionExpiresOn, string? Notes);
+    DateOnly? InspectionExpiresOn, string? Notes, bool RentalInProgress);
 public sealed record ScheduleMaintenanceRequest(
     DateTime ScheduledStartUtc, DateTime? ScheduledEndUtc,
     [property: Required, StringLength(1000, MinimumLength = 1)] string Reason);
@@ -52,5 +54,5 @@ public sealed record BrandSummary(Guid Id, string Code, string DisplayName, stri
 public sealed record ModelSummary(Guid Id, string Code, string CommercialName, string Status, string RowVersion);
 public sealed record VehicleSummary(Guid Id, Guid ModelId, string AssetCode, string RecordLifecycle, string OperationalStatus, string RowVersion, Guid? PrimaryPhotoId, string? CurrentPlate, string? ColorName, bool RentalInProgress);
 public sealed record MaintenanceSummary(Guid Id, Guid VehicleId, DateTime ScheduledStartUtc, DateTime? ScheduledEndUtc,
-    string Status, DateTime? ActualEndUtc, string RowVersion);
+    string Status, DateTime? ActualEndUtc, string RowVersion, string? Reason = null);
 public sealed record MaintenanceTaskSummary(Guid Id, string TitleVi, string Status, string RowVersion);

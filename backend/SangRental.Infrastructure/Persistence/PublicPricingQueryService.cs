@@ -20,7 +20,7 @@ public sealed class PublicPricingQueryService(SangRentalDbContext db, PublicCata
 
     public async Task<PublicQuote?> GetQuoteAsync(string modelCode, DateTimeOffset start, DateTimeOffset end,
         IReadOnlyList<string> selectedCodes, string? paymentMethod, CancellationToken ct,
-        IReadOnlyDictionary<Guid, int>? reservedCounts = null)
+        IReadOnlyDictionary<Guid, int>? reservedCounts = null, Guid? customerId = null)
     {
         if (string.IsNullOrWhiteSpace(modelCode) || modelCode.Length > 64 || end <= start
             || selectedCodes.Count > 50 || selectedCodes.Any(x => string.IsNullOrWhiteSpace(x) || x.Length > 64)
@@ -49,9 +49,12 @@ public sealed class PublicPricingQueryService(SangRentalDbContext db, PublicCata
         VoucherSelectionResult selection;
         try
         {
-            // Customer accounts and verified payment history are not yet implemented.
-            // Never accept a client-provided flag as evidence of a previous payment.
-            selection = VoucherSelection.Evaluate(vouchers, days, hasVerifiedPaidBooking: false,
+            var hasVerifiedPaidBooking = customerId.HasValue && await db.Set<Booking>().AsNoTracking()
+                .Where(b => b.CustomerId == customerId)
+                .AnyAsync(b => db.Set<SePayTransaction>().Any(t => t.BookingId == b.Id && t.Disposition == "Confirmed" && t.Amount > 0)
+                    || (b.DueNow > 0 && db.Set<CatalogFleetAuditEvent>().Any(a => a.EntityType == "Booking" && a.EntityId == b.Id && a.ActionCode == "ManualPaymentConfirmed")
+                        && db.Set<CatalogFleetAuditEvent>().Any(a => a.EntityType == "Booking" && a.EntityId == b.Id && a.ActionCode == "ManualPaymentDueNowConfirmed")), ct);
+            selection = VoucherSelection.Evaluate(vouchers, days, hasVerifiedPaidBooking,
                 intendsOnlinePayment: paymentMethod == "Online", selectedCodes, usageCounts);
         }
         catch (VoucherSelectionException e) { throw new CatalogFleetRuleException(e.Code); }

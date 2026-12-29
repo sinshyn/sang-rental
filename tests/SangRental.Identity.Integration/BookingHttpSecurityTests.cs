@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using System.Security.Claims;
@@ -24,6 +25,74 @@ internal static partial class IdentityIntegrationRunner
                 new Dictionary<string, string?> { ["Booking:Enabled"] = "false", ["SePay:WebhookEnabled"] = "true", ["SePay:WebhookAuthMode"] = "ApiKey",
                     ["SePay:WebhookApiKey"] = "synthetic-webhook-key", ["SePay:AccountNumber"] = "TESTACCOUNT" })));
         using var client = Client(factory);
+        using (var resume = new HttpRequestMessage(HttpMethod.Post, "/api/bookings/resume"))
+        {
+            resume.Headers.Add("X-Booking-Resume", "invalid-token");
+            using var rejected = await client.SendAsync(resume);
+            Check(rejected.StatusCode == HttpStatusCode.Unauthorized, "Booking resume rejects an invalid capability");
+        }
+        using (var resume = new HttpRequestMessage(HttpMethod.Post, "/api/bookings/resume"))
+        {
+            var protection = factory.Services.GetRequiredService<IDataProtectionProvider>();
+            var token = protection.CreateProtector("SangRental.BookingResume.v1").ToTimeLimitedDataProtector().Protect($"{Guid.NewGuid()}|{Guid.NewGuid()}", TimeSpan.FromMinutes(5));
+            resume.Headers.Add("X-Booking-Resume", token);
+            using var rejected = await client.SendAsync(resume);
+            Check(rejected.StatusCode == HttpStatusCode.Unauthorized, "Customer booking resume requires its owner session");
+        }
+        await using var handoverFactory = factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
+            config.AddInMemoryCollection(new Dictionary<string, string?> { ["Handover:Enabled"] = "true", ["Handover:ConfirmationEnabled"] = "true" })));
+        using var handoverAnonymous = Client(handoverFactory);
+        using var anonymousUnread = await handoverAnonymous.GetAsync("/api/admin/bookings/unread-count");
+        Check(anonymousUnread.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, "Anonymous cannot read unread booking count");
+        using var anonymousViewed = await handoverAnonymous.PostAsync($"/api/admin/bookings/{Guid.NewGuid()}/viewed", new ByteArrayContent([]));
+        Check(anonymousViewed.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, "Anonymous cannot mark a booking viewed");
+        using var anonymousListViewed = await handoverAnonymous.PostAsJsonAsync("/api/admin/bookings/list-viewed", new { asOfUtc = DateTimeOffset.UtcNow });
+        Check(anonymousListViewed.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, "Anonymous cannot mark the booking list viewed");
+        var confirmPath = $"/api/admin/bookings/{Guid.NewGuid()}/handover";
+        var invalidHandover = new { contractCode = "TEST", previewHash = new string('A', 64), signatureBase64 = "bad", vehiclePhotoBase64 = "bad", documentsVerified = true, vehicleDelivered = true, customerAccepted = true };
+        using var anonymousHandover = await handoverAnonymous.PostAsJsonAsync(confirmPath, invalidHandover);
+        Check(anonymousHandover.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, "Anonymous cannot confirm handover");
+        foreach (var part in new[] { "receipt", "signature" })
+        {
+            using var response = await handoverAnonymous.GetAsync($"/api/admin/bookings/{Guid.NewGuid()}/handover/{part}");
+            Check(response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, "Anonymous cannot read handover " + part);
+        }
+        await using var handoverStaffFactory = handoverFactory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.AddAuthentication(o => { o.DefaultAuthenticateScheme = "HandoverStaff"; o.DefaultChallengeScheme = "HandoverStaff"; })
+                .AddScheme<AuthenticationSchemeOptions, BookingStaffTestHandler>("HandoverStaff", _ => { })));
+        using var handoverStaff = Client(handoverStaffFactory);
+        using var staffUnread = await handoverStaff.GetAsync("/api/admin/bookings/unread-count");
+        Check(staffUnread.StatusCode == HttpStatusCode.Forbidden, "Staff without orders permission cannot read unread booking count");
+        using var staffViewed = await handoverStaff.PostAsync($"/api/admin/bookings/{Guid.NewGuid()}/viewed", new ByteArrayContent([]));
+        Check(staffViewed.StatusCode == HttpStatusCode.Forbidden, "Staff without orders permission cannot mark a booking viewed");
+        using var staffListViewed = await handoverStaff.PostAsJsonAsync("/api/admin/bookings/list-viewed", new { asOfUtc = DateTimeOffset.UtcNow });
+        Check(staffListViewed.StatusCode == HttpStatusCode.Forbidden, "Staff without orders permission cannot mark the booking list viewed");
+        using var staffReceipt = await handoverStaff.GetAsync($"/api/admin/bookings/{Guid.NewGuid()}/handover/receipt");
+        Check(staffReceipt.StatusCode == HttpStatusCode.Forbidden, "Staff cannot read handover receipt");
+        using var staffSignature = await handoverStaff.GetAsync($"/api/admin/bookings/{Guid.NewGuid()}/handover/signature");
+        Check(staffSignature.StatusCode == HttpStatusCode.Forbidden, "Staff cannot read handover signature");
+        using var staffHandover = await SendAsync(handoverStaff, HttpMethod.Post, confirmPath, invalidHandover);
+        Check(staffHandover.StatusCode == HttpStatusCode.Forbidden, "Staff cannot confirm handover");
+        await using var handoverAdminFactory = handoverFactory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.AddAuthentication(o => { o.DefaultAuthenticateScheme = "HandoverAdmin"; o.DefaultChallengeScheme = "HandoverAdmin"; })
+                .AddScheme<AuthenticationSchemeOptions, ReconciliationAdminHandler>("HandoverAdmin", _ => { })));
+        using var handoverAdmin = Client(handoverAdminFactory);
+        using var viewedNoCsrf = await handoverAdmin.PostAsync($"/api/admin/bookings/{Guid.NewGuid()}/viewed", new ByteArrayContent([]));
+        Check(viewedNoCsrf.StatusCode == HttpStatusCode.BadRequest, "Marking a booking viewed requires CSRF");
+        using var listViewedNoCsrf = await handoverAdmin.PostAsJsonAsync("/api/admin/bookings/list-viewed", new { asOfUtc = DateTimeOffset.UtcNow });
+        Check(listViewedNoCsrf.StatusCode == HttpStatusCode.BadRequest, "Marking the booking list viewed requires CSRF");
+        using var handoverNoCsrf = await handoverAdmin.PostAsJsonAsync(confirmPath, invalidHandover);
+        Check(handoverNoCsrf.StatusCode == HttpStatusCode.BadRequest, "Handover requires CSRF");
+        using var invalidHandoverImage = await SendAsync(handoverAdmin, HttpMethod.Post, confirmPath, invalidHandover);
+        Check(invalidHandoverImage.StatusCode == HttpStatusCode.BadRequest, "Handover rejects invalid images before SQL");
+        var invalidVideo = new { contractCode = "TEST", previewHash = new string('A', 64), signatureBase64 = Convert.ToBase64String(HandoverTestSignature()), vehicleEvidence = new[] { new { kind = "video", dataBase64 = Convert.ToBase64String(TestImage()) } }, documentsVerified = true, vehicleDelivered = true, customerAccepted = true };
+        using var invalidVideoResponse = await SendAsync(handoverAdmin, HttpMethod.Post, confirmPath, invalidVideo);
+        Check(invalidVideoResponse.StatusCode == HttpStatusCode.BadRequest, "Handover rejects an image disguised as video before SQL");
+        var excessiveEvidence = new { contractCode = "TEST", previewHash = new string('A', 64), signatureBase64 = Convert.ToBase64String(HandoverTestSignature()), vehicleEvidence = Enumerable.Range(0, 6).Select(_ => new { kind = "image", dataBase64 = Convert.ToBase64String(TestImage()) }).ToArray(), documentsVerified = true, vehicleDelivered = true, customerAccepted = true };
+        using var excessiveEvidenceResponse = await SendAsync(handoverAdmin, HttpMethod.Post, confirmPath, excessiveEvidence);
+        Check(excessiveEvidenceResponse.StatusCode == HttpStatusCode.BadRequest, "Handover rejects more than five evidence files before SQL");
+        using var invalidEvidence = await handoverAdmin.GetAsync($"/api/admin/bookings/{Guid.NewGuid()}/handover/other");
+        Check(invalidEvidence.StatusCode == HttpStatusCode.NotFound, "Unknown handover evidence is rejected before SQL");
         using var anonymousReturn = await client.PostAsync($"/api/admin/bookings/{Guid.NewGuid()}/return", new ByteArrayContent([]));
         Check(anonymousReturn.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, "Anonymous vehicle return is forbidden");
         using var customerDisabled = await client.PostAsJsonAsync("/api/customer/auth/login", new { username = "test", password = "test" });
@@ -66,6 +135,10 @@ internal static partial class IdentityIntegrationRunner
         }
         using var customerHistory = await client.GetAsync("/api/customer/bookings");
         Check(customerHistory.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, "Anonymous booking history is forbidden");
+        using var rentalHistory = await client.GetAsync($"/api/admin/fleet/vehicles/{Guid.NewGuid()}/rental-history");
+        Check(rentalHistory.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, "Anonymous vehicle rental history is forbidden");
+        using var customerDetail = await client.GetAsync($"/api/customer/bookings/{Guid.NewGuid()}");
+        Check(customerDetail.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden, "Anonymous booking detail is forbidden");
         await using var customerFactory = factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
             config.AddInMemoryCollection(new Dictionary<string, string?> { ["CustomerIdentity:Enabled"] = "true" })));
         using var customerClient = Client(customerFactory);

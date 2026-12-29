@@ -17,6 +17,8 @@ public sealed class CustomerIdentityDbContext(DbContextOptions<CustomerIdentityD
             entity.ToTable("Users", "customer_identity");
             entity.Property(user => user.IsActive).HasDefaultValue(true);
             entity.HasIndex(user => user.NormalizedEmail).IsUnique().HasFilter("[NormalizedEmail] IS NOT NULL");
+            entity.Property(user => user.NormalizedPhone).HasMaxLength(15);
+            entity.HasIndex(user => user.NormalizedPhone).IsUnique().HasFilter("[NormalizedPhone] IS NOT NULL");
         });
         builder.Entity<IdentityUserClaim<Guid>>().ToTable("UserClaims", "customer_identity");
         builder.Entity<IdentityUserLogin<Guid>>(entity =>
@@ -30,6 +32,18 @@ public sealed class CustomerIdentityDbContext(DbContextOptions<CustomerIdentityD
             entity.ToTable("UserTokens", "customer_identity");
             entity.Property(token => token.LoginProvider).HasMaxLength(128);
             entity.Property(token => token.Name).HasMaxLength(128);
+        });
+        builder.Entity<CustomerProfileDocument>(entity =>
+        {
+            entity.ToTable("ProfileDocuments", "customer_identity");
+            entity.HasKey(document => document.Id);
+            entity.Property(document => document.Kind).HasMaxLength(24).IsRequired();
+            entity.Property(document => document.StorageKey).HasMaxLength(300).IsRequired();
+            entity.Property(document => document.MediaType).HasMaxLength(100).IsRequired();
+            entity.Property(document => document.State).HasMaxLength(16).IsRequired();
+            entity.HasIndex(document => document.StorageKey).IsUnique();
+            entity.HasIndex(document => new { document.CustomerId, document.Kind }).IsUnique().HasFilter("[State] = 'Active'");
+            entity.HasIndex(document => document.State);
         });
     }
 }

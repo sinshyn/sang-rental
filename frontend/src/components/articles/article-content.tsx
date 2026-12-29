@@ -29,7 +29,7 @@ export function ArticleContent({ content, label }: { content: string; label: str
 
   const baseLevel = Math.min(...headings.map(heading => heading.level));
   return <>
-    {headings.length > 0 && <nav aria-label={label} className="mt-8 w-full max-w-md rounded-xl border border-[#b3dce5] bg-[#f2fafb] p-3">
+    {headings.length > 0 && <nav aria-label={label} className="mt-8 w-full max-w-2xl rounded-xl border border-[#b3dce5] bg-[#f2fafb] p-3">
       <button type="button" aria-expanded={open} aria-controls={contentsId} onClick={() => setOpen(value => !value)} className="flex min-h-8 w-full items-center justify-between gap-4 text-left text-sm font-bold text-[#123c50] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#087ea4]">
         {label}<FontAwesomeIcon icon={faChevronDown} aria-hidden="true" className={`h-3 w-3 transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-180" : ""}`} />
       </button>

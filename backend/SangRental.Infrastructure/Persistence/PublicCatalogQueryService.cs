@@ -43,7 +43,7 @@ public sealed class PublicCatalogQueryService(SangRentalDbContext db)
         return new PublicCatalogModelDetail(row.ModelCode, row.DisplayName, row.Summary, CatalogRichText.ForPublic(row.Description),
             row.SeoTitle, row.SeoDescription, row.Family,
             new PublicCatalogCategory(row.CategoryCode, row.CategoryName, row.Family),
-            new PublicCatalogBrand(row.BrandCode, BrandName.Format(row.BrandName)), row.IsFeatured,
+            new PublicCatalogBrand(row.BrandCode, BrandName.Format(row.BrandName), row.BrandLogoUrl), row.IsFeatured,
             modelImages.Take(20).Select(x => ToImage(x, row.DisplayName)).ToList(), FormatRate(rate));
     }
 
@@ -85,7 +85,7 @@ public sealed class PublicCatalogQueryService(SangRentalDbContext db)
                     select new PublicModelRow { ModelId = model.Id, ModelCode = model.Code, DisplayName = modelTranslation.DisplayName,
                         Summary = modelTranslation.Summary, Description = modelTranslation.Description, SeoTitle = modelTranslation.SeoTitle,
                         SeoDescription = modelTranslation.SeoDescription, CategoryCode = category.Code, CategoryName = categoryTranslation.Name,
-                        Family = category.VehicleFamilyCode, BrandCode = brand.Code, BrandName = brand.DisplayName,
+                        Family = category.VehicleFamilyCode, BrandCode = brand.Code, BrandName = brand.DisplayName, BrandLogoUrl = brand.LogoUrl,
                         IsFeatured = model.IsFeatured, ModelDisplayOrder = model.DisplayOrder };
         return query;
     }
@@ -129,6 +129,7 @@ public sealed class PublicCatalogQueryService(SangRentalDbContext db)
         public string Family { get; init; } = "";
         public string BrandCode { get; init; } = "";
         public string BrandName { get; init; } = "";
+        public string? BrandLogoUrl { get; init; }
         public bool IsFeatured { get; init; }
         public int ModelDisplayOrder { get; init; }
     }

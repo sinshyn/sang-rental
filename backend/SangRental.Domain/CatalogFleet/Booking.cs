@@ -11,6 +11,7 @@ public sealed class Booking
     public string CustomerName { get; set; } = null!;
     public string Phone { get; set; } = null!;
     public string? Email { get; set; }
+    public byte[]? ProtectedIdentityNumber { get; set; }
     public string? CustomerNote { get; set; }
     public DateOnly? DateOfBirth { get; set; }
     public string PickupLocation { get; set; } = null!;

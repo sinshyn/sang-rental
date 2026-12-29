@@ -1,5 +1,7 @@
 {
   "vi": {
+    "offerImageOneAlt": "Ưu đãi thuê xe thứ nhất",
+    "offerImageTwoAlt": "Ưu đãi thuê xe thứ hai",
     "eyebrow": "Ưu đãi đặc quyền tại SangRental",
     "title": "Thuê dài ngày cho hành trình của bạn",
     "description": "Áp dụng tự động khi đặt xe online, giúp bạn tiết kiệm chi phí tối đa cho hành trình khám phá Đà Nẵng và các điểm đến lân cận.",
@@ -33,12 +35,9 @@
     "supportBadge": "Luôn sẵn sàng",
     "supportTitle": "Hỗ trợ 24/7",
     "supportDescription": "Đồng hành và xử lý sự cố nhanh chóng trong suốt hành trình.",
-    "heroLineOne": "Thuê càng dài ngày,",
-    "heroLineTwo": "Ưu đãi càng lớn!",
     "discountLabel": "Giảm ngay",
     "longDiscountLabel": "Giảm tới",
     "sampleDiscount": "Mức giảm mẫu",
-    "illustrationNotice": "Nội dung ưu đãi minh họa. Giá và ưu đãi áp dụng được xác nhận tại bước báo giá.",
     "bestOffer": "Ưu đãi tốt nhất",
     "shortDetails": [
       "Tiết kiệm chi phí cho chuyến đi ngắn ngày.",

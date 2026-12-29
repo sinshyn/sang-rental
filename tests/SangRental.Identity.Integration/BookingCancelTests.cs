@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using SangRental.Domain.CatalogFleet;
 using SangRental.Infrastructure.Persistence;
+using SangRental.Infrastructure.Security;
 
 internal static partial class IdentityIntegrationRunner
 {
@@ -36,6 +37,12 @@ internal static partial class IdentityIntegrationRunner
             services.AddAuthentication(o => { o.DefaultAuthenticateScheme = "CancelStaff"; o.DefaultChallengeScheme = "CancelStaff"; })
                 .AddScheme<AuthenticationSchemeOptions, BookingStaffTestHandler>("CancelStaff", _ => { })));
         using var admin = Client(app); using var staff = Client(staffApp);
+        await using var grantedApp = app.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.AddAuthentication(o => { o.DefaultAuthenticateScheme = "CancelPage"; o.DefaultChallengeScheme = "CancelPage"; })
+                .AddScheme<AuthenticationSchemeOptions, PageGuardHandler>("CancelPage", _ => { })));
+        using var grantedStaff = Client(grantedApp);
+        grantedStaff.DefaultRequestHeaders.Add("X-Test-Role", "Staff");
+        grantedStaff.DefaultRequestHeaders.Add("X-Test-Permission", AdminIdentityServices.ManageOrders);
         var path = $"/api/admin/bookings/{bookingId}/cancel";
         using var denied = await SendAsync(staff, HttpMethod.Post, path, new { vehicleNotHandedOver = true });
         Check(denied.StatusCode == HttpStatusCode.Forbidden, "Staff cannot cancel booking");
@@ -43,6 +50,31 @@ internal static partial class IdentityIntegrationRunner
         Check(noCsrf.StatusCode == HttpStatusCode.BadRequest, "Cancel requires CSRF");
         using var noConfirmation = await SendAsync(admin, HttpMethod.Post, path, new { vehicleNotHandedOver = false });
         Check(noConfirmation.StatusCode == HttpStatusCode.BadRequest, "Cancel requires confirmation vehicle not handed over");
+        if (!paymentRace && !returnRace)
+        {
+            var handoverEventId = Guid.NewGuid();
+            await using (var setup = new SangRentalDbContext(options))
+            {
+                setup.Add(new CatalogFleetAuditEvent { Id = handoverEventId, EntityType = "Booking", EntityId = bookingId, ActionCode = "VehicleHandedOver", ActorReference = "handover-test", OccurredAtUtc = DateTime.UtcNow, CorrelationId = Guid.NewGuid() });
+                await setup.SaveChangesAsync();
+            }
+            try
+            {
+                using var afterHandover = await SendAsync(admin, HttpMethod.Post, path, new { vehicleNotHandedOver = true });
+                Check(afterHandover.StatusCode == HttpStatusCode.Conflict, "Cancellation is rejected after handover despite client confirmation");
+                await using var check = new SangRentalDbContext(options);
+                var reference = await check.Set<Booking>().Where(x => x.Id == bookingId).Select(x => x.PaymentReference).SingleAsync();
+                var list = await admin.GetFromJsonAsync<System.Text.Json.JsonElement>($"/api/admin/bookings?status=Handover&orderCode={Uri.EscapeDataString(reference)}");
+                Check(list.GetProperty("items").EnumerateArray().Any(x => x.GetProperty("id").GetGuid() == bookingId && x.GetProperty("handedOver").GetBoolean()), "Handover list includes recorded handover");
+                var confirmedList = await admin.GetFromJsonAsync<System.Text.Json.JsonElement>($"/api/admin/bookings?status=Confirmed&orderCode={Uri.EscapeDataString(reference)}");
+                Check(!confirmedList.GetProperty("items").EnumerateArray().Any(x => x.GetProperty("id").GetGuid() == bookingId), "Handed-over booking is excluded from confirmed filter");
+            }
+            finally
+            {
+                await using var cleanup = new SangRentalDbContext(options);
+                await cleanup.Set<CatalogFleetAuditEvent>().Where(x => x.Id == handoverEventId && x.EntityId == bookingId && x.ActorReference == "handover-test").ExecuteDeleteAsync();
+            }
+        }
         if (paymentRace)
         {
             step = "concurrent cancel and payment";
@@ -76,9 +108,9 @@ internal static partial class IdentityIntegrationRunner
             return;
         }
         step = "concurrent cancellation";
-        var responses = await Task.WhenAll(SendAsync(admin, HttpMethod.Post, path, new { vehicleNotHandedOver = true }),
+        var responses = await Task.WhenAll(SendAsync(grantedStaff, HttpMethod.Post, path, new { vehicleNotHandedOver = true }),
             SendAsync(admin, HttpMethod.Post, path, new { vehicleNotHandedOver = true }));
-        Check(responses.All(x => x.StatusCode == HttpStatusCode.NoContent), "Concurrent cancellation is idempotent");
+        Check(responses.All(x => x.StatusCode == HttpStatusCode.NoContent), "Concurrent cancellation by granted staff and admin is idempotent");
         foreach (var response in responses) response.Dispose();
         await using (var db = new SangRentalDbContext(options))
         {

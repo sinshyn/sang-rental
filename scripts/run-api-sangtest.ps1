@@ -19,6 +19,8 @@ $env:BookingDocuments__Enabled = 'true'
 $env:BookingDocuments__RetentionEnabled = 'true'
 $env:BookingDocuments__AdminUploadEnabled = 'true'
 $env:CompanySigning__Enabled = 'true'
+$env:Handover__Enabled = 'true'
+$env:Handover__ConfirmationEnabled = 'true'
 $env:Notifications__BookingEmailsEnabled = 'true'
 $env:Notifications__OutboxEnabled = 'true'
 $env:Notifications__PickupRemindersEnabled = 'true'
@@ -36,6 +38,8 @@ try {
     Remove-Item Env:BookingDocuments__RetentionEnabled -ErrorAction SilentlyContinue
     Remove-Item Env:BookingDocuments__AdminUploadEnabled -ErrorAction SilentlyContinue
     Remove-Item Env:CompanySigning__Enabled -ErrorAction SilentlyContinue
+    Remove-Item Env:Handover__Enabled -ErrorAction SilentlyContinue
+    Remove-Item Env:Handover__ConfirmationEnabled -ErrorAction SilentlyContinue
     Remove-Item Env:Notifications__BookingEmailsEnabled -ErrorAction SilentlyContinue
     Remove-Item Env:Notifications__OutboxEnabled -ErrorAction SilentlyContinue
     Remove-Item Env:Notifications__PickupRemindersEnabled -ErrorAction SilentlyContinue

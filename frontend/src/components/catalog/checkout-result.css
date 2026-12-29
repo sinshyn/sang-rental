@@ -484,6 +484,12 @@
     color: var(--error);
   }
 
+  .checkout-result-wrap .totals-row.due-at-pickup {
+    color: #138a49;
+    font-size: 1.125rem;
+    font-weight: 700;
+  }
+
   /* ---- Right panel (receipt style) ---- */
   .checkout-result-wrap .right-panel-outer {
     position: relative;
@@ -769,6 +775,7 @@
     }
   }
 /* Bố cục tương đương lưới Bootstrap và biến giao diện ngoài file mẫu. */
+.booking-page-shell:has(.checkout-result-wrap),
 main:has(.checkout-result-wrap) { background: #eef1f6; }
 .checkout-result-wrap {
   --surface: #f7faff;
@@ -788,6 +795,15 @@ main:has(.checkout-result-wrap) { background: #eef1f6; }
 .checkout-result-wrap .warning-icon { width: 72px; height: 72px; border-radius: 50%; background: #FFF7E6; color: #FA8C16; display: flex; align-items: center; justify-content: center; font-size: 34px; flex-shrink: 0; }
 .checkout-result-wrap .result-location-icon { color: rgb(239, 31, 8); }
 .checkout-result-wrap .result-section-icon { color: var(--brand); }
+.checkout-result-wrap .result-customer-icon { color: #7c3aed; }
+.checkout-result-wrap .result-car-icon { color: #0891b2; }
+.checkout-result-wrap .bank-info .info-row:nth-child(1) .info-icon { color: #2563eb; }
+.checkout-result-wrap .bank-info .info-row:nth-child(2) .info-icon { color: #7c3aed; }
+.checkout-result-wrap .bank-info .info-row:nth-child(3) .info-icon { color: #059669; }
+.checkout-result-wrap .bank-info .info-row:nth-child(4) .info-icon { color: #d97706; }
+.checkout-result-wrap .result-contact .info-row:nth-child(1) .info-icon { color: #db2777; }
+.checkout-result-wrap .result-contact .info-row:nth-child(2) .info-icon { color: #ea580c; }
+.checkout-result-wrap .result-contact .info-row:nth-child(3) .info-icon { color: #0d9488; }
 .checkout-result-wrap .result-contact { border: 1px solid var(--line); border-radius: 14px; padding: 2px 16px; }
 .checkout-result-wrap .result-contact .info-row { padding: 10px 0; }
 .checkout-result-wrap .result-vehicle { display: flex; align-items: center; gap: 14px; border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
@@ -802,9 +818,31 @@ main:has(.checkout-result-wrap) { background: #eef1f6; }
 .checkout-result-wrap .result-trip-time { margin-top: 3px; color: var(--ink); font-size: 0.88rem; font-weight: 700; }
 .checkout-result-wrap .result-trip-location { margin-top: 4px; color: #637087; font-size: 0.8rem; line-height: 1.45; overflow-wrap: anywhere; }
 .checkout-result-wrap .left-panel .totals-box { margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--line); }
-@keyframes checkout-hourglass { 0%, 100% { transform: rotate(0deg); } 20% { transform: rotate(-16deg); } 40% { transform: rotate(16deg); } 60% { transform: rotate(-10deg); } 80% { transform: rotate(10deg); } }
-@media (prefers-reduced-motion: no-preference) { .checkout-result-wrap .hourglass-icon { animation: checkout-hourglass 1.2s ease-in-out infinite; } }
 @media (max-width: 991.98px) { .checkout-result-wrap .checkout-result-grid { grid-template-columns: 1fr; } }
 @media (max-width: 480px) { .checkout-result-wrap .warning-icon { width: 70px; height: 55px; font-size: 28px; } }
 @media (max-width: 480px) { .checkout-result-wrap .result-trip { grid-template-columns: 1fr; } .checkout-result-wrap .result-contact .info-left { gap: 8px; } }
 .booking-success-popup{width:min(420px,calc(100% - 32px))!important;border-radius:22px!important;padding:22px 16px 20px!important;box-shadow:0 20px 60px #10243c35!important}.booking-success-popup .swal2-icon.swal2-success{background:#10b956;border:9px solid #d9f5e5;color:#fff;width:82px;height:82px;margin:0 auto 8px;box-shadow:0 8px 18px #10b95640}.booking-success-popup .swal2-success [class^=swal2-success-line]{background:#fff}.booking-success-popup .swal2-success .swal2-success-ring,.booking-success-popup .swal2-success .swal2-success-fix,.booking-success-popup .swal2-success [class^=swal2-success-circular-line]{display:none}.booking-success-popup .swal2-title{font-size:21px;font-weight:700;color:#172638}.booking-success-popup .swal2-html-container{margin:12px 8px 0;font-size:15px;line-height:1.5;color:#526175}.booking-success-actions{display:flex;flex-wrap:wrap;gap:12px;width:100%;margin:20px 0 0!important}.booking-success-view,.booking-success-continue{flex:1 1 160px;min-height:46px;margin:0!important;border-radius:24px!important;font-weight:700!important;font-size:14px!important}.booking-success-view{background:#0640a4!important;color:white!important}.booking-success-continue{border:1px solid #0640a4!important;background:white!important;color:#0640a4!important}.booking-success-view svg,.booking-success-continue svg{width:1em;height:1em;margin-right:5px;vertical-align:-.1em}.booking-success-popup .swal2-close{border-radius:50%;background:#eef3f7;color:#687b91;font-size:26px}
+
+.checkout-result-wrap .payment-success { padding: 8px 4px 6px; }
+.checkout-result-wrap .payment-success-check { display: grid; place-items: center; width: 84px; height: 84px; margin: 4px auto 24px; border-radius: 50%; background: #16b85a; color: white; font-size: 40px; box-shadow: 0 0 0 12px #dff8e9, 0 12px 24px #16b85a33; }
+.checkout-result-wrap .payment-success h2 { color: #12a451; text-align: center; font-size: clamp(1.2rem, 1.6vw, 1.65rem); font-weight: 800; padding-bottom: 16px; border-bottom: 1px dashed #a0ebba; }
+.checkout-result-wrap .payment-success-row { display: flex; align-items: center; gap: 14px; min-height: 71px; border-bottom: 1px solid #e4e9f0; }
+.checkout-result-wrap .payment-success-row strong { margin-left: auto; text-align: right; overflow-wrap: anywhere; color: #14243b; }
+.checkout-result-wrap .payment-success-row strong.payment-success-status { color: #0a9950; }
+.checkout-result-wrap .payment-success-row strong.payment-success-amount { color: #ed3448; }
+.checkout-result-wrap .payment-success-label { color: #78899f; }
+.checkout-result-wrap .payment-success-icon { display: grid; place-items: center; width: 42px; height: 42px; flex: none; border-radius: 12px; }
+.checkout-result-wrap .payment-success-icon-0 { color: #13a653; background: #ddf9e8; }
+.checkout-result-wrap .payment-success-icon-1 { color: #2563eb; background: #dceaff; }
+.checkout-result-wrap .payment-success-icon-2 { color: #813bff; background: #eee8ff; }
+.checkout-result-wrap .payment-success-icon-3 { color: #f26824; background: #ffecd7; }
+.checkout-result-wrap .payment-success-note { display: flex; align-items: center; gap: 14px; margin-top: 20px; padding: 18px; border: 1px solid #a7edc2; border-radius: 15px; color: #168344; background: #effcf3; }
+.checkout-result-wrap .payment-success-note > svg { box-sizing: content-box; flex: none; padding: 13px; border-radius: 50%; color: white; background: #16a34a; }
+.checkout-result-wrap .payment-success-note p { margin: 4px 0 0; font-size: .875rem; }
+
+@media (max-width: 575.98px) {
+  .checkout-result-wrap {
+    padding-left: 0;
+    padding-right: 0;
+  }
+}

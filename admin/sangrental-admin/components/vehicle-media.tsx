@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 /* eslint-disable @next/next/no-img-element */
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { apiRequest, ApiError } from "@/services/api-client";
@@ -16,6 +16,14 @@ export function VehicleMedia({ id, rowVersion, onUpdated }: { id: string; rowVer
   const [previewError, setPreviewError] = useState(false);
   const previewDialog = useRef<HTMLDialogElement>(null);
   const lock = useRef(false);
+  const target = () => document.getElementById("vehicle-media-management") ?? undefined;
+  const notification = {
+    confirm: (text: string) => NotificationService.confirm(text, target()),
+    success: (text: string) => NotificationService.success(text, target()),
+    error: (text: string) => NotificationService.error(text, target()),
+    warning: (text: string) => NotificationService.warning(text, target()),
+    info: (text: string) => NotificationService.info(text, target()),
+  };
   const pendingKey = `vehicle-media-pending-${id}`;
   const endpoint = `/api/admin/fleet/intake/vehicles/${id}/media`;
   useEffect(() => { const dialog = previewDialog.current; if (!dialog) return; if (preview && !dialog.open) dialog.showModal(); else if (!preview && dialog.open) dialog.close(); }, [preview]);
@@ -28,8 +36,8 @@ export function VehicleMedia({ id, rowVersion, onUpdated }: { id: string; rowVer
     const form = event.currentTarget;
     const file = new FormData(form).get("file");
     if (!(file instanceof File) || !file.size) return;
-    if (file.size > 10 * 1024 * 1024) { form.reset(); await NotificationService.error("Mỗi ảnh không được quá 10 MB."); return; }
-    if (action !== "photo" && !await NotificationService.confirm(action === "primary" ? "Thay ảnh đại diện? Ảnh cũ sẽ được lưu trong lịch sử." : "Thay giấy đăng ký xe? Bản cũ sẽ được lưu trong lịch sử.")) { form.reset(); return; }
+    if (file.size > 10 * 1024 * 1024) { form.reset(); await notification.error("Mỗi ảnh không được quá 10 MB."); return; }
+    if (action !== "photo" && !await notification.confirm(action === "primary" ? "Thay ảnh đại diện? Ảnh cũ sẽ được lưu trong lịch sử." : "Thay giấy đăng ký xe? Bản cũ sẽ được lưu trong lịch sử.")) { form.reset(); return; }
     if (lock.current || sessionStorage.getItem(pendingKey)) return;
     const requestId = crypto.randomUUID();
     const body = new FormData(); body.set("file", file); body.set("requestId", requestId);
@@ -37,19 +45,19 @@ export function VehicleMedia({ id, rowVersion, onUpdated }: { id: string; rowVer
     try {
       await apiRequest(`${endpoint}/${action}`, { method: "POST", headers: { "If-Match": `"${rowVersion}"` }, body });
       sessionStorage.removeItem(pendingKey); setPending(null); form.reset();
-      try { await reload(); await NotificationService.success("Đã cập nhật tệp."); }
-      catch { setError(true); await NotificationService.warning("Tệp đã được lưu nhưng không tải lại được trang. Vui lòng tải lại trước khi tiếp tục."); }
+      try { await reload(); await notification.success("Đã cập nhật tệp."); }
+      catch { setError(true); await notification.warning("Tệp đã được lưu nhưng không tải lại được trang. Vui lòng tải lại trước khi tiếp tục."); }
     } catch (error) {
-      if (error instanceof ApiError && [400, 401, 403, 409, 412, 413, 428].includes(error.status)) { sessionStorage.removeItem(pendingKey); setPending(null); form.reset(); await NotificationService.error("Không thể cập nhật. Kiểm tra ảnh, quyền hoặc tải lại trang nếu dữ liệu đã thay đổi."); }
-      else await NotificationService.error("Chưa xác nhận được kết quả. Hãy kiểm tra lại trước khi gửi yêu cầu khác.");
+      if (error instanceof ApiError && [400, 401, 403, 409, 412, 413, 428].includes(error.status)) { sessionStorage.removeItem(pendingKey); setPending(null); form.reset(); await notification.error("Không thể cập nhật. Kiểm tra ảnh, quyền hoặc tải lại trang nếu dữ liệu đã thay đổi."); }
+      else await notification.error("Chưa xác nhận được kết quả. Hãy kiểm tra lại trước khi gửi yêu cầu khác.");
     } finally { lock.current = false; setBusy(false); }
   }
   async function retire(media: Media) {
-    if (lock.current || pending || sessionStorage.getItem(pendingKey) || !await NotificationService.confirm("Xóa ảnh bổ sung khỏi danh sách? Ảnh cũ sẽ được lưu trong lịch sử.")) return;
+    if (lock.current || pending || sessionStorage.getItem(pendingKey) || !await notification.confirm("Xóa ảnh bổ sung khỏi danh sách? Ảnh cũ sẽ được lưu trong lịch sử.")) return;
     if (lock.current) return;
     lock.current = true; setBusy(true);
-    try { await apiRequest(`${endpoint}/${media.id}`, { method: "DELETE", headers: { "If-Match": `"${rowVersion}"` } }); await reload(); await NotificationService.success("Đã xóa ảnh khỏi danh sách."); }
-    catch { await NotificationService.error("Chưa thể xác nhận kết quả. Hãy tải lại trang và kiểm tra trước khi thử lại."); }
+    try { await apiRequest(`${endpoint}/${media.id}`, { method: "DELETE", headers: { "If-Match": `"${rowVersion}"` } }); await reload(); await notification.success("Đã xóa ảnh khỏi danh sách."); }
+    catch { await notification.error("Chưa thể xác nhận kết quả. Hãy tải lại trang và kiểm tra trước khi thử lại."); }
     finally { lock.current = false; setBusy(false); }
   }
   const primary = items?.find(item => item.kind === "VehiclePhoto" && item.isPrimary);
@@ -58,7 +66,7 @@ export function VehicleMedia({ id, rowVersion, onUpdated }: { id: string; rowVer
   if (error) return <Card><CardContent><p role="alert" className="text-sm text-destructive">Không tải được ảnh và giấy đăng ký xe.</p></CardContent></Card>;
   if (!items) return <Card><CardContent><p className="text-sm text-muted-foreground">Đang tải ảnh và giấy đăng ký xe...</p></CardContent></Card>;
   return <div className="space-y-5">
-    {pending && <div role="alert" className="rounded-lg border border-amber-400 bg-amber-50 p-4 text-sm text-amber-900">Yêu cầu tải tệp trước chưa được xác nhận. Hãy kiểm tra ảnh hoặc giấy đăng ký đã lưu trước khi tiếp tục. <button type="button" className="underline" onClick={() => { void (async () => { try { const current = await reload(); if (current.some(item => item.id === pending)) { sessionStorage.removeItem(pendingKey); setPending(null); await NotificationService.success("Tệp đã được lưu."); } else await NotificationService.info("Chưa tìm thấy tệp trong danh sách hiện tại. Hãy xác minh kết quả trước khi cho phép gửi yêu cầu mới."); } catch { await NotificationService.error("Không kiểm tra được. Vui lòng thử lại sau."); } })(); }}>Kiểm tra kết quả</button>. <button type="button" className="underline" onClick={() => { void (async () => { if (await NotificationService.confirm("Chỉ tiếp tục khi bạn đã xác minh yêu cầu trước không còn xử lý. Cho phép gửi yêu cầu mới?")) { sessionStorage.removeItem(pendingKey); setPending(null); } })(); }}>Cho phép gửi yêu cầu mới</button>.</div>}
+    {pending && <div role="alert" className="rounded-lg border border-amber-400 bg-amber-50 p-4 text-sm text-amber-900">Yêu cầu tải tệp trước chưa được xác nhận. Hãy kiểm tra ảnh hoặc giấy đăng ký đã lưu trước khi tiếp tục. <button type="button" className="underline" onClick={() => { void (async () => { try { const current = await reload(); if (current.some(item => item.id === pending)) { sessionStorage.removeItem(pendingKey); setPending(null); await notification.success("Tệp đã được lưu."); } else await notification.info("Chưa tìm thấy tệp trong danh sách hiện tại. Hãy xác minh kết quả trước khi cho phép gửi yêu cầu mới."); } catch { await notification.error("Không kiểm tra được. Vui lòng thử lại sau."); } })(); }}>Kiểm tra kết quả</button>. <button type="button" className="underline" onClick={() => { void (async () => { if (await notification.confirm("Chỉ tiếp tục khi bạn đã xác minh yêu cầu trước không còn xử lý. Cho phép gửi yêu cầu mới?")) { sessionStorage.removeItem(pendingKey); setPending(null); } })(); }}>Cho phép gửi yêu cầu mới</button>.</div>}
     <Card><CardContent><section aria-labelledby="vehicle-primary-photo"><h2 id="vehicle-primary-photo" className="text-base font-semibold">Ảnh đại diện</h2><p className="mt-1 text-sm text-muted-foreground">Ảnh chính của xe vật lý.</p>
       {primary ? <button type="button" aria-label="Xem ảnh đại diện xe" onClick={() => openPreview(primary.id, "Ảnh đại diện xe")} className="mt-4 block aspect-[4/3] w-full max-w-sm overflow-hidden rounded-lg border border-border bg-muted focus-visible:outline-2 focus-visible:outline-primary"><img src={`${endpoint}/${primary.id}`} alt="Ảnh đại diện xe" className="h-full w-full object-cover" /></button> : <p className="mt-4 rounded-lg bg-muted/50 p-4 text-sm text-muted-foreground">Chưa có ảnh đại diện.</p>}
       <UploadForm label="Chọn ảnh đại diện" submitLabel="Thay ảnh đại diện" disabled={busy || !!pending} onSubmit={event => void upload(event, "primary")} />

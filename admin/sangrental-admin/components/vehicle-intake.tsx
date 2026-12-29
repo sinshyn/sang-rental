@@ -143,7 +143,7 @@ export function VehicleIntake() {
             </div>
           </div>
         </div>
-      </div><InsuranceDatePicker />{model?.vehicleFamilyCode === "Car" && <Input label="Hạn đăng kiểm" type="date" name="inspection" className="h-11 min-w-0 cursor-pointer bg-background px-4 text-foreground [color-scheme:light] dark:[color-scheme:dark] [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-60 [&::-webkit-calendar-picker-indicator]:hover:opacity-100" />}</div></CardContent></Card>
+      </div><InsuranceDatePicker />{model?.vehicleFamilyCode === "Car" && <InsuranceDatePicker name="inspection" label="Hạn đăng kiểm" />}</div></CardContent></Card>
     </div><div className="space-y-5"><Card><CardHeader><CardTitle>Hình ảnh xe thực tế</CardTitle></CardHeader><CardContent><div className="space-y-4"><p className="text-sm text-muted-foreground">Tối đa 10 ảnh, mỗi ảnh không quá 10 MB (JPG, PNG, WebP, GIF, BMP)</p><ModelImagePicker disabled={busy} accept="image/*" /></div>
     </CardContent></Card><Card><CardHeader><CardTitle>Thông tin bổ sung</CardTitle></CardHeader><CardContent><label className="block text-sm" htmlFor="vehicle-notes">Ghi chú</label><textarea id="vehicle-notes" name="notes" maxLength={5000} rows={5} className="mt-2 w-full rounded-lg border border-input bg-transparent p-3 text-sm" /></CardContent></Card></div></div>
       <div className="flex justify-end gap-3"><Link href="/fleet" className="rounded-lg border border-border px-4 py-2 text-sm">Hủy</Link><Button type="submit" isLoading={busy} disabled={busy || !!pending || !model?.vehicleFamilyCode}>Lưu xe</Button></div>

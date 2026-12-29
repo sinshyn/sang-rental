@@ -1,13 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect } from "react";
 import type { ReactNode } from "react";
 import messages from "@/messages/booking.json";
 import { HomeHeader } from "@/components/home/home-header";
 
 export function SiteChrome({ children, footer, logoUrl }: { children: ReactNode; footer: ReactNode; logoUrl: string }) {
   const pathname = usePathname();
+  const router = useRouter();
+  useEffect(() => {
+    const events = new EventSource("/api/home-featured/events");
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    events.onmessage = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        window.dispatchEvent(new Event("sangrental:site-changed"));
+        router.refresh();
+      }, 150);
+    };
+    return () => { clearTimeout(timer); events.close(); };
+  }, [router]);
   const booking = pathname.startsWith("/dat-xe/");
   if (!booking) return <><HomeHeader logoUrl={logoUrl} />{children}{footer}</>;
   const t = messages.vi;

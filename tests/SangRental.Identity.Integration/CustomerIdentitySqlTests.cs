@@ -77,7 +77,7 @@ internal static partial class IdentityIntegrationRunner
         }
         var initialIds = (await scope.ServiceProvider.GetRequiredService<SangRentalDbContext>().Set<NotificationOutbox>()
             .AsNoTracking().Select(x => x.Id).ToListAsync()).ToHashSet();
-        var suffix = Guid.NewGuid().ToString("N"); var username = "test" + suffix; var email = username + "@example.invalid";
+        var suffix = Guid.NewGuid().ToString("N"); var username = "test" + suffix; var email = username + "@example.invalid"; var phone = "0" + System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000000, 999999999).ToString();
         async Task<List<Guid>> FindTestMessagesAsync()
         {
             var rows = await scope.ServiceProvider.GetRequiredService<SangRentalDbContext>().Set<NotificationOutbox>().AsNoTracking()
@@ -99,8 +99,8 @@ internal static partial class IdentityIntegrationRunner
             using var competingScope = provider.CreateScope();
             var competingRegistration = competingScope.ServiceProvider.GetRequiredService<CustomerRegistrationService>();
             var results = await Task.WhenAll(
-                registration.RegisterAsync(username, email, "TestPassword!123", CancellationToken.None),
-                competingRegistration.RegisterAsync(username, email, "TestPassword!123", CancellationToken.None));
+                registration.RegisterAsync(username, email, "TestPassword!123", phone, CancellationToken.None),
+                competingRegistration.RegisterAsync(username, email, "TestPassword!123", phone, CancellationToken.None));
             if (results.Count(x => x.Succeeded) != 1 || results.Count(x => !x.Succeeded) != 1)
                 throw new InvalidOperationException("Concurrent duplicate registration was not rejected.");
             var user = await manager.FindByNameAsync(username) ?? throw new InvalidOperationException("Test user missing.");
