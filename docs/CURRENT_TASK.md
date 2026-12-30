@@ -4555,3 +4555,61 @@
 - Trạng thái: BLOCKED. Theo đồng ý của người dùng, Azure portal báo khởi động lại sangrental-web thành công. Sau đó trang admin trả Session verification unavailable; yêu cầu trực tiếp đến API từ máy hết thời gian và không nhận HTTP status. Chưa thể xác minh ảnh hoặc in sau restart.
 - Azure portal hiển thị Running nhưng chưa chứng minh API phục vụ request. Kudu mở trang nhưng danh sách và console chưa tải đầy đủ; chưa xác định nguyên nhân hay phục hồi xác thực. Không sửa code, dữ liệu, package, cấu hình hoặc khóa.
 - Tiếp theo: kiểm tra tính sẵn sàng API, nhật ký khởi động/ứng dụng và kết nối Azure; khôi phục phục vụ request trước khi xác minh lại ảnh, receipt, chữ ký và in đơn.
+
+## Kiểm tra lỗi đăng nhập khách — 30/12/2026
+- Trạng thái: BLOCKED. Thông báo loginFailed là thông báo chung; chưa có response cụ thể của lần đăng nhập và chưa kết luận sai thông tin.
+- Kiểm tra GET /auth/csrf trực tiếp API Azure: kết nối hết thời gian 8 giây, không nhận HTTP status. Sau restart trước đó admin cũng báo Session verification unavailable. Azure portal báo Running nhưng chưa xác nhận API hoạt động; Kudu chưa tải console; Azure Diagnostics chưa cung cấp nguyên nhân tức thời. Có khả năng sự cố API liên quan nhưng chưa chứng minh đây là nguyên nhân lần đăng nhập cụ thể.
+- Không thử mật khẩu, không thay đổi tài khoản, code, package hoặc cấu hình. Tiếp theo: lấy log khởi động và response đăng nhập thực tế, khôi phục kết nối API, kiểm thử đăng nhập và ảnh in.
+
+## Kiểm tra lại đăng nhập — 30/12/2026
+- Trạng thái: BLOCKED. Trên trình duyệt, GET /api/customer/csrf qua frontend production đã trả JSON chứa request token; chứng minh tuyến frontend tới API hoạt động tại thời điểm kiểm tra. Kiểm tra curl từ máy tới cả Vercel và Azure đều timeout nên không thể lấy đó làm bằng chứng Azure ngừng hoạt động. Đính chính nhận định trước: chưa xác định nguyên nhân lỗi đăng nhập hoặc liên hệ với restart.
+- Form gộp lỗi HTTP và ngoại lệ thành cùng thông báo; chưa có HTTP response của lần login cụ thể, không biết tài khoản/mật khẩu và không tự thử. Kudu chưa tải console. Không sửa code, cấu hình, database hoặc package.
+- Bước tiếp theo: người dùng thử lại trên trang sau khi API đã phản hồi; nếu vẫn lỗi, ghi HTTP status của request login trong Network để phân biệt lỗi xác thực, CSRF và server, sau đó xử lý và kiểm thử.
+
+## Kiểm tra đăng nhập khách theo ảnh Network — 30/12/2026
+- Trạng thái: BLOCKED. Ảnh cho thấy POST login 401, POST google 400 và CSRF 200; session 401 khi chưa đăng nhập là hành vi bình thường. Không kết luận hai lỗi có cùng nguyên nhân.
+- Code trả 401 khi tên/mật khẩu không hợp lệ, tài khoản không hoạt động/bị khóa, bật 2FA hoặc một số bước xác thực thất bại; chưa xác minh trạng thái tài khoản production. Google trả 400 với nhiều mã, cần giá trị code trong Response để xác định hướng xử lý. Không thử mật khẩu, không thay đổi tài khoản hay cấu hình production.
+- Chưa sửa code hoặc chạy kiểm thử; không có đủ bằng chứng chọn bản sửa an toàn. Bước tiếp theo: nhận code từ response Google và xác nhận tài khoản đã được tạo/đăng nhập trên production, sau đó kiểm tra nguyên nhân tương ứng.
+
+## Xác minh thông tin bổ sung đăng nhập — 30/12/2026
+- Trạng thái: BLOCKED. Người dùng xác nhận Google trả code invalid và user1 được import từ local lên database server. Code invalid có thể do token/cấu hình, hoặc tài khoản Google liên kết không đủ điều kiện; 401 có nhiều nguyên nhân, chưa xác minh dữ liệu production.
+- Chạy `dotnet run --project tests/SangRental.Identity.Integration --no-restore -- --google-customer-token-only`: PASS chữ ký, audience, nonce, hết hạn và email verified với token giả lập; chưa kiểm tra token thật hoặc cấu hình production.
+- Chưa sửa code, package hay dữ liệu. Cần đối chiếu Google Client ID giữa Vercel và Azure và kiểm tra chỉ đọc trạng thái, password hash của tài khoản đích mà không tiết lộ hash/mật khẩu; chưa triển khai hoặc xác minh đăng nhập production.
+
+## Xác định thiếu cấu hình Google trên Azure — 30/12/2026
+- Trạng thái: BLOCKED. Người dùng xác nhận Vercel đã có CUSTOMER_GOOGLE_CLIENT_ID, Azure chưa có CustomerIdentity__GoogleClientId. Code verifier trả invalid ngay khi thiếu Client ID backend; đây là nguyên nhân trực tiếp của lỗi Google nếu cấu hình chạy thực tế đúng như xác nhận.
+- Chưa thay đổi production: trình duyệt kết nối tự động không khả dụng, chưa lấy được giá trị cấu hình; cần bổ sung cùng Client ID ở Azure và xác minh sau khi Azure áp dụng cấu hình. Việc lưu app settings có thể khởi động lại API. user1 401 chưa xác định, vẫn cần kết quả truy vấn trạng thái.
+- Không thay đổi code, package hay database; kiểm thử token giả lập PASS như ghi ở trên; chưa kiểm thử đăng nhập Google thật.
+
+## Kiểm tra lỗi tải giấy tờ sau tạo đơn — 30/12/2026
+- Trạng thái: BLOCKED. Đơn đã tạo nhưng frontend báo lỗi khi không có documentUploadToken, request upload thất bại hoặc có ngoại lệ. Chưa có status của request thực tế, chưa xác định nguyên nhân cụ thể.
+- Kiểm tra code: backend chỉ cấp token nếu BookingDocuments:Enabled và BookingDocuments:RetentionEnabled bật và hold còn hiệu lực; endpoint upload còn yêu cầu Media:Enabled, token hợp lệ và lưu trữ hoạt động. Request đi qua Vercel, mặc định giới hạn body 4.5 MB trong khi UI cho phép mỗi ảnh 10 MiB, có thể gây 413 tùy cấu hình; chưa chứng minh đó là lỗi hiện tại.
+- Chưa sửa code, package, cấu hình, database hoặc giấy tờ. Cần status booking-documents và kích thước ảnh, hoặc xác nhận không có request; kiểm tra cấu hình/log theo kết quả. Không tái tạo đơn thật hoặc ghi dữ liệu production.
+
+## Kiểm tra email đặt xe — 30/12/2026
+- Trạng thái: BLOCKED. Code chỉ đưa email đơn vào outbox khi booking được xác nhận thanh toán và phân bổ xe; tạo hold chưa gửi email xác nhận thanh toán. Chưa xác minh trạng thái đơn, cấu hình Azure, outbox hoặc nhật ký Brevo production.
+- Cấu hình cần có: Notifications:BookingEmailsEnabled, Notifications:OutboxEnabled, Brevo:ApiKey, Brevo:SenderEmail, Brevo:SenderName. Worker tắt khi OutboxEnabled false; sender kiểm tra API key và email/name. Kết quả Accepted chỉ là Brevo nhận yêu cầu, không chứng minh thư đã tới hộp thư.
+- Chưa sửa code, package, cấu hình hay dữ liệu và chưa gửi thư thử. Tiếp theo đối chiếu trạng thái đơn, sự hiện diện biến production, outbox và Brevo logs; không cung cấp secret hay dữ liệu khách.
+
+## Kiểm tra xác nhận thanh toán admin — 30/12/2026
+- Trạng thái: BLOCKED. Thông báo ảnh là lỗi chung khi request confirm-payment hoặc bước CSRF gặp lỗi; không chứng minh giao dịch chưa thành công. API trả 503 nếu ManualPayments:Enabled tắt/thiếu; các khả năng khác gồm quyền, CSRF, lỗi server hoặc mạng. Chưa có status/response thực tế và chưa kiểm tra trạng thái đơn production.
+- Không xác nhận thanh toán lại, không thay đổi code, cấu hình hay database. Cần tải lại danh sách kiểm tra trạng thái và lấy status request confirm-payment và csrf đã xảy ra, không gửi cookie/token; đối chiếu biến Azure trước khi kết luận. Không kích hoạt ManualPayments khi chưa xác minh quyền và đối soát thực tế.
+
+## Đối chiếu tên biến Azure — 30/12/2026
+- Đã so sánh danh sách tên App Service do người dùng cung cấp với code, chưa kiểm tra giá trị hiệu lực hay nguồn cấu hình khác. Danh sách không có BookingDocuments__RetentionEnabled: nếu không có ở nguồn khác, backend không cấp token/từ chối upload; bật biến còn khởi chạy worker xóa giấy tờ theo quy tắc retention trong code, cần duyệt chính sách và đánh giá dữ liệu trước khi thay đổi.
+- Các tên khác chưa thấy: Handover__ConfirmationEnabled, BookingReturns__Enabled, BookingDocuments__AdminUploadEnabled, CustomerIdentity__PasswordResetPage, Notifications__PickupRemindersEnabled; phụ thuộc chức năng muốn dùng. ConnectionStrings__SangRental có thể được cấu hình ở mục Connection strings hoặc nguồn khác. Chưa kiểm tra Vercel, giá trị hay tính kết nối, không thay đổi cấu hình hoặc dữ liệu.
+
+## Sửa đăng nhập admin lần đầu — 30/12/2026
+- Trạng thái: IN_PROGRESS. Sau POST đăng nhập, trang dùng router.replace rồi router.refresh; cần kiểm tra khả năng trạng thái điều hướng cũ khiến quay lại trang đăng nhập. Chưa có network trace production nên đây là giả thuyết, không khẳng định nguyên nhân duy nhất.
+- Phạm vi: điều hướng sau đăng nhập, giữ xác minh phiên/quyền phía server; kiểm thử bằng dữ liệu/API giả lập, không dùng tài khoản thật hoặc thay đổi DB.
+- Đã sửa trang login admin: sau POST thành công dùng điều hướng tài liệu mới tới /dashboard để server nhận cookie và kiểm tra quyền, tránh phụ thuộc router cache; giữ nguyên CSRF, cookie và kiểm tra session backend. Chưa chứng minh router cache là nguyên nhân thực tế production.
+- Kiểm thử: production build admin PASS (bao gồm TypeScript); ESLint file login PASS. Chrome headless với API và dashboard giả lập PASS sai mật khẩu không chuyển trang, login thành công nhận cookie và tạo một document navigation; server tạm 3189 đã dừng. Không xác minh cookie/session hoặc phân quyền với API Azure thật; không kiểm tra production sau triển khai.
+- Trạng thái IN_PROGRESS: chưa triển khai, cần kiểm tra lần đăng nhập đầu trên production và thu thập Network nếu còn lỗi; không thay đổi package hoặc database.
+- Triển khai Vercel 30/12: người dùng yêu cầu production. CLI đã xác thực tài khoản, project liên kết sangrental-admin; build trước đó PASS. Đã tạo bản source tách biệt từ HEAD và sửa login, không kèm file .env. Hai lần `vercel deploy --prod --yes` đều báo `fetch failed` ở bước Uploading, không nhận deployment URL. Sau lần đầu `vercel ls` xác nhận production vẫn là deployment cũ; sau lần hai chưa xác minh được trạng thái mới. Curl API Vercel timeout 10 giây; chưa xác định nguyên nhân mạng.
+- Trạng thái BLOCKED: không khẳng định đã phát hành; cần kiểm tra danh sách deployment sau lần hai và phục hồi kết nối tới Vercel trước khi thử lại. Không commit/push hay thay đổi cấu hình production.
+
+## Chuẩn hóa khoảng trắng đăng nhập/đăng ký — 30/12/2026
+- Trạng thái IN_PROGRESS: đã cắt khoảng trắng đầu/cuối username khách/admin khi rời ô và khi gửi; email, số điện thoại, identifier quên mật khẩu được cắt đầu/cuối; username đăng ký Google cũng cắt trước kiểm tra/gửi. Giữ nguyên mật khẩu, khoảng trắng bên trong và quy tắc tên hiện tại.
+- File: frontend/src/components/customer/customer-auth-form.tsx, google-sign-in.tsx; admin/sangrental-admin/app/(auth)/account/login/page.tsx; checkpoint. Không thêm package.
+- Kiểm thử thực tế: build production admin và frontend PASS (frontend build mặc định EPERM .next, build riêng NEXT_DIST_DIR PASS); ESLint các file sửa PASS; Chrome headless API giả lập PASS đăng nhập/đăng ký khách và đăng nhập admin, giữ khoảng trắng mật khẩu và khoảng trắng giữa tên admin. Chưa kiểm thử luồng Google trên browser và API thật. Server tạm 3189/3190 đã dừng, các file cấu hình do build tự sửa đã khôi phục.
+- Chưa triển khai production: lần triển khai Vercel trước bị fetch failed; cần khôi phục kết nối, triển khai admin theo yêu cầu trước và triển khai frontend theo quy trình đã duyệt, kiểm tra thực tế.

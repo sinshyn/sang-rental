@@ -59,10 +59,11 @@ export function GoogleSignIn({ clientId, onSignedIn }: { clientId: string; onSig
   async function complete(event: React.FormEvent) {
     event.preventDefault();
     if (busy) return;
-    if (!/^[a-z0-9]{1,256}$/.test(username)) { setError(labels.usernameInvalid); return; }
+    const normalizedUsername = username.trim();
+    if (!/^[a-z0-9]{1,256}$/.test(normalizedUsername)) { setError(labels.usernameInvalid); return; }
     setBusy(true); setError("");
     try {
-      const response = await fetch("/api/customer/auth/google", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrf }, body: JSON.stringify({ credential, username }) });
+      const response = await fetch("/api/customer/auth/google", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrf }, body: JSON.stringify({ credential, username: normalizedUsername }) });
       const result = await response.json() as { code: string };
       if (result.code === "signed_in") { dialog.current?.close(); onSignedIn(); }
       else setError(result.code === "username_invalid" ? labels.usernameInvalid : result.code === "username_duplicate" ? labels.googleUsernameDuplicate : result.code === "email_duplicate" ? labels.googleEmailDuplicate : labels.googleFailed);
@@ -78,7 +79,7 @@ export function GoogleSignIn({ clientId, onSignedIn }: { clientId: string; onSig
     {error && !credential && <p role="alert" className="text-sm text-red-700">{error}</p>}
     <dialog ref={dialog} onClose={() => { setCredential(""); setError(""); }} aria-labelledby="google-title" className="m-auto w-[min(90vw,420px)] rounded-3xl p-6 shadow-xl backdrop:bg-black/50">
       <form onSubmit={complete} className="space-y-4"><h2 id="google-title" className="text-center text-xl font-bold">{labels.googleTitle}</h2><p className="text-center text-sm">{labels.googleIntro}</p>
-        <label className="block space-y-1 text-sm"><span>{labels.username}</span><input autoFocus value={username} onChange={event => setUsername(event.target.value.replace(/[A-Z]/g, character => character.toLowerCase()))} autoCapitalize="none" maxLength={256} className="block w-full rounded-xl border border-[#bfc8cd] p-3" /></label>
+        <label className="block space-y-1 text-sm"><span>{labels.username}</span><input autoFocus value={username} onBlur={() => setUsername(current => current.trim())} onChange={event => setUsername(event.target.value.replace(/[A-Z]/g, character => character.toLowerCase()))} autoCapitalize="none" maxLength={256} className="block w-full rounded-xl border border-[#bfc8cd] p-3" /></label>
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         <div className="flex gap-3"><button type="button" onClick={() => dialog.current?.close()} className="flex-1 rounded-full border p-3">{labels.googleCancel}</button><button disabled={busy} className="flex-1 rounded-full bg-[#005267] p-3 text-white disabled:opacity-60">{busy ? labels.busy : labels.googleContinue}</button></div>
       </form>
