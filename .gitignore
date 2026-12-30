@@ -51,6 +51,7 @@ Thumbs.db
 
 # SQL Server local data and backups
 *.bak
+!/database/sangtest.bak
 *.trn
 *.mdf
 *.ldf
