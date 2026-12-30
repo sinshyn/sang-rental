@@ -4613,3 +4613,10 @@
 - File: frontend/src/components/customer/customer-auth-form.tsx, google-sign-in.tsx; admin/sangrental-admin/app/(auth)/account/login/page.tsx; checkpoint. Không thêm package.
 - Kiểm thử thực tế: build production admin và frontend PASS (frontend build mặc định EPERM .next, build riêng NEXT_DIST_DIR PASS); ESLint các file sửa PASS; Chrome headless API giả lập PASS đăng nhập/đăng ký khách và đăng nhập admin, giữ khoảng trắng mật khẩu và khoảng trắng giữa tên admin. Chưa kiểm thử luồng Google trên browser và API thật. Server tạm 3189/3190 đã dừng, các file cấu hình do build tự sửa đã khôi phục.
 - Chưa triển khai production: lần triển khai Vercel trước bị fetch failed; cần khôi phục kết nối, triển khai admin theo yêu cầu trước và triển khai frontend theo quy trình đã duyệt, kiểm tra thực tế.
+## Cập nhật README — 30/12/2026
+
+- Trạng thái: COMPLETED. Đối chiếu cấu trúc, chức năng, cấu hình chạy local và `.gitignore`; cập nhật README về website khách, Admin Next.js, API, database, proxy, kiểm tra và dữ liệu local.
+- File: `README.md`, `docs/CURRENT_TASK.md`. Không thêm package hoặc thay đổi code, database và cấu hình.
+- Kiểm tra: đối chiếu script, Caddyfile, `global.json`, package và đường dẫn tài liệu; `git diff --check` không báo lỗi whitespace; kiểm tra mẫu quy tắc ignore. Không khởi động ứng dụng hay kiểm thử end-to-end trong tác vụ tài liệu.
+- Blocker: không. Bước tiếp theo: cập nhật README khi cấu hình hoặc trạng thái chức năng thay đổi.
+

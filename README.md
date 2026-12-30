@@ -1,79 +1,134 @@
 # SangRental
 
-Website thuê xe máy và ô tô tại Đà Nẵng — Catalog/Fleet API và đăng nhập quản trị đang được triển khai, chưa production-ready.
 
-**Checkpoint 13/11/2026 — upload ảnh:** `/catalog` → **Quản lý ảnh** theo mẫu xe. Native multipart upload tạo ảnh nháp WebP (hoặc JPG cấu hình), mỗi lần upload một file GUID v7 mới dù trùng tên/nội dung; preview chỉ Admin/no-store. Có duyệt quyền sử dụng, chọn ảnh chính, ẩn/ngừng dùng, giữ blob cũ. URL ảnh công khai immutable/ETag chỉ hoạt động khi ảnh và model/category đủ trạng thái public; chưa có UI publish model/category. CCCD/GPLX/giấy tờ/handover tách primitive giữ nguyên byte/EXIF, lưu mã hóa private, chưa có UI/API hồ sơ khách. **33 media + 246 SQL integration + 36 guards + 15 JS + 18 smoke PASS**; không đổi DB. Chi tiết file/cách test/rollback tại [Changes/2026-11-13-upload-anh-guid-v7-cache.md](Changes/2026-11-13-upload-anh-guid-v7-cache.md). Các checkpoint dưới là lịch sử và được cập nhật bởi phần này.
 
-Ngày 08/11/2026: `SangRentalDb` đã có hai migration và 16 bảng Catalog/Fleet. Identity + cookie được chủ dự án duyệt; migration Identity chỉ áp dụng vào **SangRentalTestDb** để kiểm thử. SQL cho Development đang chờ review tại [ADMIN_IDENTITY_MIGRATION_REVIEW.sql](docs/ADMIN_IDENTITY_MIGRATION_REVIEW.sql).
+## Trải nghiệm trực tuyến
 
-- `backend/`: Domain, Application, Infrastructure, Api (.NET 10).
-- `frontend/`: Next.js App Router + TypeScript + Tailwind 4, cấu trúc chuẩn bị shadcn/ui.
-- `admin/SangRental.Admin/`: Blazor Web App Server, form đăng nhập Identity, dùng chung cookie với API.
-- `docs/`: nguồn v2.7 và tài liệu quản lý; `scripts/`: HTTP smoke tests.
+| Ứng dụng | Địa chỉ | Tài khoản | Mật khẩu |
+| --- | --- | --- | --- |
+| Website khách hàng | [sangrental.vercel.app](https://sangrental.vercel.app/) | `user1` | `sAng@123456789` |
+| Trang quản trị | [sangrental-admin.vercel.app](https://sangrental-admin.vercel.app/) | `admin` | `sAng11` |
+| Trang quản trị | [sangrental-admin.vercel.app](https://sangrental-admin.vercel.app/) | `nvgiaoxe` | `sAng@123456789` |
 
-Môi trường đã kiểm tra: SDK 10.0.203, host 10.0.7, Node 24.18.0, npm **11.16.0** (khác 11.6.0 dự kiến), Git 2.54.0.windows.1. Không tự đổi phiên bản công cụ trên máy.
+Backend: [sangrental-web-gsate0eefga9abcj.eastasia-01.azurewebsites.net](https://sangrental-web-gsate0eefga9abcj.eastasia-01.azurewebsites.net/).
 
-## Cài đặt và kiểm tra
+Các tài khoản trên được cung cấp để trải nghiệm và sẽ công khai nếu README được chia sẻ. Trạng thái hoạt động của các dịch vụ phụ thuộc vào môi trường triển khai.
+
+SangRental là website cho thuê xe máy và ô tô tại Đà Nẵng, gồm website khách hàng, trang quản trị và API dùng chung. Dự án đang phát triển; mức độ hoàn thiện và kiểm thử khác nhau theo từng chức năng, chưa coi toàn hệ thống là sẵn sàng production.
+
+## Website hoạt động như thế nào?
+
+- **Khách hàng:** xem trang chủ, danh sách và chi tiết mẫu xe, bài viết, ưu đãi, album và đánh giá; xem báo giá, gửi yêu cầu liên hệ và thực hiện các bước đặt xe trên giao diện. Khách chọn **mẫu xe**, không chọn biển số hoặc xe vật lý. Yêu cầu liên hệ chỉ tạo inquiry, không giữ xe hay thu tiền.
+- **Đặt xe:** hệ thống có các thành phần cho booking, thanh toán và giao nhận đang được phát triển. Booking giữ chỗ 15 phút; chỉ xác nhận khi backend đã xác minh khoản thanh toán cần thiết và phân bổ xe thành công. Không xem báo giá, yêu cầu liên hệ hay thao tác trên giao diện là xác nhận thanh toán hoặc đặt xe thành công.
+- **Quản trị:** đăng nhập qua HTTPS; quản lý danh mục, mẫu xe và ảnh, giá, voucher, kho xe và bảo trì. Menu còn có đơn đặt xe, đối soát, xe đang thuê, khách hàng, nhân viên, liên hệ, nội dung website và cài đặt. Việc xuất hiện trong menu không đồng nghĩa chức năng đã hoàn thiện hoặc được nghiệm thu đầy đủ.
+- **Dữ liệu:** API xử lý nghiệp vụ và quyền truy cập, lưu dữ liệu vào SQL Server; website và Admin gọi API. Một số chức năng cần cấu hình dịch vụ bên ngoài, dữ liệu phù hợp và các cờ tính năng. Xem [tiến độ](docs/PROJECT_STATUS.md) và [checkpoint](docs/CURRENT_TASK.md) để biết giới hạn đã ghi nhận; không xem kết quả kiểm thử cũ là kết quả hiện tại.
+
+## Cấu trúc
+
+| Đường dẫn | Vai trò |
+| --- | --- |
+| `frontend/` | Website khách hàng: Next.js, React, TypeScript, Tailwind CSS. |
+| `admin/sangrental-admin/` | Giao diện quản trị Next.js hiện sử dụng. |
+| `admin/SangRental.Admin/` | Admin Blazor cũ, giữ lại để tham khảo. |
+| `backend/` | ASP.NET Core API .NET 10 cùng Domain, Application và Infrastructure; EF Core và SQL Server. |
+| `tests/`, `scripts/` | Kiểm thử và công cụ phát triển. |
+| `docs/` | Đặc tả, kiến trúc, quyết định và tiến độ. |
+
+## Chuẩn bị môi trường
+
+Cần .NET SDK theo [global.json](global.json), Node.js 24.x, npm, SQL Server và Caddy cho HTTPS proxy. Có thể dùng Docker Desktop với [compose.yaml](compose.yaml): container SQL Server Developer chỉ mở `127.0.0.1:1436` và dùng volume `sangrental_sql_data`. Compose yêu cầu `MSSQL_SA_PASSWORD` trong môi trường hoặc file `.env` cục bộ. Bảo vệ mật khẩu và volume; không xóa volume nếu cần giữ dữ liệu.
+
+Chạy tại thư mục gốc trong PowerShell:
 
 ```powershell
 dotnet restore SangRental.slnx
 dotnet tool restore
 npm --prefix frontend ci
-npm --prefix frontend run lint
-node scripts/prepare-ui-assets.mjs
-dotnet build SangRental.slnx --no-restore
-node --test scripts/notifications.test.mjs scripts/ui-policy.test.mjs scripts/fleet-forms.test.mjs
-npm --prefix frontend run typecheck
-npm --prefix frontend run build
-node scripts/smoke.mjs
+npm --prefix admin/sangrental-admin ci
 ```
 
-## Chạy thử Identity và Swagger trên database test
+Cấu hình chuỗi kết nối API bằng .NET User Secrets hoặc biến môi trường. Tham khảo [backend/.env.example](backend/.env.example) và [frontend/.env.example](frontend/.env.example); file ví dụ backend không được .NET tự nạp. Script `scripts/set-database-secret.ps1` nhập mật khẩu ẩn và thiết lập kết nối `SangRentalDb` trên SQL local cổng 1436; kiểm tra database đích trước khi dùng. Không đưa mật khẩu vào lệnh hoặc file được Git theo dõi.
 
-**Checkpoint 12/11/2026:** Admin `/catalog` tạo/xem danh mục, hãng, mẫu nháp; `/fleet` tạo/xem xe và bảo trì/checklist. Trang chi tiết xe đã có **sửa hồ sơ, đổi mẫu gán có audit, đổi biển giữ lịch sử, kích hoạt nháp, ngừng/khôi phục khai thác**. Mọi thay đổi cần Admin, lý do và phiên bản dữ liệu; activate/restore cần xác nhận kiểm tra. SQL integration **200 checks + 36 guards PASS**, notification/policy/form **15/15**, HTTP smoke **16/16**, build .NET 0 warning/error; EF không có model changes. Không thêm package/migration. Xem [hợp đồng vòng đời xe](docs/FLEET_LIFECYCLE_CONTRACT.md).
+Database cần schema phù hợp với code. Kiểm tra database và migration trước khi vận hành; không tự áp migration vào database chưa được phép. Cờ `--test-database` trỏ tới `SangRentalAdminNextTest_20261206` trên SQL local, không phải `sangtest`; không tự giả định database đó đã được tạo hoặc có schema phù hợp.
 
-Chưa có publication/ảnh/thông số công khai hoặc booking. Browser visual/a11y/mobile và CI remote chưa xác minh. Chứng chỉ localhost vẫn chưa trusted theo kiểm tra phiên người dùng; chạy `dotnet dev-certs https --trust` trong terminal của bạn và chấp thuận chứng chỉ development trước khi đăng nhập. Không dùng HTTP để đăng nhập.
+Để dùng HTTPS local, thiết lập và tin cậy chứng chỉ development của API (`dotnet dev-certs https --trust`) và CA của Caddy theo môi trường của bạn. Không tắt kiểm tra chứng chỉ. Chi tiết tại [hướng dẫn Admin](admin/sangrental-admin/DEVELOPMENT.vi.md).
 
-Docker Desktop được khởi động lại ngày 12/11; container SangRental SQL local đã chạy và kiểm thử DB test đạt. Lint/typecheck/frontend build/audit online gần nhất ở checkpoint 11/11; phiên này không đổi frontend hoặc dependencies, không chạy lại các lệnh đó. Baseline vẫn chưa commit/push. Các lần SQL FAIL trước đây là lịch sử trong PROGRESS_LOG.
+## Chạy local
 
-Xem [hướng dẫn thử từng API](docs/TESTING_IDENTITY_CATALOG.md). Khởi tạo Admin test bằng terminal tương tác, mật khẩu nhập ẩn (không tài khoản mặc định):
+Chạy mỗi khối dưới đây trong một terminal riêng tại thư mục gốc. API phải kết nối được database đã chuẩn bị. Script API dưới đây dùng User Secrets, yêu cầu SQL local cổng 1436 và chuyển database sang **`sangtest`**; đồng thời bật nhiều cờ tính năng. Chỉ chạy khi đã xác nhận đúng database và cấu hình dịch vụ liên quan.
+
+**API:**
 
 ```powershell
-dotnet run --project backend/SangRental.Api --no-launch-profile -- --environment Development --test-database --provision-admin
+powershell -ExecutionPolicy Bypass -File .\scripts\run-api-sangtest.ps1
 ```
 
-Sau đó chạy hai terminal cùng hostname `localhost`:
+Hoặc dùng cấu hình kết nối API hiện có, không tự chuyển sang `sangtest`:
 
 ```powershell
-dotnet run --project backend/SangRental.Api --no-launch-profile -- --urls https://localhost:7100 --environment Development --test-database
-dotnet run --project admin/SangRental.Admin --no-launch-profile -- --urls https://localhost:7200 --environment Development --test-database
+dotnet run --project backend/SangRental.Api --no-launch-profile -- --urls https://localhost:7261 --environment Development
 ```
 
-Admin: `https://localhost:7200/account/login`; Swagger: `https://localhost:7100/swagger`. Cần development HTTPS certificate tin cậy; xem DEPLOYMENT. Cờ `--test-database` chỉ chuyển database sang SangRentalTestDb trên đúng SQL local, không tự migrate. Hai host đọc chung User Secrets Development. Không thêm `--test-database` khi muốn chạy Development thật sau review migration.
+API: https://localhost:7261; kiểm tra `/health/live`, `/health/ready` và `/openapi/v1.json`. Readiness không xác nhận toàn bộ migration hoặc chức năng nghiệp vụ.
 
-## Kiểm tra HTTP nền tảng và frontend
+**Website khách:**
 
 ```powershell
-dotnet run --project backend/SangRental.Api --no-launch-profile -- --urls http://localhost:5100 --environment Development
-dotnet run --project admin/SangRental.Admin --no-launch-profile -- --urls http://localhost:5200 --environment Development
+$env:API_BASE_URL = 'https://localhost:7261'
+$env:CATALOG_MEDIA_BASE_URL = 'https://localhost:7261'
+$env:NODE_USE_SYSTEM_CA = '1'
 npm --prefix frontend run dev -- --port 3000
 ```
 
-Frontend http://localhost:3000 còn là trang xem trước. API `/health/live`, `/health/ready`, `/openapi/v1.json`; admin `/account/login` và hai health endpoints tương tự. Live không phụ thuộc SQL; ready chỉ kiểm kết nối SQL, không bảo đảm Identity migration đã áp dụng. HTTP chỉ kiểm nền tảng, đăng nhập yêu cầu HTTPS. Chưa có booking/thanh toán hoặc dữ liệu khách.
-
-Ngày 10/11: smoke đã sửa và PASS 14/14 với connection rỗng/key directory riêng cho hai ứng dụng. SQL runners chưa xác minh lại được do SQL local TCP 1436 timeout. Theo dõi công việc hiện hành trong TASK_BOARD và bằng chứng theo ngày trong PROGRESS_LOG, không lấy kết quả lịch sử làm trạng thái runtime hôm nay.
-
-Kiểm thử SQL riêng (từ root, dùng SQL local và secret có sẵn):
+Website chạy tại http://localhost:3000. Các tính năng xác thực khách và liên kết trả về cần cấu hình bổ sung và HTTPS; proxy khách được cấu hình tại https://localhost:7448:
 
 ```powershell
-dotnet run --project tests/SangRental.Identity.Integration --no-build --no-restore
-dotnet run --project tests/SangRental.CatalogFleet.GuardSmoke --no-build --no-restore
+caddy run --config scripts/Caddyfile.customer-local
 ```
 
-Identity integration chỉ migrate/ghi SangRentalTestDb; giữ dữ liệu test và audit để xem, vô hiệu hóa các tài khoản sinh ngẫu nhiên khi kết thúc. GuardSmoke chỉ ghi trong transaction rồi rollback. Không có Drop/EnsureDeleted. Không coi `dotnet test` thay thế hai lệnh console này.
+**Admin Next.js:**
 
-SweetAlert2 là thư viện thông báo duy nhất, Font Awesome là thư viện icon chính. NotificationService frontend ở `frontend/src/lib/notification-service.ts`; Blazor ở `admin/SangRental.Admin/Services/NotificationService.cs`. Chỉ gọi sau interactive render, dùng translation keys. `loading()` trả token; truyền token đó vào `closeLoading(token)` để tránh đóng loading của tác vụ khác. Không có nút demo hoặc thông báo nghiệp vụ giả trên giao diện.
+```powershell
+$env:SANGRENTAL_API_ORIGIN = 'https://localhost:7261'
+$env:NODE_USE_SYSTEM_CA = '1'
+npm --prefix admin/sangrental-admin run dev -- --port 3001
+```
 
-[Design system Coastal Luxury](docs/DESIGN_SYSTEM.md) · [Phụ lục đối chiếu UI/UX với v2.7](docs/UIUX_V27_ADDENDUM.md).
+**Proxy Admin:**
 
-[Chạy và cấu hình DB](docs/DEPLOYMENT.md) · [Kết quả kiểm tra](docs/PROGRESS_LOG.md) · [Kiến trúc](docs/ARCHITECTURE.md) · [Vấn đề OPEN](docs/OPEN_QUESTIONS.md).
+```powershell
+$env:SANGRENTAL_ADMIN_HOST = 'localhost:7443'
+$env:SANGRENTAL_API_UPSTREAM = 'https://localhost:7261'
+$env:SANGRENTAL_NEXT_UPSTREAM = 'localhost:3001'
+caddy run --config admin/sangrental-admin/Caddyfile
+```
+
+Đăng nhập tại https://localhost:7443/account/login bằng tài khoản được cấp cho đúng database. Proxy định tuyến `/auth/*`, `/api/*`, `/media/*` đến API và các đường dẫn còn lại đến Admin. Cấu hình Caddy mẫu mặc định có admin API; khi chạy đồng thời hai tiến trình Caddy, kiểm tra cấu hình và cổng quản trị để tránh xung đột. Dừng từng tiến trình bằng `Ctrl+C` trong terminal tương ứng.
+
+## Kiểm tra
+
+Sau khi cài dependency, có thể kiểm tra phần mã đã thay đổi bằng các lệnh phù hợp:
+
+```powershell
+dotnet build SangRental.slnx --no-restore
+npm --prefix frontend run lint
+npm --prefix frontend run typecheck
+npm --prefix frontend run build
+npm --prefix admin/sangrental-admin run lint
+npm --prefix admin/sangrental-admin run build
+npm --prefix admin/sangrental-admin run typecheck
+```
+
+Các runner tích hợp trong `tests/` có thể ghi fixture hoặc audit vào database test. Đọc hướng dẫn và xác minh database đích trước khi chạy; xem [ma trận kiểm thử](docs/testing/TEST_MATRIX.md). Không dùng dữ liệu khách hàng thật cho kiểm thử.
+
+## Git và dữ liệu local
+
+[.gitignore](.gitignore) loại các thư mục build .NET/Next.js, `node_modules`, log, kết quả kiểm thử, `artifacts/`, cấu hình `.env` local, file database/backup, khóa riêng, `secrets.json` và thư mục `/private-media/`, `/private-documents/` ở gốc. Các file `.env.example` và `.env.*.example` được phép theo dõi, chỉ chứa giá trị mẫu không nhạy cảm.
+
+Quy tắc ignore không loại file đã được Git theo dõi trước đó; dùng `git status` và `git check-ignore -v <đường-dẫn>` để kiểm tra. Không coi `.gitignore` là cơ chế bảo vệ secrets hoặc sao lưu: cấu hình, media và dữ liệu bị ignore không tự có trên máy khác sau khi clone. Một số thư mục tạm khác cũng không mặc nhiên bị ignore; kiểm tra trước khi thêm file vào Git.
+
+## Tài liệu và ghi công
+
+Xem [mục lục tài liệu](docs/README.md), [kiến trúc](docs/architecture/ARCHITECTURE.md), [schema](docs/architecture/DATABASE_SCHEMA.md), [đặc tả](docs/specifications/SangRental_DacTa_ChiTiet_v2_7.md) và [quy chuẩn UI/UX](docs/specifications/SangRental_UIUX_SweetAlert2_FontAwesome_Standard.md).
+
+Admin Next.js sử dụng DropX Admin của [DataDropX](https://datadropx.net); xem [LICENSE](admin/sangrental-admin/LICENSE).
