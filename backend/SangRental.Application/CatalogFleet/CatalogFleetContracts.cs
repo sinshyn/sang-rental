@@ -52,7 +52,7 @@ public sealed record CategorySummary(Guid Id, string Code, string VehicleFamilyC
 public sealed record ChangeCatalogStatusRequest(string Status);
 public sealed record BrandSummary(Guid Id, string Code, string DisplayName, string RowVersion);
 public sealed record ModelSummary(Guid Id, string Code, string CommercialName, string Status, string RowVersion);
-public sealed record VehicleSummary(Guid Id, Guid ModelId, string AssetCode, string RecordLifecycle, string OperationalStatus, string RowVersion, Guid? PrimaryPhotoId, string? CurrentPlate, string? ColorName, bool RentalInProgress);
+public sealed record VehicleSummary(Guid Id, Guid ModelId, string AssetCode, string RecordLifecycle, string OperationalStatus, string RowVersion, Guid? PrimaryPhotoId, string? CurrentPlate, string? ColorName, bool RentalInProgress, bool ReturnDueSoon);
 public sealed record MaintenanceSummary(Guid Id, Guid VehicleId, DateTime ScheduledStartUtc, DateTime? ScheduledEndUtc,
     string Status, DateTime? ActualEndUtc, string RowVersion, string? Reason = null);
 public sealed record MaintenanceTaskSummary(Guid Id, string TitleVi, string Status, string RowVersion);

@@ -306,3 +306,8 @@ Bao gồm:
 - Blocker và bước tiếp theo nếu có.
 
 Phân biệt rõ đã triển khai, đã kiểm thử, mới lên kế hoạch và chưa xác minh.
+
+## 16. Dọn dẹp tệp tạm sau kiểm thử
+
+- Sau khi sửa lỗi hoặc kiểm thử hoàn tất, xóa log, thư mục build và các tệp tạm được tạo riêng cho công việc đó khi không còn cần thiết và không còn được sử dụng.
+- Giữ lại mã kiểm thử, fixture, dữ liệu và tài liệu có giá trị lâu dài; không xóa dữ liệu hoặc thay đổi của người dùng ngoài phạm vi được yêu cầu.

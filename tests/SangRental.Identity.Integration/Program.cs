@@ -941,6 +941,11 @@ internal static partial class IdentityIntegrationRunner
             try { await VerifyVehicleIntakeSqlAsync(); return 0; }
             catch (Exception e) { Console.Error.WriteLine($"FAIL vehicle intake SQL: {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
         }
+        if (args.Contains("--vehicle-primary-photo-sangtest"))
+        {
+            try { await VerifyBookingCreationAsync(primaryMediaOnly: true); return 0; }
+            catch (Exception e) { Console.Error.WriteLine($"FAIL primary photo SQL ({step}): {e.GetType().Name}: {(e is CheckFailedException ? e.Message : "see test setup")}"); return 1; }
+        }
         if (args.Contains("--vehicle-intake-validation-only"))
         {
             try { await VerifyVehicleIntakeValidationAsync(); return 0; }

@@ -57,7 +57,8 @@ export function HandoverSignaturePad({ label, onChange, disabled = false, compac
     if (changed.current || (compact && signed)) {
       const image = event.currentTarget.toDataURL("image/png");
       if (compact) {
-        timer.current = setTimeout(() => { setPreview(image); onChange(image); }, 2000);
+        onChange(image);
+        timer.current = setTimeout(() => setPreview(image), 2000);
       } else onChange(image);
     }
   }

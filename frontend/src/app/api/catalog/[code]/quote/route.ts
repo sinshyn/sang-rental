@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { fetchQuoteWithSessionFallback } from "@/lib/catalog/quote-fetch";
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
@@ -22,9 +23,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       if (new URL(request.url).protocol !== "https:" || new URL(base).protocol !== "https:") return new NextResponse(null, { status: 400, headers: { "Cache-Control": "no-store" } });
       headers.set("Cookie", customerCookie);
     }
-    const response = await fetch(`${base}/api/catalog/models/${encodeURIComponent(code)}/quote?${query}`, {
-      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(5000), headers,
-    });
+    const url = `${base}/api/catalog/models/${encodeURIComponent(code)}/quote?${query}`;
+    const response = await fetchQuoteWithSessionFallback(url, headers, !!customerCookie);
     const body = await response.text();
     return new NextResponse(body, { status: response.status, headers: { "Content-Type": response.headers.get("Content-Type") ?? "application/json", "Cache-Control": "no-store" } });
   } catch {

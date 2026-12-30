@@ -4,7 +4,8 @@ import type { BookingDocumentFiles } from "./booking-document-fields";
 export type BookingDraft = {
   pickup: string; dropoff: string; pickupLocation: string; returnLocation: string;
   customerName: string; identityNumber: string; email: string; phone: string; customerNote: string;
-  paymentChoice: string; files: BookingDocumentFiles;
+  paymentChoice: string; voucherCodes: string[]; files: BookingDocumentFiles;
+  vatRequested: boolean; vat: { companyName: string; taxCode: string; email: string; address: string };
 };
 let draft: BookingDraft | null = null;
 export function saveBookingDraft(value: BookingDraft) { draft = value; }

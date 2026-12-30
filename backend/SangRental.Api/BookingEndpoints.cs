@@ -19,7 +19,7 @@ public static class BookingEndpoints
 {
     public sealed record CreateBooking(Guid RequestId, string ModelCode, string CustomerName, string Phone, string Email,
         string PickupLocation, string ReturnLocation, DateTimeOffset Pickup, DateTimeOffset Return,
-        string PaymentChoice, string[]? VoucherCodes, DateOnly? DateOfBirth = null, bool StatusOnly = false, string? CustomerNote = null, string? IdentityNumber = null);
+        string PaymentChoice, string[]? VoucherCodes, DateOnly? DateOfBirth = null, bool StatusOnly = false, string? CustomerNote = null, string? IdentityNumber = null, BookingVatDetails? Vat = null);
     public sealed record CancelBooking(bool VehicleNotHandedOver);
     public sealed record ReconcileManualPayment(decimal VerifiedAmount);
     public sealed record MarkBookingListViewed(DateTimeOffset AsOfUtc);
@@ -225,7 +225,7 @@ public static class BookingEndpoints
             var p = page ?? 1; var size = pageSize ?? 15; search = search?.Trim(); orderCode = orderCode?.Trim(); plate = plate?.Trim();
             if (p is < 1 or > 100000 || size is not (15 or 25 or 50 or 100) || search?.Length > 150 || orderCode?.Length > 150 || plate?.Length > 32 || filter is not (null or "overdue" or "dueSoon")) return Results.BadRequest();
             var now = clock.GetUtcNow().UtcDateTime;
-            var dueSoon = now.AddDays(2);
+            var dueSoon = now.AddHours(24);
             var query = from booking in db.Set<Booking>().AsNoTracking()
                 join hold in db.Set<BookingHold>().AsNoTracking() on booking.HoldId equals hold.Id
                 join model in db.Set<VehicleModel>().AsNoTracking() on hold.VehicleModelId equals model.Id
@@ -237,12 +237,12 @@ public static class BookingEndpoints
                     licensePlate = db.Set<VehicleRegistration>().Where(r => r.PhysicalVehicleId == hold.PhysicalVehicleId && r.ValidFromUtc <= now && (r.ValidToUtc == null || r.ValidToUtc > now)).OrderByDescending(r => r.ValidFromUtc).Select(r => r.PlateDisplay).FirstOrDefault() };
             var total = await query.CountAsync(ct);
             var overdue = await query.CountAsync(x => x.ReturnUtc < now, ct);
-            var approaching = await query.CountAsync(x => x.ReturnUtc >= now && x.ReturnUtc <= dueSoon, ct);
+            var approaching = await query.CountAsync(x => x.ReturnUtc >= now && x.ReturnUtc < dueSoon, ct);
             if (!string.IsNullOrEmpty(search)) query = query.Where(x => x.CustomerName.Contains(search) || x.Phone.Contains(search) || x.PaymentReference.Contains(search) || x.licensePlate != null && x.licensePlate.Contains(search));
             if (!string.IsNullOrEmpty(orderCode)) query = query.Where(x => x.PaymentReference.Contains(orderCode));
             if (!string.IsNullOrEmpty(plate)) query = query.Where(x => x.licensePlate != null && x.licensePlate.Contains(plate));
             if (filter == "overdue") query = query.Where(x => x.ReturnUtc < now);
-            else if (filter == "dueSoon") query = query.Where(x => x.ReturnUtc >= now && x.ReturnUtc <= dueSoon);
+            else if (filter == "dueSoon") query = query.Where(x => x.ReturnUtc >= now && x.ReturnUtc < dueSoon);
             var rows = await query.OrderBy(x => x.ReturnUtc).ThenBy(x => x.Id).Skip((p - 1) * size).Take(size + 1).ToListAsync(ct);
             return Results.Ok(new { items = rows.Take(size), hasNext = rows.Count > size, total, overdue, dueSoon = approaching, nowUtc = now, columnFiltersSupported = true });
         }).RequireAuthorization(AdminIdentityServices.ViewRentals);
@@ -346,7 +346,7 @@ public static class BookingEndpoints
                 where booking.Id == bookingId
                 let onlinePaidAt = db.Set<SePayTransaction>().Where(t => t.BookingId == booking.Id && t.Disposition == "Confirmed").Min(t => (DateTime?)t.ReceivedAtUtc)
                 let manualPaidAt = db.Set<CatalogFleetAuditEvent>().Where(a => a.EntityType == "Booking" && a.EntityId == booking.Id && a.ActionCode == "ManualPaymentConfirmed").Min(a => (DateTime?)a.OccurredAtUtc)
-                select new { booking.Id, booking.CustomerName, booking.Phone, booking.Email, booking.DateOfBirth, booking.CustomerNote, booking.PickupLocation, booking.ReturnLocation,
+                select new { booking.Id, booking.CustomerName, booking.Phone, booking.Email, booking.DateOfBirth, booking.CustomerNote, booking.VatCompanyName, booking.VatTaxCode, booking.VatEmail, booking.VatAddress, booking.PickupLocation, booking.ReturnLocation,
                     booking.TotalAmount, booking.DailyRate, booking.ChargeableDays, booking.RentalAmount, booking.DiscountAmount, booking.DeliveryFee,
                     booking.DueNow, booking.DueAtPickup, booking.PaymentChoice, booking.PaymentReference, booking.CreatedAtUtc,
                     verifiedOnlineAmount = db.Set<SePayTransaction>().Where(t => t.BookingId == booking.Id && t.Disposition == "Confirmed").Sum(t => (decimal?)t.Amount) ?? 0m,
@@ -496,7 +496,8 @@ public static class BookingEndpoints
             if (await db.Set<CatalogFleetAuditEvent>().AnyAsync(a => a.EntityType == "Booking" && a.EntityId == bookingId && a.ActionCode == "VehicleReturned", ct))
                 return Results.NoContent();
             var now = clock.GetUtcNow().UtcDateTime;
-            if (hold.Status != "Confirmed" || hold.PickupUtc > now) return Results.Conflict(new { code = "booking.return_invalid" });
+            if (hold.Status != "Confirmed" || (hold.PickupUtc > now && !await db.Set<HandoverRecord>().AnyAsync(h => h.BookingId == bookingId, ct)))
+                return Results.Conflict(new { code = "booking.return_invalid" });
             await SqlApplicationLock.AcquireAsync(db, $"SangRental:Maintenance:Vehicle:{hold.PhysicalVehicleId}", ct);
             var vehicle = await db.Set<PhysicalVehicle>().SingleAsync(v => v.Id == hold.PhysicalVehicleId, ct);
             if (vehicle.OperationalStatus != "Ready" && vehicle.OperationalStatus != "ReturnInspection") return Results.Conflict(new { code = "vehicle.status_conflict" });
@@ -532,16 +533,18 @@ public static class BookingEndpoints
                 if (!auth.Succeeded || !Guid.TryParse(auth.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var id))
                     return Results.Unauthorized();
                 if (!context.Request.IsHttps) return Results.BadRequest();
+                context.User = auth.Principal!;
                 try { await context.RequestServices.GetRequiredService<IAntiforgery>().ValidateRequestAsync(context); }
                 catch (AntiforgeryValidationException) { return Results.BadRequest(); }
                 customerId = id;
             }
             if (!string.IsNullOrWhiteSpace(request.IdentityNumber) && !context.Request.IsHttps) return Results.BadRequest();
+            if (request.Vat is not null && !context.Request.IsHttps) return Results.BadRequest();
             if (!Enum.TryParse<BookingPaymentChoice>(request.PaymentChoice, false, out var choice)
                 || !Enum.IsDefined(choice)) return Results.BadRequest();
             var booking = await service.CreateAsync(new BookingCreationRequest(request.RequestId, request.ModelCode,
                 request.CustomerName, request.Phone, request.Email, request.PickupLocation, request.ReturnLocation,
-                request.Pickup, request.Return, choice, request.VoucherCodes ?? [], customerId, request.DateOfBirth, request.CustomerNote, request.IdentityNumber), ct, request.StatusOnly);
+                request.Pickup, request.Return, choice, request.VoucherCodes ?? [], customerId, request.DateOfBirth, request.CustomerNote, request.IdentityNumber, request.Vat), ct, request.StatusOnly);
             if (booking is null) return Results.Conflict(new { code = "booking.unavailable" });
             var hold = await db.Set<BookingHold>().AsNoTracking().SingleAsync(x => x.Id == booking.HoldId, ct);
             if (decimal.Truncate(booking.DueNow) != booking.DueNow) return Results.Problem(statusCode: 503, title: "Payment amount unavailable");
@@ -560,7 +563,7 @@ public static class BookingEndpoints
             var manualPayment = hold.Status == "Confirmed" && onlinePayment is null ? await db.Set<CatalogFleetAuditEvent>().AsNoTracking()
                 .Where(x => x.EntityType == "Booking" && x.EntityId == booking.Id && x.ActionCode == "ManualPaymentDueNowConfirmed")
                 .OrderBy(x => x.OccurredAtUtc).Select(x => (DateTime?)x.OccurredAtUtc).FirstOrDefaultAsync(ct) : null;
-            return Results.Ok(new { statusRefreshSupported = true, bookingId = booking.Id, status = hold.Status == "Held" && !active ? "Cancelled" : hold.Status, hold.ExpiresAtUtc,
+            return Results.Ok(new { statusRefreshSupported = true, vatSaved = booking.VatCompanyName != null, bookingId = booking.Id, status = hold.Status == "Held" && !active ? "Cancelled" : hold.Status, hold.ExpiresAtUtc,
                 booking.RentalAmount, booking.DiscountAmount, booking.DeliveryFee, booking.TotalAmount, createdAtUtc = DateTime.SpecifyKind(booking.CreatedAtUtc, DateTimeKind.Utc),
                 booking.DueNow, booking.DueAtPickup, booking.PaymentReference, qrUrl = qr,
                 confirmedPaymentAmount = onlinePayment?.Amount ?? (manualPayment.HasValue ? booking.DueNow : (decimal?)null),

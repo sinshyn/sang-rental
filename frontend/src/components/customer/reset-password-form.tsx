@@ -26,14 +26,26 @@ export function ResetPasswordForm() {
     void Promise.resolve().then(() => { if (valid) setLink({ userId, token }); setReady(true); });
   }, []);
 
+  function validatePassword(value: string) {
+    return value.length < 8 ? t.passwordTooShort
+      : !/[A-Z]/.test(value) || !/[a-z]/.test(value) || !/[0-9]/.test(value) || !/[^a-zA-Z0-9]/.test(value) ? t.passwordInvalid : "";
+  }
+  function validateResetField(input: HTMLInputElement) {
+    const form = input.form;
+    if (!form) return;
+    const data = new FormData(form);
+    const password = String(data.get("password") ?? "");
+    const confirm = String(data.get("confirm") ?? "");
+    setErrors(current => ({ ...current, [input.name]: input.name === "password" ? validatePassword(password) : password !== confirm ? t.passwordMismatch : "" }));
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!link || busy) return;
     const data = new FormData(event.currentTarget);
     const password = String(data.get("password") ?? "");
     const confirm = String(data.get("confirm") ?? "");
-    const passwordError = password.length < 8 ? t.passwordTooShort
-      : !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password) || !/[^a-zA-Z0-9]/.test(password) ? t.passwordInvalid : "";
+    const passwordError = validatePassword(password);
     const confirmError = password !== confirm ? t.passwordMismatch : "";
     setErrors({ password: passwordError, confirm: confirmError });
     if (passwordError || confirmError) return;
@@ -49,8 +61,8 @@ export function ResetPasswordForm() {
   return <section className="flex min-h-[650px] items-center justify-center bg-[#f1f4f6] px-6 py-16"><div className="w-full max-w-md rounded-3xl border border-[#bfc8cd] bg-white p-6 shadow-sm sm:p-8">
     <h1 className="!text-2xl text-center font-bold text-[#123c50]">{t.resetTitle}</h1>
     {done ? <p role="status" className="mt-5 text-sm text-[#005267]">{t.resetSuccess}</p> : ready && !link ? <p role="alert" className="mt-5 text-sm text-red-700">{t.resetInvalid}</p> : link && <form noValidate onSubmit={submit} className="mt-6 flex flex-col gap-4" aria-busy={busy}>
-      <label className="block"><span className="customer-auth-field"><input className="customer-auth-input" type="password" name="password" placeholder=" " autoComplete="new-password" maxLength={256} required aria-invalid={!!errors.password} aria-describedby={errors.password ? "new-password-error" : "password-help"} /><span className="customer-auth-label">{t.newPassword}</span></span><span id={errors.password ? "new-password-error" : "password-help"} className={errors.password ? "block text-xs text-red-700" : "block text-xs text-[#3f484c]"}>{errors.password || t.passwordHelp}</span></label>
-      <label className="block"><span className="customer-auth-field"><input className="customer-auth-input" type="password" name="confirm" placeholder=" " autoComplete="new-password" maxLength={256} required aria-invalid={!!errors.confirm} aria-describedby={errors.confirm ? "confirm-password-error" : undefined} /><span className="customer-auth-label">{t.confirmPassword}</span></span>{errors.confirm && <span id="confirm-password-error" role="alert" className="block text-xs text-red-700">{errors.confirm}</span>}</label>
+      <label className="block"><span className="customer-auth-field"><input className="customer-auth-input" type="password" name="password" onBlur={event => validateResetField(event.currentTarget)} onChange={() => setErrors(current => ({ ...current, password: "" }))} placeholder=" " autoComplete="new-password" maxLength={256} required aria-invalid={!!errors.password} aria-describedby={errors.password ? "new-password-error" : "password-help"} /><span className="customer-auth-label">{t.newPassword}</span></span><span id={errors.password ? "new-password-error" : "password-help"} className={errors.password ? "block text-xs text-red-700" : "block text-xs text-[#3f484c]"}>{errors.password || t.passwordHelp}</span></label>
+      <label className="block"><span className="customer-auth-field"><input className="customer-auth-input" type="password" name="confirm" onBlur={event => validateResetField(event.currentTarget)} onChange={() => setErrors(current => ({ ...current, confirm: "" }))} placeholder=" " autoComplete="new-password" maxLength={256} required aria-invalid={!!errors.confirm} aria-describedby={errors.confirm ? "confirm-password-error" : undefined} /><span className="customer-auth-label">{t.confirmPassword}</span></span>{errors.confirm && <span id="confirm-password-error" role="alert" className="block text-xs text-red-700">{errors.confirm}</span>}</label>
       {message && <p role="alert" className="text-sm text-red-700">{message}</p>}
       <button disabled={busy} className="min-h-12 rounded-full bg-[#005267] px-4 font-semibold text-white disabled:opacity-60">{busy ? t.busy : t.resetSubmit}</button>
     </form>}

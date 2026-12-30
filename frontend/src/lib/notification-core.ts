@@ -5,7 +5,7 @@ export type Locale = "vi" | "en" | "ko" | "zh-CN" | "ja" | "th";
 export type MessageKey = "profileSaved" | "ready" | "error" | "warning" | "info" | "confirm" | "confirmDelete" | "confirmDeleteBrand" | "loading" | "authFailed" | "authUnavailable" | "bookingSuccessTitle" | "bookingSuccessText" | "bookingEmailLabel" | "bookingView" | "bookingContinue";
 type Kind = "success" | "error" | "warning" | "info";
 type Dictionary = Record<Locale, Record<MessageKey | "ok" | "cancel", string>>;
-export type BookingErrorKey = "inventoryUnavailable" | "deliveryUnavailable" | "deliveryChanged" | "modelUnavailable" | "requestConflict" | "invalidRequest" | "unavailable" | "pending";
+export type BookingErrorKey = "inventoryUnavailable" | "deliveryUnavailable" | "deliveryChanged" | "modelUnavailable" | "requestConflict" | "invalidRequest" | "voucherIneligible" | "paymentAmountInvalid" | "unavailable" | "pending";
 export interface PopupEngine {
   fire(options: Record<string, unknown>): Promise<{ isConfirmed?: boolean; isDenied?: boolean }>;
   close(): void;
@@ -38,21 +38,21 @@ export function createNotifications(load: () => Promise<PopupEngine>, messages: 
     warning: (key: MessageKey) => show(key, "warning"),
     info: (key: MessageKey) => show(key, "info"),
     toast: (key: MessageKey, kind: Kind = "info") => show(key, kind, true),
-    async bookingError(key: BookingErrorKey) {
+    async bookingError(key: BookingErrorKey, diagnostic?: string) {
       if (active) return;
       active = "popup";
       try {
         engine = await load();
-        await engine.fire({ ...defaults(), text: bookingMessages?.[key] ?? text("error"), icon: key === "pending" ? "warning" : "error" });
+        await engine.fire({ ...defaults(), text: `${bookingMessages?.[key] ?? text("error")}${diagnostic ? ` (${diagnostic})` : ""}`, icon: key === "pending" ? "warning" : "error" });
       } finally { active = null; }
     },
-    async bookingUnavailable(): Promise<"vehicle" | "dates" | "dismiss"> {
+    async bookingUnavailable(noPhysicalVehicles = false): Promise<"vehicle" | "dates" | "dismiss"> {
       if (active) return "dismiss";
       active = "popup";
       try {
         engine = await load();
-        const result = await engine.fire({ ...defaults(), text: bookingMessages?.inventoryUnavailable ?? text("error"), icon: "warning", showDenyButton: true, showCancelButton: true, confirmButtonText: bookingMessages?.changeVehicle, denyButtonText: bookingMessages?.changeDates });
-        return result.isConfirmed ? "vehicle" : result.isDenied ? "dates" : "dismiss";
+        const result = await engine.fire({ ...defaults(), text: bookingMessages?.inventoryUnavailable ?? text("error"), icon: "warning", showDenyButton: !noPhysicalVehicles, showCancelButton: true, confirmButtonText: bookingMessages?.changeVehicle, denyButtonText: bookingMessages?.changeDates });
+        return result.isConfirmed ? "vehicle" : !noPhysicalVehicles && result.isDenied ? "dates" : "dismiss";
       } finally { active = null; }
     },
     async bookingConfirmed(email = ""): Promise<"order" | "browse" | "dismiss"> {

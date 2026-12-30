@@ -23,9 +23,10 @@ interface NavLinkProps {
   collapsed: boolean;
   onNavigate: () => void;
   unreadOrders: number;
+  returnInspections: number;
 }
 
-function NavLink({ item, collapsed, onNavigate, unreadOrders }: NavLinkProps) {
+function NavLink({ item, collapsed, onNavigate, unreadOrders, returnInspections }: NavLinkProps) {
   const pathname = usePathname();
   const children = item.children ?? [];
   const hasChildren = children.length > 0;
@@ -35,7 +36,7 @@ function NavLink({ item, collapsed, onNavigate, unreadOrders }: NavLinkProps) {
   const open = manualOpen ?? childActive;
   const Icon = item.icon;
   const active = hasChildren ? childActive : isRouteActive(pathname, item.href);
-  const unread = item.href === "/orders" ? unreadOrders : 0;
+  const unread = item.href === "/orders" ? unreadOrders : item.href === "/fleet" ? returnInspections : 0;
 
   const itemClass = cn(
     "relative flex w-full items-center gap-3 rounded-md px-3 py-[7px] text-left text-[13px] font-medium transition-colors duration-150",
@@ -88,6 +89,7 @@ function NavLink({ item, collapsed, onNavigate, unreadOrders }: NavLinkProps) {
           <div className="ml-[26px] mt-0.5 space-y-0.5 border-l border-border pl-3">
             {children.map((child) => {
               const isChildActive = pathname === child.href;
+              const ChildIcon = child.icon;
               return (
                 <Link
                   key={child.href}
@@ -95,11 +97,11 @@ function NavLink({ item, collapsed, onNavigate, unreadOrders }: NavLinkProps) {
                   onClick={onNavigate}
                   aria-current={isChildActive ? "page" : undefined}
                   className={cn(
-                    "block rounded-md px-3 py-[6px] text-xs font-medium transition-colors duration-150",
+                    "flex items-center gap-2 rounded-md px-3 py-[6px] text-xs font-medium transition-colors duration-150",
                     isChildActive ? "text-primary" : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  {child.title}
+                  {ChildIcon && <ChildIcon className="h-3.5 w-3.5 shrink-0" />}{child.title}
                 </Link>
               );
             })}
@@ -114,7 +116,7 @@ function NavLink({ item, collapsed, onNavigate, unreadOrders }: NavLinkProps) {
       href={hasChildren ? children[0].href : item.href}
       onClick={() => { onNavigate(); if (item.href === "/orders") window.dispatchEvent(new Event("sangrental:orders-opened")); }}
       title={collapsed ? item.title : undefined}
-      aria-label={unread > 0 ? `${item.title}, ${unread} đơn chưa xem` : collapsed ? item.title : undefined}
+      aria-label={unread > 0 ? item.href === "/fleet" ? `${item.title}, ${unread} xe cần kiểm tra sau thu hồi` : `${item.title}, ${unread} đơn chưa xem` : collapsed ? item.title : undefined}
       aria-current={active && !hasChildren ? "page" : undefined}
       className={itemClass}
     >
@@ -126,7 +128,9 @@ function NavLink({ item, collapsed, onNavigate, unreadOrders }: NavLinkProps) {
 export function Sidebar({ isAdmin, permissions }: { isAdmin: boolean; permissions: string[] }) {
   const { isOpen, isCollapsed } = useAppSelector((state) => state.sidebar);
   const [unreadOrders, setUnreadOrders] = useState(0);
+  const [returnInspections, setReturnInspections] = useState(0);
   const canViewOrders = isAdmin || permissions.includes("page.orders");
+  const canViewFleet = isAdmin || permissions.includes("page.fleet");
   useEffect(() => {
     if (!canViewOrders) return;
     let active = true;
@@ -139,6 +143,17 @@ export function Sidebar({ isAdmin, permissions }: { isAdmin: boolean; permission
     document.addEventListener("visibilitychange", onVisible);
     return () => { active = false; window.clearInterval(timer); window.removeEventListener("sangrental:orders-viewed", load); document.removeEventListener("visibilitychange", onVisible); };
   }, [canViewOrders]);
+  useEffect(() => {
+    if (!canViewFleet) return;
+    let active = true, request = 0;
+    const load = () => { const current = ++request; void apiRequest<{ count: number }>("/api/admin/fleet/vehicles/return-inspection-count").then(result => { if (active && current === request) setReturnInspections(result.count); }).catch(() => { if (active && current === request) setReturnInspections(0); }); };
+    const onVisible = () => { if (document.visibilityState === "visible") load(); };
+    load();
+    const timer = window.setInterval(onVisible, 30000);
+    window.addEventListener("sangrental:fleet-status-changed", load);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener("sangrental:fleet-status-changed", load); document.removeEventListener("visibilitychange", onVisible); };
+  }, [canViewFleet]);
   const dispatch = useAppDispatch();
   // Only has a visible effect below lg, where the sidebar is an overlay drawer
   const closeMobile = () => dispatch(setSidebarOpen(false));
@@ -213,6 +228,7 @@ export function Sidebar({ isAdmin, permissions }: { isAdmin: boolean; permission
                       collapsed={isCollapsed}
                       onNavigate={closeMobile}
                       unreadOrders={unreadOrders}
+                      returnInspections={returnInspections}
                     />
                   ))}
                 </div>

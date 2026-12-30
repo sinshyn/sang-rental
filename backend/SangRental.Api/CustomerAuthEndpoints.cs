@@ -125,6 +125,7 @@ public static class CustomerAuthEndpoints
                 if (!string.IsNullOrEmpty(profile.IdentityIssueDate) && !DateOnly.TryParseExact(profile.IdentityIssueDate, "yyyy-MM-dd", out _)) return Results.BadRequest();
             }
             catch (ArgumentException) { return Results.BadRequest(); }
+            if (!string.IsNullOrEmpty(profile.IdentityNumber) && (profile.IdentityNumber.Length != 12 || profile.IdentityNumber.Any(c => c < '0' || c > '9'))) return Results.BadRequest(new { code = "identity_invalid" });
             string? normalizedPhone = null;
             if (!string.IsNullOrWhiteSpace(profile.Phone) && !CustomerPhone.TryNormalize(profile.Phone, out normalizedPhone)) return Results.BadRequest(new { code = "phone_invalid" });
             if (normalizedPhone is not null && await CustomerPhoneLookup.ExistsAsync(db, protection, normalizedPhone, user.Id, ct)) return Results.Conflict(new { code = "phone_duplicate" });

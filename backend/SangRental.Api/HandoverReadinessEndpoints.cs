@@ -66,6 +66,14 @@ public static class HandoverReadinessEndpoints
             var maintenance = await db.Set<MaintenanceEpisode>().AnyAsync(m => m.PhysicalVehicleId == item.PhysicalVehicleId
                 && m.StatusCode != "Cancelled" && m.ScheduledStartUtc < item.ReservedEndUtc
                 && (m.ActualEndUtc != null ? m.ActualEndUtc > item.ReservedStartUtc : m.ScheduledEndUtc == null || m.ScheduledEndUtc <= now || m.ScheduledEndUtc > item.ReservedStartUtc), ct);
+            var previousOverdue = await (from previous in db.Set<Booking>().AsNoTracking()
+                join previousHold in db.Set<BookingHold>().AsNoTracking() on previous.HoldId equals previousHold.Id
+                where previous.Id != bookingId && previousHold.PhysicalVehicleId == item.PhysicalVehicleId
+                    && previousHold.Status == "Confirmed" && previousHold.ReturnUtc < now
+                    && previousHold.ReservedStartUtc < item.ReservedStartUtc
+                    && !db.Set<CatalogFleetAuditEvent>().Any(a => a.EntityType == "Booking" && a.EntityId == previous.Id && a.ActionCode == "VehicleReturned")
+                orderby previousHold.ReturnUtc
+                select new { orderCode = previous.PaymentReference, returnUtc = previousHold.ReturnUtc }).FirstOrDefaultAsync(ct);
             var onlineAmount = await db.Set<SePayTransaction>().Where(t => t.BookingId == bookingId && t.Disposition == "Confirmed")
                 .SumAsync(t => (decimal?)t.Amount, ct) ?? 0m;
             var manuallyPaid = await db.Set<CatalogFleetAuditEvent>().AnyAsync(a => a.EntityType == "Booking" && a.EntityId == bookingId && a.ActionCode == "ManualPaymentConfirmed", ct);
@@ -96,6 +104,10 @@ public static class HandoverReadinessEndpoints
                 identityImageStored = documentKinds.Contains("IdentityDocument"),
                 licenseImageStored = documentKinds.Contains("DrivingLicense"),
                 signingAssetConfigured = asset is not null,
+                confirmationEnabled = config.GetValue<bool>("Handover:ConfirmationEnabled"),
+                plateAvailable = !string.IsNullOrEmpty(plate),
+                maintenanceConflict = maintenance,
+                previousOverdue,
                 preview,
                 previewHash = preview is null ? null : HandoverConfirmationEndpoints.PreviewHash(preview),
                 canFinalize = config.GetValue<bool>("Handover:ConfirmationEnabled") && preview is not null && item.Status == "Confirmed" && !returned && !handedOver && item.RecordLifecycle == "Active" && item.OperationalStatus == "Ready" && item.AssignedModelId == item.VehicleModelId && !maintenance && verifiedAmount >= item.TotalAmount

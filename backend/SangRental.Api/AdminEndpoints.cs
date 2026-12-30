@@ -178,6 +178,19 @@ public static class AdminEndpoints
                 request.WaterproofBag, Version(context), ct);
             return Results.NoContent();
         }).RequireAuthorization(AdminIdentityServices.ManageFleetPage).AddEndpointFilter<SecureMutationFilter>();
+        fleet.MapGet("/vehicles/count", async (SangRentalDbContext db, HttpContext context, CancellationToken ct) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            var count = await db.Set<PhysicalVehicle>().AsNoTracking().CountAsync(ct);
+            return Results.Ok(new { count });
+        });
+        fleet.MapGet("/vehicles/return-inspection-count", async (SangRentalDbContext db, HttpContext context, CancellationToken ct) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            var count = await db.Set<PhysicalVehicle>().AsNoTracking()
+                .CountAsync(vehicle => vehicle.RecordLifecycle == "Active" && vehicle.OperationalStatus == "ReturnInspection", ct);
+            return Results.Ok(new { count });
+        });
         fleet.MapGet("/vehicles", async (SangRentalDbContext db, int? page, int? pageSize, bool? includeNext, string? modelIds, string? statuses, string? search, TimeProvider clock, CancellationToken ct) =>
         {
             var query = db.Set<PhysicalVehicle>().AsNoTracking();
@@ -199,12 +212,19 @@ public static class AdminEndpoints
                 query = query.Where(vehicle => ids.Contains(vehicle.VehicleModelId));
             }
             var now = clock.GetUtcNow().UtcDateTime;
+            var returnSoonCutoff = now.AddHours(24);
             if (!string.IsNullOrWhiteSpace(statuses))
             {
                 var selected = statuses.Split(',');
-                string[] allowed = ["Draft", "Retired", "Ready", "Rented", "Maintenance", "PendingInspection", "ReturnInspection", "Suspended", "LostLocked", "AccidentLocked"];
+                string[] allowed = ["Draft", "Retired", "Ready", "Rented", "ReturnDueSoon", "Maintenance", "PendingInspection", "ReturnInspection", "Suspended", "LostLocked", "AccidentLocked"];
                 if (selected.Length > allowed.Length || selected.Any(status => !allowed.Contains(status))) return Results.BadRequest();
                 query = query.Where(x => selected.Contains(x.RecordLifecycle == "Draft" ? "Draft" : x.RecordLifecycle == "Retired" ? "Retired" :
+                    (x.OperationalStatus == "Ready" || x.OperationalStatus == "Rented") && (from hold in db.Set<BookingHold>()
+                        join booking in db.Set<Booking>() on hold.Id equals booking.HoldId
+                        where hold.PhysicalVehicleId == x.Id && hold.Status == "Confirmed" && hold.PickupUtc <= now
+                            && hold.ReturnUtc >= now && hold.ReturnUtc < returnSoonCutoff
+                            && !db.Set<CatalogFleetAuditEvent>().Any(a => a.EntityType == "Booking" && a.EntityId == booking.Id && a.ActionCode == "VehicleReturned")
+                        select hold.Id).Any() ? "ReturnDueSoon" :
                     x.OperationalStatus == "Ready" && (from hold in db.Set<BookingHold>()
                         join booking in db.Set<Booking>() on hold.Id equals booking.HoldId
                         where hold.PhysicalVehicleId == x.Id && hold.Status == "Confirmed" && hold.PickupUtc <= now
@@ -221,6 +241,12 @@ public static class AdminEndpoints
                     (from hold in db.Set<BookingHold>()
                      join booking in db.Set<Booking>() on hold.Id equals booking.HoldId
                      where hold.PhysicalVehicleId == x.Id && hold.Status == "Confirmed" && hold.PickupUtc <= now
+                         && !db.Set<CatalogFleetAuditEvent>().Any(a => a.EntityType == "Booking" && a.EntityId == booking.Id && a.ActionCode == "VehicleReturned")
+                     select hold.Id).Any(),
+                    (from hold in db.Set<BookingHold>()
+                     join booking in db.Set<Booking>() on hold.Id equals booking.HoldId
+                     where hold.PhysicalVehicleId == x.Id && hold.Status == "Confirmed" && hold.PickupUtc <= now
+                         && hold.ReturnUtc >= now && hold.ReturnUtc < returnSoonCutoff
                          && !db.Set<CatalogFleetAuditEvent>().Any(a => a.EntityType == "Booking" && a.EntityId == booking.Id && a.ActionCode == "VehicleReturned")
                      select hold.Id).Any())).ToListAsync(ct);
             return Results.Ok(vehicles);

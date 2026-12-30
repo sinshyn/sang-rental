@@ -31,7 +31,6 @@ export function VehicleDetail({ id }: { id: string }) {
   const base = `/api/admin/fleet/vehicles/${id}`;
   const [vehicle, setVehicle] = useState<Vehicle | null>(null); const [models, setModels] = useState<Model[]>([]); const [registrations, setRegistrations] = useState<Registration[]>([]); const [episodes, setEpisodes] = useState<Episode[]>([]); const [error, setError] = useState(""); const [busy, setBusy] = useState(false); const lock = useRef(false);
   const [registrationPage, setRegistrationPage] = useState(1); const [registrationPageSize, setRegistrationPageSize] = useState(15);
-  const [returnChecks, setReturnChecks] = useState({ raincoat: false, phoneHolder: false, brakes: false, waterproofBag: false });
   const [historyFilter, setHistoryFilter] = useState<HistoryFilter>("all");
   const load = useCallback(async () => { const [v, m, r, e] = await Promise.all([apiRequest<Vehicle>(base), apiRequest<Model[]>("/api/admin/catalog/management/models"), fetchHistory<Registration>(`${base}/registrations`), fetchHistory<Episode>(`${base}/maintenance`)]); setVehicle(v); setModels(m); setRegistrations(r); setEpisodes(e); }, [base]);
   async function deleteVehicle() {
@@ -72,19 +71,6 @@ export function VehicleDetail({ id }: { id: string }) {
     } catch (error) { const code = error instanceof ApiError && typeof error.body === "object" && error.body !== null && "code" in error.body ? error.body.code : null; setError(code === "vehicle.duplicate_vin" ? "VIN đã tồn tại." : code === "vehicle.plate_in_use" ? "Biển số đang được sử dụng cho xe khác." : code === "vehicle.registration_unchanged" ? "Biển số mới trùng với biển số hiện tại." : "Không thể lưu. Kiểm tra điều kiện, dữ liệu và tải lại nếu phiên bản đã thay đổi."); return false; }
     finally { lock.current = false; setBusy(false); }
   }
-  async function completeReturnInspection(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!vehicle || lock.current || !Object.values(returnChecks).every(Boolean)) return;
-    lock.current = true; setBusy(true); setError("");
-    try {
-      if (!await NotificationService.confirm("Xác nhận đã kiểm tra đầy đủ và xe đủ điều kiện tiếp tục hoạt động?")) return;
-      await apiRequest(`${base}/return-inspection`, { method: "POST", headers: { "Content-Type": "application/json", "If-Match": `"${vehicle.rowVersion}"` }, body: JSON.stringify(returnChecks) });
-      await load();
-      await NotificationService.success("Đã kiểm tra và chuyển xe sang trạng thái sẵn sàng.");
-    } catch {
-      setError("Không thể chuyển xe sang sẵn sàng. Hãy kiểm tra lịch thuê, bảo trì và trạng thái xe, sau đó tải lại trang.");
-    } finally { lock.current = false; setBusy(false); }
-  }
   const currentPlate = registrations.find(registration => !registration.validToUtc);
   return <div className="space-y-5">
     {!vehicle && <PageHeader title="Chi tiết xe vật lý" />}
@@ -110,7 +96,6 @@ export function VehicleDetail({ id }: { id: string }) {
           </section></CardContent></Card>
       </dialog>
       <Card><CardContent><div className="space-y-3">
-            {vehicle.recordLifecycle === "Active" && vehicle.operationalStatus === "ReturnInspection" && <ActionPanel title="Kiểm tra xe sau thu hồi"><form className="space-y-3" onSubmit={e => void completeReturnInspection(e)}><p className="text-sm text-muted-foreground">Kiểm tra thực tế và tích chọn tất cả mục trước khi đưa xe trở lại hoạt động.</p>{([ ["raincoat", "Áo mưa"], ["phoneHolder", "Giá đỡ điện thoại"], ["brakes", "Thắng xe"], ["waterproofBag", "Túi chống nước"] ] as const).map(([key, label]) => <label key={key} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={returnChecks[key]} onChange={e => setReturnChecks(previous => ({ ...previous, [key]: e.target.checked }))} />{label}</label>)}<Button disabled={busy || !Object.values(returnChecks).every(Boolean)}>Tiếp tục hoạt động</Button></form></ActionPanel>}
             {(["Draft", "Active", "Retired"].includes(vehicle.recordLifecycle)) && <ActionPanel id="vehicle-lifecycle" title={vehicle.recordLifecycle === "Draft" ? "Kích hoạt xe" : vehicle.recordLifecycle === "Active" ? "Ngừng khai thác" : "Khôi phục khai thác"}><form className="space-y-3" onSubmit={e => void submit(e, vehicle.recordLifecycle === "Draft" ? "activate" : vehicle.recordLifecycle === "Active" ? "retire" : "restore")}><Input label="Lý do" name="reason" maxLength={1000} required />{vehicle.recordLifecycle !== "Active" && <label className="flex gap-2 text-sm"><input type="checkbox" name="confirm" required />Tôi đã kiểm tra xe đạt điều kiện sẵn sàng.</label>}<Button disabled={busy}>Xác nhận</Button></form></ActionPanel>}
       </div></CardContent></Card>
     </div>}

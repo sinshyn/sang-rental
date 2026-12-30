@@ -23,7 +23,7 @@ internal static partial class IdentityIntegrationRunner
         var denied = new CatalogFleetCommandService(db, new IntakeActor(false), TimeProvider.System);
         await ExpectAsync<UnauthorizedAccessException>(() => denied.CreateVehicleIntakeAsync(request, [], default));
         await ExpectAsync<UnauthorizedAccessException>(() => denied.AddVehicleMediaAsync(Guid.NewGuid(), Guid.NewGuid(), "photo", new("VehiclePhoto", "private/test", "image/png", false), new byte[8], default));
-        await ExpectAsync<UnauthorizedAccessException>(() => denied.RetireVehiclePhotoAsync(Guid.NewGuid(), Guid.NewGuid(), new byte[8], default));
+        await ExpectAsync<UnauthorizedAccessException>(() => denied.RetireVehicleMediaAsync(Guid.NewGuid(), Guid.NewGuid(), new byte[8], default));
         await ExpectAsync<ValidationException>(() => admin.CreateVehicleIntakeAsync(request with { Plate = "!!!" }, [], default));
         Check(VehicleIntakeValidation.NormalizePlate(" 43-a 123.45 ") == "43A12345", "Plate lookup uses intake normalization");
         await ExpectAsync<ValidationException>(() => admin.CreateVehicleIntakeAsync(request with { Color = " " }, [], default));
@@ -190,7 +190,14 @@ internal static partial class IdentityIntegrationRunner
         var newPrimary = Guid.NewGuid();
         Status(await UploadMedia(admin, "primary", newPrimary, version), HttpStatusCode.Created, "Primary photo replaced");
         version = await CurrentVersion();
-        Status(await DeletePhoto(admin, newPrimary, version), HttpStatusCode.Conflict, "Primary photo cannot be deleted as additional photo");
+        Status(await DeletePhoto(staff, newPrimary, version), HttpStatusCode.Forbidden, "Staff primary photo deletion denied");
+        Status(await DeletePhoto(admin, newPrimary, version, false), HttpStatusCode.BadRequest, "Primary photo deletion requires CSRF");
+        Status(await DeletePhoto(admin, newPrimary, version), HttpStatusCode.NoContent, "Primary photo retired");
+        Status(await DeletePhoto(admin, newPrimary, version), HttpStatusCode.PreconditionFailed, "Repeated primary deletion with stale version is rejected");
+        version = await CurrentVersion();
+        var restoredPrimary = Guid.NewGuid();
+        Status(await UploadMedia(admin, "primary", restoredPrimary, version), HttpStatusCode.Created, "Primary photo can be added after removal");
+        version = await CurrentVersion();
         Status(await DeletePhoto(staff, addedPhoto, version), HttpStatusCode.Forbidden, "Staff photo deletion denied");
         Status(await DeletePhoto(admin, addedPhoto, version, false), HttpStatusCode.BadRequest, "Photo deletion requires CSRF");
         Status(await DeletePhoto(admin, addedPhoto, version), HttpStatusCode.NoContent, "Additional photo retired");
@@ -199,7 +206,7 @@ internal static partial class IdentityIntegrationRunner
         Status(await UploadMedia(admin, "document", replacementDocument, version), HttpStatusCode.Created, "Registration document replaced");
         var history = await verify.Set<PhysicalVehicleMedia>().AsNoTracking().Where(x => x.PhysicalVehicleId == id).ToListAsync();
         Check(history.Single(x => x.Id == addedPhoto).RetiredAtUtc != null && history.Single(x => x.Id == document.Id).RetiredAtUtc != null
-            && history.Single(x => x.Id == newPrimary).RetiredAtUtc == null, "Replaced and removed files remain in media history");
+            && history.Single(x => x.Id == newPrimary).RetiredAtUtc != null && history.Single(x => x.Id == restoredPrimary).RetiredAtUtc == null, "Replaced and removed files remain in media history");
         Check(await verify.Set<CatalogFleetAuditEvent>().AnyAsync(x => x.EntityId == id && x.ActionCode == "PhotoRetired")
             && await verify.Set<CatalogFleetAuditEvent>().AnyAsync(x => x.EntityId == id && x.ActionCode == "RegistrationDocumentChanged"), "Media changes are audited");
         version = await CurrentVersion();

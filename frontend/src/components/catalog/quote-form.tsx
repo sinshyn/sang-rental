@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { formatVnd } from "@/lib/catalog/money";
+import { eligibleVouchersFirst } from "@/lib/catalog/voucher-selection";
 import pricingMessages from "@/messages/pricing.json";
 
 const text = pricingMessages.vi;
@@ -57,7 +58,7 @@ export function QuoteForm({ code }: { code: string }) {
       <button type="button" onClick={() => void calculate([])} disabled={busy} className="rounded-lg bg-primary px-4 py-3 font-semibold text-primary-foreground disabled:opacity-60">{busy ? text.loading : text.calculate}</button></div>
     {message && <p role="status" className="mt-3 text-sm text-red-700">{message}</p>}
     {quote && <div className="mt-5" aria-live="polite"><p>{text.days}: <strong>{quote.chargeableDays}</strong></p><p>{text.rental}: <strong>{formatVnd(quote.rentalAmount)}</strong></p><p>{text.discount}: <strong>{formatVnd(quote.discountAmount)}</strong></p><p className="mt-2 text-lg font-bold">{text.total}: {formatVnd(quote.totalAmount)}</p>
-      {quote.vouchers.length > 0 && <div className="mt-5"><h3 className="font-semibold">{text.selectVoucher}</h3><p className="text-sm text-muted-foreground">{text.onePerGroup}</p><div className="mt-3 flex flex-wrap gap-2">{quote.vouchers.map(v => <button key={v.code} type="button" disabled={busy} aria-pressed={quote.selectedCodes.includes(v.code)} onClick={() => choose(v)} className={`rounded-lg border px-3 py-2 text-sm ${quote.selectedCodes.includes(v.code) ? "border-primary bg-primary text-white" : v.eligible ? "border-primary font-semibold text-primary" : "border-gray-300 text-gray-500"}`}>{v.code} · {v.percent}%</button>)}</div></div>}
+      {quote.vouchers.length > 0 && <div className="mt-5"><h3 className="font-semibold">{text.selectVoucher}</h3><p className="text-sm text-muted-foreground">{text.onePerGroup}</p><div className="mt-3 flex flex-wrap gap-2">{eligibleVouchersFirst(quote.vouchers).map(v => <button key={v.code} type="button" disabled={busy} aria-pressed={quote.selectedCodes.includes(v.code)} onClick={() => choose(v)} className={`rounded-lg border px-3 py-2 text-sm ${quote.selectedCodes.includes(v.code) ? "border-primary bg-primary text-white" : v.eligible ? "border-primary font-semibold text-primary" : "border-gray-300 text-gray-500"}`}>{v.code} · {v.percent}%</button>)}</div></div>}
     </div>}
   </section>;
 }

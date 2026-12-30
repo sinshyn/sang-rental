@@ -4633,3 +4633,461 @@
 - Phát hiện hai script SQL dùng tên khóa chuỗi kết nối khác nhau; README bổ sung bước chuyển khóa. Đã kiểm tra chuyển khóa bằng dữ liệu giả và `git diff --check` cho README; không thay đổi script hoặc database.
 - Chưa xác minh toàn bộ quy trình trên máy mới, restore backup, tính tương thích schema, tài khoản và media; bước tiếp theo là thử trong môi trường biệt lập được phép.
 
+## Ưu tiên hiển thị voucher hợp lệ — 30/12/2026
+
+- Trạng thái: COMPLETED. Voucher đủ điều kiện theo kết quả API hiển thị trước ở đặt xe và báo giá; giữ thứ tự tương đối trong từng nhóm, trạng thái chọn và quy tắc nghiệp vụ. Trước khi chọn lịch hợp lệ, danh sách đặt xe giữ thứ tự API.
+- File: `frontend/src/lib/catalog/voucher-selection.ts`, `frontend/src/components/catalog/booking-form.tsx`, `frontend/src/components/catalog/quote-form.tsx`, checkpoint. Không thêm package hoặc thay đổi backend/database.
+- Kiểm thử: kiểm tra sắp xếp với dữ liệu giả, ESLint mục tiêu, TypeScript và production build thư mục riêng PASS. Build `.next` mặc định bị EPERM; build riêng thành công. Chưa kiểm tra browser hoặc API thực.
+- Bước tiếp theo: kiểm tra trực quan với dữ liệu voucher thực khi có môi trường phù hợp.
+
+## Định vị xe trong Admin — 30/12/2026
+
+- Trạng thái: BLOCKED đối với vị trí xe thực. Đã thêm menu Admin, trang bản đồ OpenStreetMap và thông báo chưa kết nối; không hiển thị vị trí giả. Người dùng xác nhận chưa có thiết bị hoặc dịch vụ định vị.
+- File: `admin/sangrental-admin/config/navigation.ts`, `components/layout/breadcrumb.tsx`, `app/(admin)/vehicle-tracking/page.tsx`, `vehicle-tracking-map.tsx`, checkpoint. Dùng Leaflet đã có; không thêm package, backend hoặc database.
+- Kiểm thử: ESLint mục tiêu và TypeScript PASS; HTTP không đăng nhập tới trang trả 307 đến login. Chưa kiểm thử trực quan hoặc vai trò đăng nhập; chưa build production do Admin development đang chạy và dùng thư mục build chung.
+- Bước tiếp theo: chọn thiết bị/nhà cung cấp và xác định API, quyền truy cập cùng yêu cầu riêng tư; sau đó tích hợp và kiểm thử vị trí thực.
+
+## Bật đăng nhập khách local — 30/12/2026
+
+- Trạng thái: IN_PROGRESS. Frontend thiếu cấu hình bật đăng nhập khách và Google; đã bổ sung cờ, Google client ID và API origin vào `frontend/.env.local`, giữ các cấu hình sẵn có. File local bị Git bỏ qua; không sửa tài khoản hoặc database.
+- Kiểm tra HTTPS: trang trả thông tin cờ bật, cấu hình Google và script Google; endpoint CSRF khách trả HTTP 200. Chưa xác minh đăng nhập username hoặc Google trên browser, tài khoản hay cấu hình Google OAuth.
+- Tiếp theo: tải lại trang và kiểm tra đăng nhập thực bằng tài khoản được phép; nếu Google báo lỗi, kiểm tra origin được cấp phép và phản hồi cụ thể.
+
+## Trạng thái sắp trả xe — 30/12/2026
+
+- Trạng thái: IN_PROGRESS. Đã thêm nhãn, thống kê và bộ lọc toàn kho `Sắp trả xe`; áp dụng xe đang thuê có booking xác nhận, chưa ghi nhận trả và hạn trả từ hiện tại đến dưới 24 giờ. Xe quá hạn tiếp tục trạng thái thuê hiện tại; không thay đổi dữ liệu hay vòng đời xe.
+- File: `backend/SangRental.Api/AdminEndpoints.cs`, `backend/SangRental.Application/CatalogFleet/CatalogFleetContracts.cs`, `admin/sangrental-admin/components/fleet-list.tsx`, `admin/sangrental-admin/lib/vehicle-status.ts`, checkpoint. Không thêm package hoặc migration.
+- Kiểm thử: API build riêng PASS 0 warning/error; ESLint, TypeScript và kiểm tra nhãn bằng dữ liệu giả PASS. Chưa kiểm tra truy vấn SQL, biên 24 giờ, bộ lọc phân trang và phân quyền bằng HTTP/SQL, chưa kiểm tra browser; chưa restart API hiện chạy. Không đánh dấu hoàn thành trước khi kiểm thử các trường hợp này.
+- Bước tiếp theo: kiểm thử HTTP/SQL trên database test được phép với fixture tách biệt, sau đó kiểm tra giao diện và cập nhật tiến trình API.
+
+## Vị trí mô phỏng xe đang thuê — 30/12/2026
+
+- Trạng thái: IN_PROGRESS. Bản đồ Admin lấy toàn bộ các trang danh sách kho xe, lọc xe đang thuê và hiển thị tọa độ giả ổn định theo mã định danh; bao gồm xe sắp trả vẫn đang thuê. Có nhãn mô phỏng, số lượng, danh sách xe, thông báo rỗng/lỗi và cập nhật mỗi phút; không lưu tọa độ hoặc sửa backend/database.
+- File: `admin/sangrental-admin/app/(admin)/vehicle-tracking/page.tsx`, `vehicle-tracking-map.tsx`, checkpoint. Dùng Leaflet hiện có; không thêm package.
+- Kiểm thử: ESLint mục tiêu và TypeScript PASS; truy cập trang không đăng nhập trả 307 tới login. Chưa xác minh browser đăng nhập hoặc API thực với dữ liệu xe, phân trang và trường hợp lỗi; chưa build production do Admin development đang chạy.
+- Bước tiếp theo: kiểm tra bản đồ qua phiên Admin hợp lệ với dữ liệu xe thật, bao gồm nhiều trang và xe sắp trả.
+
+## Khắc phục không thấy xe trên bản đồ — 30/12/2026
+
+- Trạng thái: IN_PROGRESS. Ảnh người dùng cho thấy 7 xe tải được nhưng không thấy điểm. Đã đổi điểm tròn sang marker biểu tượng xe và tự căn khung bản đồ khi có dữ liệu; rút gọn chú thích mô phỏng. Chưa xác định chắc chắn nguyên nhân điểm cũ không xuất hiện.
+- File: `admin/sangrental-admin/app/(admin)/vehicle-tracking/page.tsx`, `vehicle-tracking-map.tsx`, checkpoint. Không thêm package.
+- Kiểm thử: ESLint mục tiêu và TypeScript PASS. Browser automation không truy cập được host trình duyệt; chưa xác minh marker trực quan sau sửa hoặc production build.
+- Tiếp theo: tải lại trang Admin và xác nhận các marker cùng popup.
+
+## Thông tin xe trong popup bản đồ — 30/12/2026
+
+- Trạng thái: IN_PROGRESS. Popup hiển thị tên mẫu, ảnh xe, biển số, màu và tọa độ mô phỏng; lấy dữ liệu từ các API quản trị hiện có và hiển thị giá trị thay thế khi thiếu dữ liệu hoặc ảnh.
+- File: `admin/sangrental-admin/app/(admin)/vehicle-tracking/vehicle-tracking-map.tsx`, checkpoint. Không thêm package hoặc thay đổi database.
+- Kiểm thử: ESLint mục tiêu và TypeScript PASS. Chưa xác minh popup, ảnh riêng tư hoặc API bằng browser đăng nhập; cần tải lại trang và kiểm tra cùng dữ liệu thực.
+
+## Giao diện marker xe — 30/12/2026
+
+- Trạng thái: IN_PROGRESS. Đã đổi marker theo ảnh tham khảo: biển số, chấm trạng thái, biểu tượng xe và các vòng màu xanh; giữ popup và nhãn vị trí mô phỏng. Dùng Font Awesome hiện có, không thêm package.
+- File: `admin/sangrental-admin/app/(admin)/vehicle-tracking/vehicle-tracking-map.tsx`, `vehicle-tracking-map.css`, checkpoint.
+- Kiểm thử: ESLint mục tiêu và TypeScript PASS; chưa kiểm tra trực quan trên browser đăng nhập hoặc production build. Tiếp theo: tải lại bản đồ và kiểm tra marker, popup cùng bố cục khi nhiều xe đứng gần nhau.
+
+## Google Maps cho định vị xe — 30/12/2026
+
+- Trạng thái: BLOCKED chờ Google Maps JavaScript API key. Đã triển khai Google Maps với marker/popup xe mô phỏng, map ID cấu hình; khi chưa có key giữ OpenStreetMap và hiển thị thông báo. Người dùng cho biết chưa có key hoặc chưa rõ.
+- File: `admin/sangrental-admin/app/(admin)/vehicle-tracking/page.tsx`, `vehicle-tracking-map.tsx`, `google-vehicle-map.tsx`, `README.md`, checkpoint. Không thêm package hoặc thay đổi database.
+- Kiểm thử: ESLint và TypeScript PASS; chưa chạy Google Maps thật, kiểm tra quyền key, marker/popup trên browser hoặc production build. Tiếp theo: người dùng cấu hình key giới hạn referrer và API, khởi động lại Admin, xác minh Google Maps và marker thực tế.
+
+## Thẻ thông tin xe trên bản đồ — 30/12/2026
+
+- Trạng thái: IN_PROGRESS. Đổi popup theo ảnh mẫu cho OpenStreetMap và Google Maps: ảnh, biển số, mẫu, trạng thái thuê, nhãn mô phỏng, mã/màu, tọa độ và nút chi tiết xe. Tốc độ/cập nhật không có dữ liệu GPS; nút hành trình vô hiệu do chưa có lịch sử.
+- File: `vehicle-popup.ts`, `vehicle-tracking-map.tsx`, `google-vehicle-map.tsx`, `vehicle-tracking-map.css` trong `admin/sangrental-admin/app/(admin)/vehicle-tracking/`, checkpoint. Không thêm package hoặc thay đổi database.
+- Kiểm thử: ESLint mục tiêu và TypeScript PASS; chưa xác minh trực quan popup, ảnh và liên kết trên trình duyệt hoặc production build. Cần kiểm tra trên phiên Admin thực.
+
+## Mở đơn thuê từ bản đồ — 30/12/2026
+
+- Trạng thái: IN_PROGRESS. Đổi nút Chi tiết thành Đơn thuê; khi bấm đọc danh sách đơn đang thuê có phân trang, khớp ID xe và chuyển đến chi tiết đơn. Không tự chọn nếu không tìm thấy hoặc có nhiều đơn, thông báo khi lỗi/quyền không đủ.
+- File: `vehicle-popup.ts`, `current-rental.ts`, `vehicle-tracking-map.tsx`, `google-vehicle-map.tsx`, `vehicle-tracking-map.css` trong Admin; `scripts/tracking-current-rental.test.mjs`, checkpoint. Không thay đổi backend, database hoặc package.
+- Kiểm thử: 3 kiểm thử tìm đơn, phân trang, dữ liệu lỗi và trùng đạt; ESLint và TypeScript PASS. Chưa kiểm thử browser với phiên Admin và API thật, chưa build production. Tiếp theo: xác minh bấm mở đúng đơn thật, trạng thái không có đơn và quyền truy cập.
+
+## Icon ghim xe — 30/12/2026
+
+- Trạng thái: IN_PROGRESS. Đã đổi marker sang ghim xanh với biểu tượng xe trắng theo ảnh, giữ biển số và popup; điều chỉnh điểm neo trên Leaflet.
+- File: `admin/sangrental-admin/app/(admin)/vehicle-tracking/vehicle-tracking-map.css`, `vehicle-tracking-map.tsx`, checkpoint. Không thêm package.
+- Kiểm thử: ESLint mục tiêu và TypeScript PASS; chưa kiểm tra trực quan trên browser hoặc Google Maps. Tiếp theo: tải lại bản đồ và xác nhận hình dạng, vị trí ghim và thao tác mở popup.
+
+## Icon theo loại xe — 30/12/2026
+
+- Trạng thái: IN_PROGRESS. Đã dùng mã nhóm xe từ API mẫu để chọn Font Awesome `car` cho ô tô và `motorcycle` cho xe máy trên cả hai bản đồ và thẻ thông tin; dùng ghim chung khi không xác định được nhóm.
+- File: `vehicle-icon.ts`, `vehicle-popup.ts`, `vehicle-tracking-map.tsx`, `google-vehicle-map.tsx` trong Admin; checkpoint. Không thêm package, không sửa backend/database.
+- Kiểm thử: hàm chọn icon cho ô tô, xe máy và nhóm không xác định PASS; ESLint và TypeScript PASS. Chưa kiểm tra trình duyệt với API thực hoặc production build; cần tải lại và xác minh icon cho cả hai nhóm.
+
+
+## Hi?n th? gi?m gi? theo voucher ? 30/12/2026
+
+- Tr?ng th?i: IN_PROGRESS. Ph?n t?m t?t ??t xe hi?n th? t?ng m? v? kho?n gi?m theo th? t? ch?n; t? l? c?ng d?n gi?i h?n 100%, l?m tr?n theo backend v? ??i chi?u t?ng API. Khi kh?ng ??i chi?u ???c, gi? t?ng gi?m t? API. D?ng gi? thu? v? voucher kh?ng c? VND; t?ng ti?n gi? VND.
+- File: frontend/src/components/catalog/booking-form.tsx, frontend/src/lib/catalog/money.ts, frontend/src/lib/catalog/voucher-selection.ts, checkpoint. Kh?ng th?m package ho?c thay ??i backend/database.
+- Ki?m th?: 4 tr??ng h?p ph?n b? b?ng d? li?u gi? PASS; ESLint, TypeScript v? production build th? m?c ri?ng PASS. Ch?a ki?m tra tr?c quan tr?n browser ho?c API th?t.
+- Ti?p theo: x?c minh giao di?n v?i voucher th?c v? c?c tr??ng h?p ch?n/b? ch?n.
+
+## Lưu thông tin người đặt vào hồ sơ — 30/12/2026
+
+- Trạng thái: IN_PROGRESS. Khách đã đăng nhập có hồ sơ thiếu họ tên, điện thoại hoặc số giấy tờ có thể chọn lưu các trường còn thiếu sau khi tạo đơn; lần đặt tiếp theo lấy thông tin từ hồ sơ. Giữ các trường đã có và báo riêng khi lưu thất bại.
+- File: frontend/src/components/catalog/booking-form.tsx, frontend/src/lib/catalog/booking-profile.ts, frontend/src/messages/booking.json, checkpoint. Không thêm package hoặc thay đổi backend/database.
+- Kiểm thử: kiểm tra ghép hồ sơ với dữ liệu giả, ESLint, TypeScript, production build thư mục riêng PASS. Chưa kiểm tra trên browser và API thật, gồm quyền, CSRF, xung đột phiên và lỗi lưu.
+- Tiếp theo: kiểm tra toàn bộ luồng bằng tài khoản và môi trường test được phép.
+- Cập nhật giao diện: checkbox “Lưu thông tin” nằm dưới phần giấy tờ tùy thân; ESLint file đặt xe PASS, chưa kiểm tra trực quan trên browser.
+
+## Trường xuất hóa đơn VAT — 30/12/2026
+
+- Trạng thái: IN_PROGRESS. Form đặt xe có checkbox và bốn trường VAT; chỉ khi chọn mới hiển thị và bắt buộc nhập, kiểm tra email và từ chối nội dung chỉ gồm khoảng trắng.
+- API và dữ liệu đơn hiện chưa hỗ trợ tiếp nhận thông tin VAT; giao diện thông báo khách liên hệ cửa hàng, chưa gửi hoặc lưu các trường này. Chưa triển khai xuất hóa đơn.
+- File: frontend/src/components/catalog/booking-form.tsx, frontend/src/messages/booking.json, checkpoint. Không thêm package hoặc thay đổi backend/database.
+- Kiểm thử: ESLint, TypeScript và production build thư mục riêng PASS; chưa kiểm tra thao tác trên browser hoặc API thực.
+- Tiếp theo: xác minh giao diện và validation trên browser; xác định và triển khai luồng lưu, xử lý yêu cầu VAT nếu thuộc phạm vi được giao.
+- Cập nhật giao diện: nhãn checkbox và các trường VAT dùng cùng màu, cỡ và độ đậm chữ với nhãn họ tên; chưa kiểm tra trực quan trên browser.
+
+## Gửi thông tin VAT cùng đơn — 30/12/2026
+
+- Trạng thái: BLOCKED chờ xác nhận cơ sở dữ liệu và cho phép áp migration. Đã nối bốn trường VAT từ form qua API, kiểm tra phía server, lưu cùng booking trong giao dịch, ràng buộc nội dung vào fingerprint chống gửi trùng và hiển thị trong chi tiết đơn Admin. Khi API chưa xác nhận đã lưu, khách được cảnh báo riêng; không tuyên bố đã xuất hóa đơn.
+- File: frontend booking-form, booking-draft, booking-submit, booking.json; backend Booking, BookingEndpoints, BookingCreationService, SangRentalDbContext, migration BookingVatDetails và snapshot; Admin booking-detail; BookingCreationTests; checkpoint. Không thêm package.
+- Kiểm tra: backend và project integration build PASS; frontend production build, ESLint/TypeScript frontend và Admin PASS; EF không có thay đổi model chưa tạo migration; SQL migration được sinh và gồm bốn cột nullable. Các kiểm thử tích hợp VAT, đồng thời, phân quyền, chống gửi trùng và browser chưa chạy; chưa ghi hoặc migration bất kỳ database nào.
+- Tiếp theo: xác định database local và được phép áp migration sau khi đối chiếu trạng thái/backup; dùng database test được phép để chạy kiểm thử tạo đơn, đồng thời, authorization và replay; cập nhật tiến trình API và xác minh giao diện.
+- Cập nhật: người dùng cho phép áp migration lên `sangtest`. Đã xác minh SQL Server local cổng 1436 chỉ có `20261230180000_BookingVatDetails` đang chờ, áp migration thành công và truy vấn xác nhận đủ bốn cột nullable cùng lịch sử migration. Chưa chạy kiểm thử ghi dữ liệu hoặc khởi động lại API; tiếp theo cần xác minh API mới và kiểm thử tích hợp trên database test được phép.
+- Theo yêu cầu, đã khởi động lại API bằng `scripts/run-api-sangtest.ps1` với code mới; HTTPS `https://localhost:7261/health/ready` trả 200, kiểm tra session khách qua proxy `https://localhost:7448` trả 401 khi chưa đăng nhập. Chưa kiểm thử tạo đơn VAT, concurrency hoặc idempotency với dữ liệu test.
+
+## Trả xe trước hạn — 30/12/2026
+
+- Trạng thái: IN_PROGRESS. Danh sách và chi tiết đơn dùng SweetAlert2 xác nhận riêng khi trả trước giờ hẹn. API cho phép thu hồi trước giờ nhận dự kiến nếu đã có biên bản bàn giao; giữ nguyên kiểm tra quyền/CSRF, khóa giao dịch, audit, chống lặp và chuyển xe sang ReturnInspection. Xe chỉ có thể cho thuê tiếp sau kiểm tra đạt và hết buffer hiện hành; không thay đổi tiền hoặc chính sách hoàn.
+- File: backend/SangRental.Api/BookingEndpoints.cs; admin/sangrental-admin/components/booking-list.tsx, booking-detail.tsx, lib/booking-return.ts; tests/SangRental.Identity.Integration/HandoverConfirmationTests.cs; scripts/booking-return-confirmation.test.mjs; checkpoint. Không thêm package hoặc migration.
+- Kiểm thử: 2 kiểm thử nội dung cảnh báo theo thời điểm PASS; ESLint và TypeScript Admin PASS; build project integration/backend PASS. Đã bổ sung kiểm thử SQL cho từ chối khi chưa bàn giao, trả trước giờ nhận sau bàn giao, đồng thời, lặp và trạng thái kiểm tra nhưng chưa chạy vì cần database test được phép; chưa kiểm tra browser và chưa khởi động lại API.
+- Tiếp theo: được phép dùng database test biệt lập để chạy kiểm thử SQL, authorization, CSRF, concurrency, idempotency và tồn kho; xác minh browser, sau đó nạp API mới.
+- Người dùng cho phép kiểm thử trên `sangtest` và xóa dữ liệu test. Đã chạy `--handover-confirm-sangtest`, `--booking-return-sangtest`, `--booking-return-availability-sangtest`, `--handover-return-race-sangtest`, `--booking-http-security-only`: PASS; các fixture SQL đã được bộ kiểm thử dọn và xác minh xóa. Lần đầu handover test thất bại vì kỳ vọng phân quyền cũ; đã điều chỉnh test phù hợp quyền quản lý đơn hiện tại và chạy lại PASS. Không có migration mới.
+- API đã khởi động lại bằng `scripts/run-api-sangtest.ps1`, `/health/ready` trả 200. Chưa xác minh thao tác và SweetAlert2 trực quan trên browser đăng nhập; tiếp theo kiểm tra giao diện bằng đơn test phù hợp.
+
+## Liên kết thẻ tổng quan — 30/12/2026
+
+- Trạng thái: IN_PROGRESS. Thẻ Đơn thuê mới mở `/orders`, thẻ Khách hàng mới mở `/customers`; hỗ trợ điều hướng bằng bàn phím.
+- File: admin/sangrental-admin/components/dashboard-overview.tsx, checkpoint. Không thêm package.
+- Kiểm thử: ESLint file thay đổi PASS; chưa xác minh thao tác trên browser đăng nhập.
+- Tiếp theo: xác minh hai liên kết trên trang tổng quan với phiên Admin.
+
+## Cảnh báo kiểm tra xe sau thu hồi — 30/12/2026
+
+- Trạng thái: IN_PROGRESS. Menu Kho xe hiển thị tổng số xe hoạt động ở trạng thái ReturnInspection, cập nhật sau trả xe/kiểm tra và theo chu kỳ 30 giây. Bổ sung thẻ Kiểm tra sau thu hồi; tất cả thẻ thống kê là nút lọc trạng thái toàn kho, thẻ tổng bỏ bộ lọc trạng thái, số trên thẻ vẫn tính theo trang đang hiển thị.
+- File: backend/SangRental.Api/AdminEndpoints.cs; admin/sangrental-admin/components/layout/sidebar.tsx, fleet-list.tsx, booking-list.tsx, booking-detail.tsx, vehicle-detail.tsx; tests/SangRental.Identity.Integration/BookingReturnTests.cs và BookingCreationTests.cs; checkpoint. Không thêm package hoặc migration.
+- Kiểm thử: ESLint và TypeScript Admin PASS; build backend/integration PASS; SQL trên sangtest PASS kiểm tra phân quyền, số đếm, lọc trạng thái, trả xe đồng thời và sau kiểm tra; fixture đã được xóa và xác minh. API đã khởi động lại, readiness 200 và endpoint từ chối chưa đăng nhập 401. Chưa kiểm tra trực quan trong phiên Admin: không có cửa sổ Admin sẵn có.
+- Tiếp theo: kiểm tra badge và nút lọc trực quan trong phiên Admin.
+
+## Popup kiểm tra xe sau thu hồi — 30/12/2026
+
+- Trạng thái: IN_PROGRESS. Nút Kiểm tra xe tại kho mở popup bốn mục; chỉ gửi khi tích đủ, dùng rowversion mới và API kiểm tra hiện có. Thành công cập nhật danh sách và badge; lỗi hoặc xung đột yêu cầu tải lại dữ liệu trước khi thử lại. Bỏ form kiểm tra khỏi trang chi tiết xe.
+- File: admin/sangrental-admin/components/return-inspection-dialog.tsx, fleet-list.tsx, vehicle-detail.tsx, checkpoint. Không thêm package hoặc đổi backend/database.
+- Kiểm thử: ESLint và TypeScript Admin PASS; API kiểm tra, quyền, đồng thời và cập nhật số lượng đã được kiểm thử ở nhiệm vụ trước. Chưa xác minh popup thực tế trên trình duyệt: browser access host không khả dụng, không có phiên Admin trong danh sách cửa sổ.
+- Tiếp theo: kiểm tra hiển thị popup, tích chọn, đóng/hủy, lỗi và lưu trên browser với dữ liệu test được phép.
+
+## Xóa và thêm ảnh đại diện xe — 30/12/2026
+
+- Trạng thái: IN_PROGRESS. Ảnh đại diện có nút xóa khi hover hoặc focus, thao tác có xác nhận và giữ ảnh trong lịch sử; khi trống hiển thị ô dấu cộng để thêm ảnh mới. Giữ chức năng thay ảnh và ảnh bổ sung; cần có ảnh đại diện trước khi thêm ảnh bổ sung theo quy tắc hiện hành.
+- Backend cho phép đưa ảnh chính vào lịch sử, giữ quyền, kiểm tra rowversion, khóa và audit hiện có. File: admin/sangrental-admin/components/vehicle-media.tsx, backend/SangRental.Infrastructure/Persistence/VehicleMediaCommandService.cs, tests/SangRental.Identity.Integration/{VehiclePrimaryPhotoTests.cs,VehicleIntakeValidationTests.cs,BookingCreationTests.cs,Program.cs}, checkpoint. Không thêm package hoặc migration.
+- Kiểm thử: ESLint, TypeScript, build backend/integration PASS; kiểm thử SQL trên sangtest PASS xóa đồng thời một lần, giữ lịch sử/ảnh khác, audit, rowversion và thêm ảnh chính mới; fixture được xóa và xác minh. Kiểm thử quyền/validation không SQL PASS. API đã restart, readiness 200. Chưa kiểm thử trực quan hover, chọn tệp và upload thật trên browser; suite intake SQL cũ chưa chạy.
+- Tiếp theo: kiểm tra giao diện bằng phiên Admin và ảnh test được phép; xác minh upload thực tế cùng xử lý lỗi mạng.
+
+## Ẩn khung thay ảnh đại diện — 30/12/2026
+
+- Trạng thái: COMPLETED. Đã bỏ khung chọn và nút thay ảnh khi xe đã có ảnh đại diện; giữ ảnh, nút xóa và ô thêm ảnh khi chưa có ảnh.
+- File: admin/sangrental-admin/components/vehicle-media.tsx và checkpoint. Không thêm package.
+- Kiểm thử: ESLint mục tiêu và TypeScript Admin PASS. Chưa kiểm tra trực quan trên trình duyệt.
+
+## Thứ tự lọc trạng thái kho xe — 30/12/2026
+
+- Trạng thái: COMPLETED. Đưa “Kiểm tra sau thu hồi” lên đầu danh sách lọc trạng thái, giữ nguyên thứ tự các mục còn lại.
+- File: admin/sangrental-admin/components/fleet-list.tsx và checkpoint. Không thêm package.
+- Kiểm thử: ESLint mục tiêu PASS. Chưa kiểm tra trực quan trên trình duyệt.
+
+## Làm nổi bật thống kê kho xe — 30/12/2026
+
+- Trạng thái: COMPLETED. Tăng độ nổi bật của tiêu đề, số lượng và biểu tượng; thêm viền, vòng sáng và dấu chỉ báo cho thẻ lọc đang chọn. Giữ nguyên số liệu và hành vi lọc.
+- File: admin/sangrental-admin/components/fleet-list.tsx và checkpoint. Không thêm package.
+- Kiểm thử: ESLint mục tiêu PASS. Chưa kiểm tra trực quan trên trình duyệt.
+
+## Bố cục thẻ thống kê kho xe — 30/12/2026
+
+- Trạng thái: COMPLETED. Lưới thống kê hiển thị 4 cột từ 1280px, 3 cột từ 768px, 2 cột từ 640px và 1 cột ở màn hình nhỏ hơn.
+- File: admin/sangrental-admin/components/fleet-list.tsx và checkpoint. Không thêm package.
+- Kiểm thử: ESLint mục tiêu PASS. Chưa kiểm tra trực quan trên trình duyệt.
+
+## Thứ tự thẻ thống kê kho xe — 30/12/2026
+
+- Trạng thái: COMPLETED. Đưa thẻ Kiểm tra sau thu hồi ngay sau Tổng số xe; giữ thứ tự các thẻ còn lại.
+- File: admin/sangrental-admin/components/fleet-list.tsx và checkpoint. Không thêm package.
+- Kiểm thử: ESLint mục tiêu PASS. Chưa kiểm tra trực quan trên trình duyệt.
+
+## Tổng số xe toàn kho — 30/12/2026
+
+- Trạng thái: IN_PROGRESS. API đếm toàn bộ xe vật lý, không phụ thuộc bộ lọc hoặc phân trang; thẻ tổng tải số này và cập nhật định kỳ. Các thẻ trạng thái vẫn đếm theo trang hiện tại, được ghi rõ trên giao diện.
+- File: backend/SangRental.Api/AdminEndpoints.cs, admin/sangrental-admin/components/fleet-list.tsx và checkpoint. Không thêm package hoặc migration.
+- Kiểm thử: ESLint mục tiêu và build API PASS; chưa kiểm thử API với database hoặc giao diện trên trình duyệt.
+- Tiếp theo: khởi động lại API để nạp endpoint mới, kiểm tra tổng khi lọc và chuyển trang bằng môi trường được phép.
+
+## Dọn sản phẩm kiểm thử tạm — 30/12/2026
+
+- Trạng thái: COMPLETED. Đã xóa 3 log và 8 thư mục tạm được chỉ ra, cùng thư mục build tạm artifacts/count-build của phiên trước; đã kiểm tra tiến trình theo tên đường dẫn trước khi xóa.
+- Đã bổ sung quy ước dọn log và sản phẩm kiểm thử tạm vào AGENTS.md; giữ mã kiểm thử và dữ liệu có giá trị lâu dài. Không thêm package.
+- Kiểm tra: các lệnh xóa hoàn tất; không thay đổi ứng dụng hoặc database.
+
+## Trạng thái xe đang cho thuê — 30/12/2026
+
+- Trạng thái: IN_PROGRESS. Mục tiêu: hiển thị Đang thuê khi còn từ 24 giờ, Sắp đến hạn khi còn dưới 24 giờ và Trễ hạn sau thời điểm trả; bộ đếm và lọc API dùng cùng ngưỡng.
+- Đã sửa components/rental-list.tsx, lib/rental-status.ts, backend/SangRental.Api/BookingEndpoints.cs; thêm scripts/rental-status.test.mjs. Không thêm package hoặc migration.
+- Kiểm thử: kiểm thử mốc thời gian 1/1 PASS, ESLint và TypeScript admin PASS, build API PASS. Chưa kiểm thử API với database hoặc trực quan browser; cần khởi động lại API để nạp ngưỡng mới.
+- Blocker: lệnh dọn artifacts/rental-status-build bị chính sách thực thi từ chối; thư mục build tạm vẫn còn. Tiếp theo: xác minh API và giao diện trong môi trường được phép, rồi dọn thư mục tạm khi có thể.
+
+## Thông tin xe trong kiểm tra sau thu hồi — 30/12/2026
+
+- Trạng thái: COMPLETED. Hộp kiểm tra hiển thị mẫu xe - màu - biển số, có nhãn khi thiếu dữ liệu; biển số lấy từ đăng ký hiện tại.
+- File: admin/sangrental-admin/components/return-inspection-dialog.tsx, fleet-list.tsx và checkpoint. Không thêm package.
+- Kiểm thử: ESLint mục tiêu và TypeScript admin PASS; chưa xác minh trực quan hoặc API thực tế trên browser.
+
+## Sắp xếp menu quản trị — 30/12/2026
+
+- Trạng thái: COMPLETED. Sắp xếp nhóm và mục menu theo yêu cầu, chuyển Tài khoản vào Hệ thống, đổi nhãn Banner ưu đãi và Nơi nhận / trả xe; giữ các đường dẫn và cơ chế phân quyền hiện có.
+- File: admin/sangrental-admin/config/navigation.ts và checkpoint. Không thêm package.
+- Kiểm thử: ESLint mục tiêu PASS; chưa kiểm tra trực quan menu trên trình duyệt.
+
+## Biểu tượng menu tài khoản — 30/12/2026
+
+- Trạng thái: COMPLETED. Dùng Font Awesome users-gear, user và id-card-clip cho Tài khoản, Khách hàng và Nhân viên; hỗ trợ hiển thị biểu tượng mục con.
+- File: config/navigation.ts, config/navigation-icons.tsx, components/layout/sidebar.tsx trong admin/sangrental-admin và checkpoint. Không thêm package.
+- Kiểm thử: ESLint mục tiêu và TypeScript admin PASS; chưa kiểm tra trực quan trên trình duyệt.
+
+## Tổng số xe vật lý trong kho — 30/12/2026
+
+- Trạng thái: IN_PROGRESS. API đang chạy trả 404 cho endpoint đếm mới, trong khi endpoint danh sách trả 401 khi chưa xác thực; frontend nay tự đếm qua mọi trang danh sách không lọc nếu endpoint đếm trả 404, và thông báo khi tải lỗi. Endpoint mới vẫn đếm toàn bộ PhysicalVehicle.
+- File: admin/sangrental-admin/components/fleet-list.tsx, lib/fleet-count.ts, scripts/fleet-count.test.mjs và checkpoint; không thêm package.
+- Kiểm thử: 2 kiểm thử phân trang/lỗi PASS, ESLint và TypeScript admin PASS. Chưa xác minh bằng phiên admin và database thật; API chưa nạp endpoint mới.
+- Tiếp theo: tải lại trang trong phiên admin, đối chiếu tổng với kho và xác minh sau thay đổi bộ lọc; cập nhật API khi thuận tiện.
+
+## Đồng bộ trạng thái xe đang cho thuê — 30/12/2026
+
+- Trạng thái: IN_PROGRESS. Đã xác nhận code hiển thị Đang thuê màu xanh lá từ 24 giờ trở lên, Sắp đến hạn dưới 24 giờ, Trễ hạn sau hạn; API lọc và đếm cùng ngưỡng. Đã build và khởi động lại API local cổng 7261 từ artifacts/local-api-current với nội dung ứng dụng Development.
+- Kiểm thử: build API PASS, kiểm thử ranh giới thời gian 1/1 PASS; endpoint rentals và endpoint đếm xe trả 401 khi chưa đăng nhập, chứng minh bản API mới đang chạy và bảo vệ endpoint. Chưa kiểm tra danh sách, bộ đếm và bộ lọc trong phiên admin với dữ liệu thật.
+- Không sửa file chức năng trong lần này, không thêm package; thư mục artifacts/local-api-current đang được API sử dụng nên giữ lại. Tiếp theo: kiểm tra thực tế trong phiên admin và dọn build này sau khi API ngừng sử dụng.
+
+## Giữ số liệu các thẻ trạng thái kho xe — 30/12/2026
+
+- Trạng thái: IN_PROGRESS. Tính tổng và từng trạng thái từ tất cả trang danh sách xe không lọc, độc lập với trạng thái, tìm kiếm và phân trang của bảng; tự cập nhật mỗi phút và sau kiểm tra xe. Báo lỗi nếu không tải được thống kê.
+- File: admin/sangrental-admin/components/fleet-list.tsx, lib/fleet-count.ts, scripts/fleet-count.test.mjs và checkpoint. Không thêm package.
+- Kiểm thử: 3 kiểm thử thống kê/phân trang/lỗi PASS, ESLint mục tiêu và TypeScript admin PASS. Chưa kiểm tra trong phiên admin với dữ liệu thật.
+- Tiếp theo: mở kho xe, chọn từng trạng thái và đối chiếu số thẻ với toàn bộ kho; kiểm tra cả khi có hơn một trang dữ liệu.
+
+## Canh giữa cột trạng thái kho xe — 30/12/2026
+
+- Trạng thái: COMPLETED. Đã canh giữa tiêu đề, nút lọc và nội dung cột trạng thái.
+- File: admin/sangrental-admin/components/fleet-list.tsx và checkpoint. Không thêm package.
+- Kiểm thử: ESLint mục tiêu PASS; chưa kiểm tra trực quan trên trình duyệt.
+
+## Ẩn dòng thông tin bản đồ — 30/12/2026
+
+- Trạng thái: COMPLETED. Đã bỏ ba dòng thông tin theo yêu cầu tại trang Định vị xe; giữ thông báo đang tải, lỗi và bản đồ.
+- File: admin/sangrental-admin/app/(admin)/vehicle-tracking/page.tsx, vehicle-tracking-map.tsx và checkpoint. Không thêm package.
+- Kiểm thử: ESLint mục tiêu PASS; chưa kiểm tra trực quan trên trình duyệt.
+
+## Cảnh báo xe quá hạn trên bản đồ — 30/12/2026
+
+- Trạng thái: IN_PROGRESS. Đối chiếu hạn trả của các đơn đang thuê theo giờ API qua toàn bộ trang; đánh dấu biển số và biểu tượng đỏ, hiệu ứng lan tỏa và nhãn Quá hạn cho OpenStreetMap, Google Maps, danh sách và popup. Có hỗ trợ giảm chuyển động và thông báo khi không tải được trạng thái.
+- File: app/(admin)/vehicle-tracking/{vehicle-tracking-map.tsx,google-vehicle-map.tsx,vehicle-popup.ts,vehicle-tracking-map.css,overdue-vehicles.ts} trong admin/sangrental-admin, scripts/tracking-overdue.test.mjs và checkpoint. Không thêm package.
+- Kiểm thử: 2 kiểm thử thời gian/phân trang/lỗi PASS, ESLint mục tiêu và TypeScript PASS. Chưa kiểm tra trực quan hay xác minh với phiên admin và dữ liệu thật; cần quyền xem xe đang thuê để lấy hạn trả.
+- Tiếp theo: kiểm tra hai loại bản đồ và cảnh báo quyền/lỗi trong phiên admin với dữ liệu test được phép.
+
+## Bảng xe dưới bản đồ — 30/12/2026
+
+- Trạng thái: COMPLETED. Chuyển danh sách biển số thành bảng ảnh xe, mẫu xe, biển số và màu sắc; giữ dấu Quá hạn màu đỏ và hỗ trợ cuộn ngang màn hình nhỏ.
+- File: admin/sangrental-admin/app/(admin)/vehicle-tracking/vehicle-tracking-map.tsx và checkpoint. Không thêm package.
+- Kiểm thử: ESLint mục tiêu và TypeScript admin PASS. Chưa kiểm tra trực quan, ảnh hoặc dữ liệu thực tế trong phiên admin.
+
+## Chọn xe trong bảng định vị — 30/12/2026
+
+- Trạng thái: IN_PROGRESS. Đưa cột màu sắc sau mẫu xe; chọn dòng hoặc dùng nút tên mẫu sẽ đưa bản đồ đến xe, phóng tối thiểu mức 15 và mở popup trên OpenStreetMap hoặc Google Maps.
+- File: admin/sangrental-admin/app/(admin)/vehicle-tracking/vehicle-tracking-map.tsx, google-vehicle-map.tsx và checkpoint. Không thêm package.
+- Kiểm thử: ESLint mục tiêu và TypeScript admin PASS. Chưa kiểm tra tương tác thực tế trên hai bản đồ trong phiên admin.
+- Tiếp theo: kiểm tra chọn xe, chọn lại cùng xe và thao tác bàn phím trên từng bản đồ bằng phiên admin.
+
+## Canh cột biển số bảng định vị — 30/12/2026
+
+- Trạng thái: COMPLETED. Giữ tiêu đề biển số canh giữa, chuyển nội dung cột sang canh trái.
+- File: admin/sangrental-admin/app/(admin)/vehicle-tracking/vehicle-tracking-map.tsx và checkpoint. Không thêm package.
+- Kiểm thử: ESLint mục tiêu PASS. Chưa kiểm tra trực quan trên trình duyệt.
+
+## Canh trái toàn bộ cột biển số — 30/12/2026
+
+- Trạng thái: COMPLETED. Đã canh trái tiêu đề và nội dung cột biển số trong bảng định vị.
+- File: admin/sangrental-admin/app/(admin)/vehicle-tracking/vehicle-tracking-map.tsx và checkpoint. Không thêm package.
+- Kiểm thử: ESLint mục tiêu PASS. Chưa kiểm tra trực quan trên trình duyệt.
+
+## Vị trí xe mô phỏng trong đất liền — 30/12/2026
+
+- Trạng thái: IN_PROGRESS. Chuyển vị trí mô phỏng từ vùng rộng có biển sang sáu vùng nhỏ phía trong Đà Nẵng; mỗi xe giữ vị trí ổn định, áp dụng cho hai bản đồ.
+- File: admin/sangrental-admin/app/(admin)/vehicle-tracking/{vehicle-tracking-map.tsx,simulated-location.ts}, scripts/tracking-simulated-location.test.mjs và checkpoint. Không thêm package.
+- Kiểm thử: 1.000 mã xe cho kết quả ổn định trong các vùng được chọn, ESLint và TypeScript PASS. Chưa kiểm tra trực quan từng vùng trên bản đồ hoặc xác minh hình học đường bờ và sông.
+- Tiếp theo: kiểm tra các marker trong phiên admin, đối chiếu từng vùng với bản đồ và điều chỉnh nếu có điểm trên mặt nước.
+
+## Địa chỉ điểm mô phỏng — 30/12/2026
+
+- Trạng thái: BLOCKED. Đã thêm tra địa chỉ gần nhất khi mở popup trên Google Maps, giữ nhãn mô phỏng và thông báo khi không có cấu hình hoặc tra cứu thất bại. Không tra hàng loạt khi tải bản đồ.
+- File: admin/sangrental-admin/app/(admin)/vehicle-tracking/{google-vehicle-map.tsx,vehicle-popup.ts} và checkpoint. Không thêm package.
+- Kiểm thử: ESLint mục tiêu và TypeScript admin PASS. Chưa kiểm thử geocoding thực tế hoặc browser; GOOGLE_MAPS_BROWSER_KEY chưa cấu hình. OpenStreetMap hiện chỉ hiển thị thông báo chưa cấu hình dịch vụ địa chỉ.
+- Blocker: thiếu khóa Google Maps hợp lệ có Maps JavaScript API và Geocoding API, cùng cấu hình billing cần thiết. Nominatim công khai không cho phép dùng cho ứng dụng theo dõi xe. Tiếp theo: người dùng cấu hình khóa phù hợp trong môi trường, sau đó kiểm tra popup với Google Maps.
+
+## Địa điểm minh họa trong popup — 30/12/2026
+
+- Trạng thái: COMPLETED. Khi không có địa chỉ tra cứu, popup hiển thị vị trí mẫu tại đường Nguyễn Văn Linh, Đà Nẵng với nhãn địa điểm minh họa; nếu Google trả kết quả, hiển thị địa chỉ mô phỏng tương ứng.
+- File: admin/sangrental-admin/app/(admin)/vehicle-tracking/vehicle-popup.ts và checkpoint. Không thêm package.
+- Kiểm thử: ESLint mục tiêu PASS; chưa kiểm tra trực quan trên trình duyệt.
+
+## Đổi nhãn vị trí popup — 30/12/2026
+
+- Trạng thái: COMPLETED. Bỏ cụm “(địa điểm minh họa)” khỏi dòng vị trí mẫu; popup vẫn có nhãn Mô phỏng.
+- File: admin/sangrental-admin/app/(admin)/vehicle-tracking/vehicle-popup.ts và checkpoint. Không thêm package.
+- Kiểm thử: ESLint mục tiêu PASS; chưa kiểm tra trực quan trên trình duyệt.
+
+## Thời gian cập nhật mô phỏng — 30/12/2026
+
+- Trạng thái: COMPLETED. Popup hiển thị thời gian mẫu 5 phút trước và ghi rõ mô phỏng.
+- File: admin/sangrental-admin/app/(admin)/vehicle-tracking/vehicle-popup.ts và checkpoint. Không thêm package.
+- Kiểm thử: ESLint mục tiêu PASS; chưa kiểm tra trực quan trên trình duyệt.
+
+## Bỏ chữ mô phỏng khỏi thời gian cập nhật — 30/12/2026
+
+- Trạng thái: COMPLETED. Đã bỏ cụm “(mô phỏng)” khỏi dòng thời gian theo yêu cầu.
+- File: admin/sangrental-admin/app/(admin)/vehicle-tracking/vehicle-popup.ts và checkpoint. Không thêm package.
+- Kiểm thử: ESLint mục tiêu PASS; chưa kiểm tra trực quan trên trình duyệt.
+
+## Tốc độ mô phỏng trong popup — 30/12/2026
+
+- Trạng thái: COMPLETED. Popup hiển thị tốc độ ngẫu nhiên từ 0 đến 60 km/h; giá trị chỉ là dữ liệu mô phỏng.
+- File: admin/sangrental-admin/app/(admin)/vehicle-tracking/vehicle-popup.ts và checkpoint. Không thêm package.
+- Kiểm thử: ESLint mục tiêu PASS; chưa kiểm tra trực quan trên trình duyệt.
+
+## Bỏ nhãn mô phỏng trong popup — 30/12/2026
+
+- Trạng thái: COMPLETED. Bỏ nhãn Mô phỏng trong popup xe theo yêu cầu.
+- File: admin/sangrental-admin/app/(admin)/vehicle-tracking/vehicle-popup.ts và checkpoint. Không thêm package.
+- Kiểm thử: ESLint mục tiêu PASS; chưa kiểm tra trực quan trên trình duyệt.
+
+## Điều tra không tính được giá VF3 — 31/12/2026
+
+- Trạng thái: IN_PROGRESS. Thông báo xuất hiện khi yêu cầu quote thất bại hoặc dữ liệu phản hồi không đúng định dạng; giao diện hiện gộp các nguyên nhân và không tự thử lại nếu lịch không đổi.
+- Kiểm tra chỉ đọc: API trực tiếp, frontend localhost:3000 và proxy HTTPS 7448 với mẫu VF3 và lịch 31/12/2026 06:00–07/01/2027 18:00 đều trả HTTP 200; đơn giá 800.000 đồng, 8 ngày tính phí, tổng trước giảm/phí 6.400.000 đồng. Không tạo đơn hoặc ghi database.
+- Chưa xác định nguyên nhân cụ thể của lần lỗi trong ảnh; chưa kiểm tra phản hồi trong phiên browser của người dùng và chưa xác minh giá sau voucher. Không sửa code, không thêm package.
+- Tiếp theo: người dùng có thể đổi giờ rồi đổi lại để gọi tính giá mới mà không tải lại biểu mẫu; nếu còn lỗi, kiểm tra phản hồi quote của phiên đó, tránh ghi dữ liệu cá nhân vào log.
+
+
+## Ki?m tra ??nh d?ng CCCD ? 31/12/2026
+
+- Tr?ng th?i: IN_PROGRESS. M?c ti?u: t? ch?i CCCD sai ??nh d?ng t?i h? s? v? ??t xe; n?u nh?p ph?i g?m ??ng 12 ch? s?, gi? h?nh vi cho ph?p ?? tr?ng hi?n c?.
+- ?? b? sung th?ng b?o inline t?i frontend v? ki?m tra t?i backend cho hai lu?ng. Kh?ng th?m package.
+- File: frontend/src/components/customer/customer-profile-fields.tsx, frontend/src/components/catalog/booking-form.tsx, frontend/src/messages/customer-auth.json, backend/SangRental.Api/CustomerAuthEndpoints.cs, backend/SangRental.Infrastructure/Persistence/BookingCreationService.cs.
+- Ki?m th?: ESLint m?c ti?u v? TypeScript PASS. Build backend ra th? m?c ri?ng PASS; build th?ng th??ng b? kh?a do API ?ang ch?y. Ch?a x?c minh browser ho?c API.
+- Ti?p theo: x?c minh build backend v? ki?m th? h?nh vi th?c t? khi m?i tr??ng cho ph?p.
+
+- Sửa lỗi mã hóa thông báo CCCD: đã khôi phục tiếng Việt UTF-8; kiểm tra JSON và nội dung PASS. Chưa kiểm tra trên trình duyệt.
+
+
+## Validation khi rời ô nhập — 31/12/2026
+
+- Trạng thái: IN_PROGRESS. Đã chuyển validation khi gõ sang blur trong đặt xe, đăng nhập/đăng ký; bổ sung blur cho CCCD hồ sơ và đặt lại mật khẩu. Vẫn kiểm tra khi gửi.
+- File: frontend/src/components/catalog/booking-form.tsx, customer/customer-auth-form.tsx, customer/customer-profile-fields.tsx, customer/reset-password-form.tsx; không thêm package.
+- TypeScript PASS; cần kiểm tra tương tác trên trình duyệt.
+
+
+## Hiệu ứng voucher hợp lệ — 31/12/2026
+
+- Trạng thái: IN_PROGRESS. Thay nhịp co giãn liên tục bằng ánh sáng lướt một lần, viền xanh nhẹ và trạng thái được chọn rõ ràng; tôn trọng cài đặt giảm chuyển động. Không đổi nghiệp vụ.
+- File: frontend/src/components/catalog/booking-offers.css. Không thêm package. Kiểm tra cú pháp CSS bằng PostCSS PASS. Chưa kiểm tra trực quan trên trình duyệt.
+- Tiếp theo: kiểm tra hiển thị và tương tác trên desktop và mobile.
+
+- Điều chỉnh theo phản hồi: viền vàng rõ hơn và ánh sáng lướt lặp lại, không co giãn thẻ; giữ trạng thái đã chọn và cài đặt giảm chuyển động. Cần kiểm tra trực quan.
+
+- Phản hồi tiếp theo: chuyển sang class hợp lệ tường minh, lớp sáng riêng và nền xanh/dấu chọn lớn cho voucher đã chọn. ESLint và phân tích CSS PASS. Không truy cập được browser access host, chưa xác minh trực quan.
+
+- Đã đồng bộ màu vết cắt voucher với nền thẻ hợp lệ và nền thẻ đã chọn; cần kiểm tra trực quan.
+
+- Đã chỉnh màu phần khuyết của voucher không hợp lệ khớp nền trắng; cần kiểm tra trực quan.
+
+
+## Điều tra lỗi tạo đơn — 31/12/2026
+
+- Trạng thái: IN_PROGRESS. Thông báo chung xuất hiện khi API trả lỗi 4xx không có mã được nhận diện. Các nguyên nhân bao gồm HTTP khi gửi CCCD/VAT, origin, xác thực/CSRF hoặc paymentChoice không hợp lệ.
+- Cổng 3000, 7448 và 7261 đang lắng nghe. Yêu cầu thử không hợp lệ không tạo đơn nhận HTTP 400; không xác định được nguyên nhân của phiên người dùng. Không sửa code hay ghi database.
+- Tiếp theo: kiểm tra URL và HTTP status/mã lỗi của request booking-submit trong phiên bị lỗi, không thu thập dữ liệu cá nhân.
+
+- Người dùng xác nhận dùng https://localhost:7448. Kiểm tra yêu cầu giả lập vô hiệu với và không có CCCD đều nhận request.invalid từ backend qua proxy; không có bằng chứng proxy nhận sai giao thức. Có mã pricing.voucher_not_eligible và booking.invalid_payment_amount chưa được chuyển qua allowlist, nhưng chưa biết có phải nguyên nhân thực tế.
+
+- Đã sửa lớp trung gian che mã lỗi voucher và số tiền; giao diện hiển thị thông báo cụ thể. File: frontend/src/app/api/booking-submit/route.ts, frontend/src/components/catalog/booking-form.tsx, frontend/src/lib/notification-core.ts, frontend/src/messages/booking.json. Không thêm package. Kiểm thử allowlist/không lộ chi tiết, ESLint và TypeScript PASS. Chưa xác định được mã lỗi thực tế hay khẳng định tạo đơn được; cần người dùng thử lại và cung cấp thông báo mới.
+
+- Thử request giả với voucher không tồn tại qua API và proxy: đều 409 pricing.voucher_not_eligible; không tạo đơn. Không xác định được mã của phiên người dùng. Đã thêm hiển thị HTTP và mã lỗi an toàn cho lỗi chưa phân loại; mở allowlist cho mã xung đột/ràng buộc. ESLint, TypeScript, booking-errors PASS. Cần thông báo sau lần thử tiếp để xác định nguyên nhân.
+
+
+## Mẫu xe chưa có xe vật lý — 31/12/2026
+
+- Trạng thái: IN_PROGRESS. Backend phân biệt mẫu không có xe vật lý dưới transaction serializable và khóa model. Frontend chỉ cho đổi mẫu trong trường hợp này; xe hết lịch giữ hai lựa chọn. Ngày giờ được chuyển qua draft trong bộ nhớ.
+- File: backend/SangRental.Infrastructure/Persistence/BookingInventoryService.cs, frontend/src/app/api/booking-submit/route.ts, frontend/src/components/catalog/booking-form.tsx, frontend/src/lib/notification-core.ts, frontend/src/messages/booking.json, frontend/tests/booking-no-physical.test.mjs. Không thêm package.
+- Build API, ESLint, TypeScript và 5 test popup/proxy/draft PASS. Chưa test end-to-end hoặc concurrency với database; API đang chạy cần khởi động lại. Thư mục .tmp-booking-check còn lại vì lệnh dọn dẹp bị policy từ chối.
+
+
+## HTTP 400 khi đặt xe đăng nhập — 31/12/2026
+
+- Trạng thái: IN_PROGRESS. Phát hiện luồng đặt xe lấy token CSRF ẩn danh, còn backend xác thực riêng customer nhưng chưa gán principal trước khi kiểm tra token. Đã sửa hai bước dùng phiên customer.
+- File: frontend/src/components/catalog/booking-form.tsx, backend/SangRental.Api/BookingEndpoints.cs. Không thêm package. Build API, ESLint, TypeScript và proxy tests PASS. Chưa kiểm thử phiên đăng nhập thực tế hoặc xác minh HTTP 400 cụ thể; API cần khởi động lại với build mới. Chưa kiểm thử concurrency/idempotency vì cần ghi database test.
+
+
+## Khách vãng lai bị HTTP 400 — 31/12/2026
+
+- Trạng thái: IN_PROGRESS. Đã tái hiện cookie customer hết hạn và không có CSRF gây 400; không khẳng định đây là cookie của người dùng. Proxy nay xác thực cookie không kèm token và chỉ bỏ khi backend trả 401; phiên còn hiệu lực vẫn bắt buộc CSRF, lỗi dịch vụ không hạ quyền ngầm.
+- File: frontend/src/app/api/booking-submit/route.ts và frontend/tests/booking-expired-session.test.mjs. Không thêm package. Unit test các nhánh 401/200/503/token, ESLint và TypeScript PASS. Thử an toàn statusOnly với cookie giả qua proxy sau sửa trả 409 booking.unavailable thay vì 400, không tạo đơn. Chưa xác minh phiên thực của người dùng hoặc luồng tạo đơn/concurrency trên DB.
+
+- Nguyên nhân nút Đổi ngày vẫn xuất hiện: API 7261 chạy binary cũ trước khi có mã phân biệt xe vật lý. Đã khởi động lại API bằng scripts/run-api-sangtest.ps1; build mới và /health/ready HTTP 200. Chưa kiểm tra đặt xe thực tế. Hai log .tmp-api-restart-output.log và .tmp-api-restart-error.log đang được tiến trình API sử dụng.
+
+- Đã dùng chung nội dung thông báo hết xe cho trường hợp không có xe vật lý, vẫn ẩn Đổi ngày. File frontend/src/lib/notification-core.ts, frontend/src/components/catalog/booking-form.tsx, frontend/src/messages/booking.json, frontend/tests/booking-no-physical.test.mjs. 4 test popup/proxy/draft, ESLint và TypeScript PASS; chưa xem trực quan trên browser.
+
+
+## Giữ voucher khi đổi xe — 31/12/2026
+
+- Trạng thái: IN_PROGRESS. Lưu mã ưu đãi trong draft cho cả hai trường hợp hết xe và chưa có xe vật lý; kiểm tra lại điều kiện trên mẫu mới, tự chọn mã hợp lệ, báo mã không hợp lệ, cho thử lại nếu tải thất bại. Không gửi đơn khi chưa kiểm tra xong.
+- File: frontend/src/components/catalog/booking-draft.ts, booking-form.tsx, frontend/src/lib/catalog/voucher-selection.ts, frontend/src/messages/booking.json, frontend/tests/booking-voucher-restore.test.mjs. Không thêm package. 7 test voucher/draft/popup, ESLint và TypeScript PASS. Chưa kiểm tra chuyển mẫu và tính giá end-to-end trên trình duyệt.
+
+
+## Bổ sung giấy tờ khi giao xe — 31/12/2026
+
+- Trạng thái: IN_PROGRESS. Popup giao xe hiển thị chọn tải ảnh hoặc chụp ảnh tại từng ô CCCD/GPLX còn thiếu khi chức năng được bật; dùng API sẵn có yêu cầu quyền quản lý đơn, CSRF, lưu private và audit. Sau upload tải lại giấy tờ và điều kiện, yêu cầu kiểm tra và ký lại.
+- File: admin/sangrental-admin/components/handover-dialog.tsx, booking-detail.tsx, booking-detail-print.css; không thêm package, không đổi backend. ESLint, TypeScript, CSS parse, build test backend và booking-http-security-only PASS; TestServer cảnh báo không hỗ trợ giới hạn kích thước request.
+- Chưa kiểm thử trực quan, camera, upload thực, nhân viên và SQL concurrency/idempotency. Cần môi trường dữ liệu test được phép để xác minh end-to-end.
+
+
+## Giữ chữ ký khi xác nhận tiền bàn giao — 31/12/2026
+
+- Trạng thái: IN_PROGRESS. Bỏ xóa chữ ký khi ghi nhận phần còn lại và giữ khung ký khi previewHash thay đổi; ghi nhận chữ ký ngay khi kết thúc nét ký. Khi biên bản thay đổi, yêu cầu khách xác nhận đã xem lại. Ảnh CCCD/GPLX giữ nguyên; việc thay đổi giấy tờ vẫn yêu cầu ký lại như luồng hiện tại.
+- File: admin/sangrental-admin/components/handover-dialog.tsx, handover-signature-pad.tsx. Không thêm package. ESLint và TypeScript PASS; chưa kiểm thử trực tiếp trên browser, với phiên admin hoặc giao dịch test; cần xác minh lưu chữ ký, ảnh, xác nhận lại và bàn giao.
+
+
+## ?i?u tra b?n giao XE261229005 ? 31/12/2026
+
+- Tr?ng th?i: IN_PROGRESS. M?c ti?u: x?c ??nh ?i?u ki?n ch?n x?c nh?n b?n giao ??n XE261229005.
+- ?? x?c ??nh th?ng b?o g?p nhi?u ?i?u ki?n backend; script local c?u h?nh b?t x?c nh?n nh?ng ch?a x?c minh c?u h?nh ti?n tr?nh ?ang ch?y. Ch?a ??c ???c tr?ng th?i ??n do l?i t??ng th?ch chu?i k?t n?i SQL.
+- Kh?ng s?a code, kh?ng thay ??i d? li?u ho?c package. Ch?a ki?m th? th?c t? ??n.
+- Ti?p theo: ki?m tra readiness b?ng phi?n admin ho?c k?t n?i SQL ch? ??c ph? h?p ?? x?c ??nh ?i?u ki?n c? th?.
+
+
+## M?u menu l?c tr?ng th?i ??n ? 31/12/2026
+
+- Tr?ng th?i: COMPLETED. M?c ti?u v? ti?u ch?: menu l?c d?ng m?u t??ng ?ng nh?n tr?ng th?i, th? hi?n r? m?c ?ang ch?n v? gi? h?nh vi l?c.
+- ?? ?p d?ng m?u ch? v? m?u n?n khi ch?n cho s?u tr?ng th?i; m?c T?t c? gi? m?u trung t?nh.
+- File: admin/sangrental-admin/components/booking-list.tsx v? checkpoint. Kh?ng th?m package.
+- Ki?m th?: ESLint m?c ti?u PASS; TypeScript PASS. Ch?a ki?m tra tr?c quan tr?n browser. Kh?ng c? blocker.
+- B??c ti?p theo: ki?m tra tr?c quan n?u c?n.
+
+
+## Th?ng b?o ?i?u ki?n b?n giao xe qu? h?n ? 31/12/2026
+
+- Tr?ng th?i: IN_PROGRESS. M?c ti?u: c?nh b?o admin khi xe ph?n b? c? ??n tr??c qu? h?n ch?a ghi nh?n tr?, ??ng th?i n?u c?c ?i?u ki?n b?n giao ch?a ??t.
+- ?? b? sung truy v?n ch? ??c ??n tr??c c?ng xe v? th?ng b?o m? ??n, t?ch th?ng b?o ?i?u ki?n; gi? nguy?n ?i?u ki?n x?c nh?n v? quy?n hi?n c?. Kh?ng th?m package ho?c s?a d? li?u.
+- File: backend/SangRental.Api/HandoverReadinessEndpoints.cs, admin/sangrental-admin/components/handover-dialog.tsx, checkpoint.
+- ESLint m?c ti?u v? TypeScript PASS. Build API b? t? ch?i ghi th? m?c obj; y?u c?u ch?y ngo?i sandbox ?ang ch?. Ch?a ki?m th? SQL, browser ho?c x?c minh ??n th?c t?.
+- B??c ti?p theo: build API, ki?m tra c?nh b?o v?i d? li?u ph? h?p v? x?c minh tr?n giao di?n; API c?n ch?y b?n c?p nh?t. Th? m?c .tmp-handover-notice-build do build t?o c?n d?n sau ki?m th?.
+
+- C?p nh?t: build API ngo?i sandbox PASS, 0 c?nh b?o/l?i; ?? x?a th? m?c build t?m. V?n c?n ki?m th? SQL v? giao di?n, ch?y l?i API ?? ?p d?ng thay ??i.

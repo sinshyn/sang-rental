@@ -42,7 +42,7 @@ public sealed partial class CatalogFleetCommandService
         }, ct);
     }
 
-    public async Task RetireVehiclePhotoAsync(Guid vehicleId, Guid mediaId, byte[] version, CancellationToken ct)
+    public async Task RetireVehicleMediaAsync(Guid vehicleId, Guid mediaId, byte[] version, CancellationToken ct)
     {
         var actor = RequireActor(a => a.IsAdmin || a.CanManageVehicleRecords);
         await InTransactionAsync(async () =>
@@ -51,14 +51,13 @@ public sealed partial class CatalogFleetCommandService
             var vehicle = await db.Set<PhysicalVehicle>().SingleOrDefaultAsync(x => x.Id == vehicleId, ct)
                 ?? throw new CatalogFleetRuleException("vehicle.not_found");
             CheckVersion(vehicle.RowVersion, version);
-            var media = await db.Set<PhysicalVehicleMedia>().SingleOrDefaultAsync(x => x.Id == mediaId && x.PhysicalVehicleId == vehicleId && x.Kind == "VehiclePhoto" && x.RetiredAtUtc == null, ct)
+            var media = await db.Set<PhysicalVehicleMedia>().SingleOrDefaultAsync(x => x.Id == mediaId && x.PhysicalVehicleId == vehicleId && (x.Kind == "VehiclePhoto" || x.Kind == "RegistrationDocument") && x.RetiredAtUtc == null, ct)
                 ?? throw new CatalogFleetRuleException("vehicle.media_not_found");
-            if (media.IsPrimary) throw new CatalogFleetRuleException("vehicle.media_primary_cannot_delete");
             var now = clock.GetUtcNow().UtcDateTime;
             media.RetiredAtUtc = now; media.RetiredByReference = actor.Reference;
             vehicle.UpdatedAtUtc = now; vehicle.UpdatedByReference = actor.Reference;
             db.Entry(vehicle).Property(x => x.UpdatedAtUtc).IsModified = true;
-            AddAudit("PhysicalVehicle", vehicleId, "PhotoRetired", actor, mediaId.ToString());
+            AddAudit("PhysicalVehicle", vehicleId, media.Kind == "VehiclePhoto" ? "PhotoRetired" : "RegistrationDocumentRetired", actor, mediaId.ToString());
             await db.SaveChangesAsync(ct);
             return true;
         }, ct);

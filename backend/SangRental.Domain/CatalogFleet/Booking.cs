@@ -13,6 +13,10 @@ public sealed class Booking
     public string? Email { get; set; }
     public byte[]? ProtectedIdentityNumber { get; set; }
     public string? CustomerNote { get; set; }
+    public string? VatCompanyName { get; set; }
+    public string? VatTaxCode { get; set; }
+    public string? VatEmail { get; set; }
+    public string? VatAddress { get; set; }
     public DateOnly? DateOfBirth { get; set; }
     public string PickupLocation { get; set; } = null!;
     public string ReturnLocation { get; set; } = null!;

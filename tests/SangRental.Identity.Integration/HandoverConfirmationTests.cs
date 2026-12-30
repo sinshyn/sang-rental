@@ -62,10 +62,28 @@ internal static partial class IdentityIntegrationRunner
             staff.DefaultRequestHeaders.Add("X-Test-Role", "Staff");
             staff.DefaultRequestHeaders.Add("X-Test-Permission", AdminIdentityServices.ManageOrders);
             var path = $"/api/admin/bookings/{bookingId}/handover";
+            await using (var db = new SangRentalDbContext(options))
+            {
+                var hold = await db.Set<BookingHold>().SingleAsync(x => x.Id == holdId);
+                hold.PickupUtc = start.AddMinutes(2).UtcDateTime;
+                await db.SaveChangesAsync();
+            }
+            using (var notHandedOver = await SendAsync(admin, HttpMethod.Post, $"/api/admin/bookings/{bookingId}/return", null))
+                Check(notHandedOver.StatusCode == HttpStatusCode.Conflict, "Return before scheduled pickup requires actual handover");
+            await using (var db = new SangRentalDbContext(options))
+            {
+                var hold = await db.Set<BookingHold>().SingleAsync(x => x.Id == holdId);
+                hold.PickupUtc = start.UtcDateTime;
+                await db.SaveChangesAsync();
+            }
             var legacy = await staff.GetFromJsonAsync<System.Text.Json.JsonElement>($"/api/admin/bookings/{bookingId}/handover-readiness");
             Check(legacy.GetProperty("paymentNeedsReview").GetBoolean() && !legacy.GetProperty("canFinalize").GetBoolean(), "Legacy manual payment must be reconciled before handover");
-            using (var forbidden = await SendAsync(staff, HttpMethod.Post, $"/api/admin/bookings/{bookingId}/reconcile-manual-payment", new { verifiedAmount = dueNow }))
-                Check(forbidden.StatusCode == HttpStatusCode.Forbidden, "Staff cannot reconcile historical manual payment");
+            using (var ungranted = Client(staffApp))
+            {
+                ungranted.DefaultRequestHeaders.Add("X-Test-Role", "Staff");
+                using var forbidden = await SendAsync(ungranted, HttpMethod.Post, $"/api/admin/bookings/{bookingId}/reconcile-manual-payment", new { verifiedAmount = dueNow });
+                Check(forbidden.StatusCode == HttpStatusCode.Forbidden, "Staff without order permission cannot reconcile historical manual payment");
+            }
             var reconciliations = await Task.WhenAll(SendAsync(admin, HttpMethod.Post, $"/api/admin/bookings/{bookingId}/reconcile-manual-payment", new { verifiedAmount = dueNow }), SendAsync(second, HttpMethod.Post, $"/api/admin/bookings/{bookingId}/reconcile-manual-payment", new { verifiedAmount = dueNow }));
             Check(reconciliations.Count(x => x.StatusCode == HttpStatusCode.NoContent) == 1 && reconciliations.Count(x => x.StatusCode == HttpStatusCode.Conflict) == 1, "Concurrent legacy reconciliations record the result once");
             foreach (var response in reconciliations) response.Dispose();
@@ -132,7 +150,22 @@ internal static partial class IdentityIntegrationRunner
                 Check(await verify.Set<CatalogFleetAuditEvent>().CountAsync(x => x.EntityType == "HandoverRecord" && x.EntityId == recordId && x.ActionCode == "HandoverEvidenceViewed") == 2, "Evidence reads are audited");
             }
             using (var cancelled = await SendAsync(admin, HttpMethod.Post, $"/api/admin/bookings/{bookingId}/cancel", new { vehicleNotHandedOver = true })) Check(cancelled.StatusCode == HttpStatusCode.Conflict, "Handed-over booking cannot be cancelled");
-            using (var returned = await SendAsync(admin, HttpMethod.Post, $"/api/admin/bookings/{bookingId}/return", null)) Check(returned.StatusCode == HttpStatusCode.NoContent, "Handed-over booking can be returned");
+            await using (var db = new SangRentalDbContext(options))
+            {
+                var hold = await db.Set<BookingHold>().SingleAsync(x => x.Id == holdId);
+                hold.PickupUtc = start.AddMinutes(2).UtcDateTime;
+                await db.SaveChangesAsync();
+            }
+            var returnPath = $"/api/admin/bookings/{bookingId}/return";
+            var returns = await Task.WhenAll(SendAsync(admin, HttpMethod.Post, returnPath, null), SendAsync(second, HttpMethod.Post, returnPath, null));
+            Check(returns.All(x => x.StatusCode == HttpStatusCode.NoContent), "Concurrent early returns after actual handover are idempotent");
+            foreach (var response in returns) response.Dispose();
+            using (var repeated = await SendAsync(admin, HttpMethod.Post, returnPath, null)) Check(repeated.StatusCode == HttpStatusCode.NoContent, "Early return replay succeeds");
+            await using (var verify = new SangRentalDbContext(options))
+            {
+                Check(await verify.Set<CatalogFleetAuditEvent>().CountAsync(x => x.EntityId == bookingId && x.ActionCode == "VehicleReturned") == 1, "Early return recorded once");
+                Check((await verify.Set<PhysicalVehicle>().SingleAsync(x => x.Id == vehicleId)).OperationalStatus == "ReturnInspection", "Early return requires inspection");
+            }
             Console.WriteLine("PASS handover storage failure, duplicate confirmation, audit, cancellation and return.");
         }
         finally

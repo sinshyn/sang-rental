@@ -47,6 +47,14 @@ internal static partial class IdentityIntegrationRunner
         using var grantedStaff = Client(grantedApp); using var grantedManager = Client(grantedApp);
         grantedStaff.DefaultRequestHeaders.Add("X-Test-Role", "Staff"); grantedStaff.DefaultRequestHeaders.Add("X-Test-Permission", AdminIdentityServices.ManageOrders);
         grantedManager.DefaultRequestHeaders.Add("X-Test-Role", "Manager"); grantedManager.DefaultRequestHeaders.Add("X-Test-Permission", AdminIdentityServices.ManageOrders);
+        string assetCode;
+        await using (var db = new SangRentalDbContext(options)) assetCode = await db.Set<PhysicalVehicle>().Where(x => x.Id == vehicleId).Select(x => x.AssetCode).SingleAsync();
+        async Task<bool> FilterContains(string state)
+        {
+            var result = await admin.GetFromJsonAsync<JsonElement>($"/api/admin/fleet/vehicles?statuses={state}&search={Uri.EscapeDataString(assetCode)}");
+            return result.EnumerateArray().Any(x => x.GetProperty("id").GetGuid() == vehicleId);
+        }
+        Check(await FilterContains("ReturnDueSoon") && !await FilterContains("Rented"), "Upcoming return filter matches displayed status");
         Check((await grantedStaff.GetAsync($"/api/admin/bookings/{bookingId}")).StatusCode == HttpStatusCode.OK, "Granted staff can view booking");
         Check((await grantedManager.GetAsync($"/api/admin/bookings/{bookingId}")).StatusCode == HttpStatusCode.OK, "Granted manager can view booking");
         Check((await grantedStaff.PostAsync($"/api/admin/bookings/{bookingId}/confirm-payment", new ByteArrayContent([]))).StatusCode == HttpStatusCode.BadRequest, "Orders grant requires CSRF to confirm payment");
@@ -84,10 +92,12 @@ internal static partial class IdentityIntegrationRunner
         }
         var overdueSchedule = await admin.GetFromJsonAsync<JsonElement>("/api/admin/dashboard/schedule");
         Check(overdueSchedule.GetProperty("lateItems").EnumerateArray().Any(x => x.GetProperty("id").GetGuid() == bookingId), "Dashboard alerts on overdue rental");
+        Check(await FilterContains("Rented") && !await FilterContains("ReturnDueSoon"), "Rental filter includes overdue vehicle");
         using var staffReturn = await staff.PostAsync($"/api/admin/bookings/{bookingId}/return", new ByteArrayContent([]));
         Check(staffReturn.StatusCode == HttpStatusCode.Forbidden, "Staff cannot confirm vehicle return");
         using var missingCsrf = await admin.PostAsync($"/api/admin/bookings/{bookingId}/return", new ByteArrayContent([]));
         Check(missingCsrf.StatusCode == HttpStatusCode.BadRequest, "Return requires CSRF");
+        Check((await staff.GetAsync("/api/admin/fleet/vehicles/return-inspection-count")).StatusCode == HttpStatusCode.Forbidden, "Inspection count requires fleet access");
         step = "concurrent return";
         var path = $"/api/admin/bookings/{bookingId}/return";
         var statuses = await Task.WhenAll(SendAsync(grantedStaff, HttpMethod.Post, path, null), SendAsync(grantedManager, HttpMethod.Post, path, null));
@@ -106,6 +116,31 @@ internal static partial class IdentityIntegrationRunner
             Check((await db.Set<PhysicalVehicle>().SingleAsync(x => x.Id == vehicleId)).OperationalStatus == "ReturnInspection", "Returned vehicle requires inspection");
             Check((await db.Set<BookingDocument>().SingleAsync(x => x.BookingId == bookingId)).DeleteAfterUtc == now.UtcDateTime.AddDays(60), "Document expiry follows actual return");
             Check(await db.Set<VehicleOperationalStatusHistory>().CountAsync(x => x.PhysicalVehicleId == vehicleId && x.NewStatus == "ReturnInspection") == 1, "One vehicle history entry is recorded");
+        }
+        async Task VerifyInspectionCount()
+        {
+            var response = await admin.GetFromJsonAsync<JsonElement>("/api/admin/fleet/vehicles/return-inspection-count");
+            await using var db = new SangRentalDbContext(options);
+            var expected = await db.Set<PhysicalVehicle>().CountAsync(x => x.RecordLifecycle == "Active" && x.OperationalStatus == "ReturnInspection");
+            Check(response.GetProperty("count").GetInt32() == expected, "Inspection badge counts all active vehicles awaiting inspection");
+        }
+        await VerifyInspectionCount();
+        Check(await FilterContains("ReturnInspection"), "Return inspection filter includes returned fixture");
+        var vehiclePath = $"/api/admin/fleet/vehicles/{vehicleId}";
+        var vehicle = await admin.GetFromJsonAsync<JsonElement>(vehiclePath);
+        using (var inspected = await SendAsync(admin, HttpMethod.Post, vehiclePath + "/return-inspection", new { raincoat = true, phoneHolder = true, brakes = true, waterproofBag = true }, vehicle.GetProperty("rowVersion").GetString()))
+            Check(inspected.StatusCode == HttpStatusCode.NoContent, "Returned vehicle can complete inspection");
+        await VerifyInspectionCount();
+        Check(!await FilterContains("ReturnInspection") && await FilterContains("Ready"), "Inspected vehicle leaves inspection filter and appears ready");
+        foreach (var (lifecycle, operation, filter) in new[] { ("Active", "Maintenance", "Maintenance"), ("Draft", "PendingInspection", "Draft"), ("Retired", "Ready", "Retired") })
+        {
+            await using (var db = new SangRentalDbContext(options))
+            {
+                var fixture = await db.Set<PhysicalVehicle>().SingleAsync(x => x.Id == vehicleId);
+                fixture.RecordLifecycle = lifecycle; fixture.OperationalStatus = operation;
+                await db.SaveChangesAsync();
+            }
+            Check(await FilterContains(filter) && !await FilterContains("ReturnInspection"), $"Fleet filter matches {filter} fixture");
         }
         Console.WriteLine("PASS booking return SQL, CSRF, concurrency, audit and retention checks.");
     }

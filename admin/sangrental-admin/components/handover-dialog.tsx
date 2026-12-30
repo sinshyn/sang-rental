@@ -6,12 +6,12 @@ import { faPlus, faXmark } from "@fortawesome/free-solid-svg-icons";
 import Image from "next/image";
 import { PrintReceipt } from "@/components/booking-detail";
 import { HandoverSignaturePad } from "@/components/handover-signature-pad";
-import { apiRequest } from "@/services/api-client";
+import { apiRequest, ApiError } from "@/services/api-client";
 import { NotificationService } from "@/services/notification-service";
 
 type Booking = { id: string; paymentReference: string; customerName: string; modelName: string; licensePlate?: string | null; totalAmount: number; pickupLocation: string; returnLocation: string; pickupUtc: string; returnUtc: string };
 type Preview = { contractCode: string; customerName: string; phone: string; email: string | null; pickupLocation: string; returnLocation: string; pickupUtc: string; returnUtc: string; modelName: string; plate: string; colorName: string | null; dailyRate: number; chargeableDays: number; rentalAmount: number; discountAmount: number; deliveryFee: number; totalAmount: number; verifiedAmount: number; companyName: string; companyAddress: string; companyPhone: string; companyEmail: string; companySigningAssetId: string };
-type Readiness = { bookingConfirmed: boolean; handedOver: boolean; returned: boolean; vehicleAvailable: boolean; verifiedAmount: number | null; amountDue: number | null; paymentNeedsReview?: boolean; identityImageStored: boolean; licenseImageStored: boolean; signingAssetConfigured: boolean; canFinalize: boolean; preview: Preview | null; previewHash: string | null };
+type Readiness = { bookingConfirmed: boolean; handedOver: boolean; returned: boolean; vehicleAvailable: boolean; verifiedAmount: number | null; amountDue: number | null; paymentNeedsReview?: boolean; identityImageStored: boolean; licenseImageStored: boolean; signingAssetConfigured: boolean; confirmationEnabled?: boolean; plateAvailable?: boolean; maintenanceConflict?: boolean; previousOverdue?: { orderCode: string; returnUtc: string } | null; canFinalize: boolean; preview: Preview | null; previewHash: string | null };
 type Asset = { configured: boolean; asset: { id: string; combined: boolean } | null };
 type ReceiptProps = ComponentProps<typeof PrintReceipt>;
 type Evidence = { file: File; url: string };
@@ -26,6 +26,9 @@ export function HandoverDialog({ booking, onClose, onCompleted }: { booking: Boo
   const [settings, setSettings] = useState<ReceiptProps["settings"]>(null);
   const [documents, setDocuments] = useState<ReceiptProps["documents"]>(null);
   const [documentLoadFailed, setDocumentLoadFailed] = useState(false);
+  const [uploadingDocument, setUploadingDocument] = useState(false);
+  const [signatureRevision, setSignatureRevision] = useState(0);
+  const [documentNotice, setDocumentNotice] = useState("");
   const [imageStates, setImageStates] = useState<Record<string, "loaded" | "error">>({});
   const [logoStates, setLogoStates] = useState<Record<string, "loaded" | "error">>({});
   const [error, setError] = useState("");
@@ -68,20 +71,42 @@ export function HandoverDialog({ booking, onClose, onCompleted }: { booking: Boo
     observer.observe(element);
     return () => observer.disconnect();
   }, [readiness?.preview, detail]);
+  async function uploadDocument(kind: "IdentityDocument" | "DrivingLicense", file: File) {
+    if (busy || uploadingDocument || !documents || documentLoadFailed || process.env.NEXT_PUBLIC_BOOKING_DOCUMENT_ADMIN_UPLOAD_ENABLED !== "true" || documents.some(item => item.kind === kind)) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size === 0 || file.size > 10 * 1024 * 1024) {
+      setError("Chọn ảnh JPG, PNG hoặc WebP, tối đa 10 MB."); return;
+    }
+    setUploadingDocument(true); setError(""); setDocumentNotice(""); setSignature(null); setDocumentsVerified(false); setCustomerAccepted(false); setSignatureRevision(value => value + 1);
+    try {
+      const body = new FormData(); body.append(kind === "IdentityDocument" ? "identity" : "license", file);
+      await apiRequest(`/api/admin/bookings/${encodeURIComponent(booking.id)}/documents/`, { method: "POST", body });
+      const [updatedDocuments, updatedReadiness] = await Promise.all([
+        apiRequest<NonNullable<ReceiptProps["documents"]>>(`/api/admin/bookings/${encodeURIComponent(booking.id)}/documents/`),
+        apiRequest<Readiness>(`/api/admin/bookings/${encodeURIComponent(booking.id)}/handover-readiness`),
+      ]);
+      setDocuments(updatedDocuments); setReadiness(updatedReadiness);
+      if (!updatedDocuments.some(item => item.kind === kind)) throw new Error("Document not available");
+      setDocumentNotice("Đã lưu ảnh. Vui lòng kiểm tra giấy tờ, xem lại biên bản và ký lại.");
+    } catch (failure) {
+      setError(failure instanceof ApiError && failure.status === 409 ? "Giấy tờ đã tồn tại hoặc đơn không còn cho phép tải ảnh. Hãy đóng và mở lại để kiểm tra." : "Chưa xác minh được ảnh giấy tờ. Hãy đóng và mở lại để kiểm tra trước khi thử lại.");
+      setDocumentLoadFailed(true);
+    } finally { setUploadingDocument(false); }
+  }
   async function confirmBalance() {
-    if (!readiness || readiness.amountDue === null || readiness.amountDue <= 0 || busy) return;
+    if (!readiness || readiness.amountDue === null || readiness.amountDue <= 0 || busy || uploadingDocument) return;
     if (!await NotificationService.confirm(`Xác nhận đã nhận ${new Intl.NumberFormat("vi-VN").format(readiness.amountDue)} ₫ còn lại của đơn ${booking.paymentReference}?`, dialog.current ?? undefined)) return;
     setBusy(true); setError("");
     try {
       await apiRequest(`/api/admin/bookings/${encodeURIComponent(booking.id)}/confirm-handover-balance`, { method: "POST" });
       const updated = await apiRequest<Readiness>(`/api/admin/bookings/${encodeURIComponent(booking.id)}/handover-readiness`);
-      setSignature(null); setReadiness(updated);
-      await NotificationService.success("Đã ghi nhận khoản tiền còn lại. Vui lòng kiểm tra và ký lại biên bản.", dialog.current ?? undefined);
+      if (updated.previewHash !== readiness.previewHash) setCustomerAccepted(false);
+      setReadiness(updated);
+      await NotificationService.success("Đã ghi nhận khoản tiền còn lại. Vui lòng kiểm tra lại biên bản cập nhật.", dialog.current ?? undefined);
     } catch { setError("Chưa xác minh được khoản thu. Vui lòng mở lại đơn để kiểm tra trước khi thử lại."); }
     finally { setBusy(false); }
   }
   async function confirmHandover() {
-    if (!signature || !evidence.length || !readiness?.preview || !readiness.previewHash || !readiness.canFinalize || !documentsVerified || !vehicleDelivered || !customerAccepted || busy) return;
+    if (uploadingDocument || !signature || !evidence.length || !readiness?.preview || !readiness.previewHash || !readiness.canFinalize || !documentsVerified || !vehicleDelivered || !customerAccepted || busy) return;
     setBusy(true); setError("");
     try {
       const vehicleEvidence = await Promise.all(evidence.map(async ({ file }) => {
@@ -104,13 +129,27 @@ export function HandoverDialog({ booking, onClose, onCompleted }: { booking: Boo
             settings={{ ...settings, companyName: readiness.preview.companyName, displayAddress: readiness.preview.companyAddress, hotline: readiness.preview.companyPhone, email: readiness.preview.companyEmail }} paid={readiness.preview.verifiedAmount}
             documents={documents} imageStates={imageStates} onImageState={(id, state) => setImageStates(current => current[id] === state ? current : { ...current, [id]: state })} documentLoadFailed={documentLoadFailed}
             logoFailed={!!settings?.logoUrl && logoStates[settings.logoUrl] === "error"} onLogoState={(url, state) => setLogoStates(current => current[url] === state ? current : { ...current, [url]: state })}
-            signingAsset={asset?.asset?.id === readiness.preview.companySigningAssetId ? asset.asset : null} onSigningImageState={() => {}} customerSignature={<HandoverSignaturePad key={readiness.previewHash ?? "pending"} label="Chữ ký khách hàng" onChange={setSignature} disabled={busy} compact />} />
+            signingAsset={asset?.asset?.id === readiness.preview.companySigningAssetId ? asset.asset : null} onSigningImageState={() => {}} missingDocumentControl={process.env.NEXT_PUBLIC_BOOKING_DOCUMENT_ADMIN_UPLOAD_ENABLED === "true" ? (kind, label) => <span className="handover-document-controls"><label className="handover-document-action">{uploadingDocument ? "Đang tải ảnh…" : `Tải ảnh ${label}`}<input type="file" aria-label={`Tải ảnh ${label}`} accept="image/jpeg,image/png,image/webp" disabled={busy || uploadingDocument} onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; if (file) void uploadDocument(kind, file); }} /></label><label className="handover-document-action">Chụp ảnh<input type="file" aria-label={`Chụp ảnh ${label}`} accept="image/jpeg,image/png,image/webp" capture="environment" disabled={busy || uploadingDocument} onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; if (file) void uploadDocument(kind, file); }} /></label></span> : undefined} customerSignature={<HandoverSignaturePad key={signatureRevision} label="Chữ ký khách hàng" onChange={setSignature} disabled={busy || uploadingDocument} compact />} />
         </div>
       </div>}
+      {documentNotice && <p role="status" className="text-sm text-emerald-700">{documentNotice}</p>}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {!readiness && !error && <p role="status" className="text-sm">Đang kiểm tra điều kiện...</p>}
+      {readiness?.previousOverdue && <p role="alert" className="rounded-lg border border-orange-300 bg-orange-50 p-3 text-sm text-orange-900">Xe được phân bổ cho đơn trước <strong>{readiness.previousOverdue.orderCode}</strong> đã quá hạn trả và chưa được ghi nhận trả xe. Vui lòng kiểm tra đơn trước và xử lý thu hồi xe trước khi bàn giao.</p>}
+      {readiness && !readiness.canFinalize && <div role="status" className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+        <p className="font-semibold">Chưa thể xác nhận bàn giao:</p>
+        {readiness.handedOver ? <p>Đơn đã được ghi nhận bàn giao.</p> : readiness.returned ? <p>Đơn đã được ghi nhận trả xe.</p> : !readiness.bookingConfirmed && <p>Đơn chưa ở trạng thái đã xác nhận.</p>}
+        {!readiness.vehicleAvailable && <p>Xe được phân bổ chưa sẵn sàng hoặc có lịch bảo trì trùng. Vui lòng kiểm tra tình trạng xe và lịch bảo trì.</p>}
+        {readiness.confirmationEnabled === false && <p>Chức năng xác nhận bàn giao chưa được bật.</p>}
+        {readiness.plateAvailable === false && <p>Xe chưa có biển số hợp lệ.</p>}
+        {!readiness.signingAssetConfigured && <p>Chưa cấu hình chữ ký công ty.</p>}
+        {readiness.paymentNeedsReview && <p>Thanh toán cần được đối soát.</p>}
+        {readiness.amountDue !== null && readiness.amountDue > 0 && <p>Đơn chưa được ghi nhận đủ tiền thuê.</p>}
+        {!readiness.preview && readiness.signingAssetConfigured && readiness.plateAvailable !== false && !readiness.paymentNeedsReview && <p>Chưa tạo được biên bản xem trước. Vui lòng kiểm tra thông tin đơn và xe.</p>}
+        {readiness.confirmationEnabled === undefined && readiness.vehicleAvailable && readiness.bookingConfirmed && readiness.signingAssetConfigured && readiness.preview && readiness.amountDue === 0 && <p>Không xác định được điều kiện còn thiếu. Vui lòng kiểm tra cấu hình API.</p>}
+      </div>}
       {readiness?.paymentNeedsReview && <p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Khoản duyệt tay cũ cần được đối soát trước khi ghi nhận số còn lại và bàn giao.</p>}
-      {readiness && readiness.amountDue !== null && readiness.amountDue > 0 && <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"><p>Cần thu thêm: <strong>{new Intl.NumberFormat("vi-VN").format(readiness.amountDue)} ₫</strong></p><button type="button" disabled={busy} onClick={() => void confirmBalance()} className="mt-2 rounded-lg border border-red-400 bg-white px-4 py-2 font-semibold disabled:opacity-50">Xác nhận đã nhận tiền còn lại</button></div>}
+      {readiness && readiness.amountDue !== null && readiness.amountDue > 0 && <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"><p>Cần thu thêm: <strong>{new Intl.NumberFormat("vi-VN").format(readiness.amountDue)} ₫</strong></p><button type="button" disabled={busy || uploadingDocument} onClick={() => void confirmBalance()} className="mt-2 rounded-lg border border-red-400 bg-white px-4 py-2 font-semibold disabled:opacity-50">Xác nhận đã nhận tiền còn lại</button></div>}
 
       <section className="space-y-2" aria-label="Ảnh và video tình trạng xe khi bàn giao">
         <h3 className="text-sm font-semibold">Ảnh và video tình trạng xe khi bàn giao</h3>
@@ -134,8 +173,7 @@ export function HandoverDialog({ booking, onClose, onCompleted }: { booking: Boo
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={documentsVerified} disabled={busy} onChange={event => setDocumentsVerified(event.target.checked)} />Đã kiểm tra giấy tờ hợp lệ trực tiếp.</label>
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={vehicleDelivered} disabled={busy} onChange={event => setVehicleDelivered(event.target.checked)} />Đã giao xe thực tế cho khách.</label>
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={customerAccepted} disabled={busy} onChange={event => setCustomerAccepted(event.target.checked)} />Khách đã xem và đồng ý nội dung biên bản trên.</label>
-      {!readiness?.canFinalize && <p className="text-sm text-amber-800" role="status">Chưa đủ điều kiện hoặc chức năng xác nhận bàn giao chưa được bật.</p>}
-      <button type="button" onClick={() => void confirmHandover()} disabled={busy || !readiness?.canFinalize || !detail || !signature || !evidence.length || !documentsVerified || !vehicleDelivered || !customerAccepted || asset?.asset?.id !== readiness.preview?.companySigningAssetId} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Đang xác nhận..." : "Xác nhận bàn giao"}</button>
+      <button type="button" onClick={() => void confirmHandover()} disabled={busy || uploadingDocument || !readiness?.canFinalize || !detail || !signature || !evidence.length || !documentsVerified || !vehicleDelivered || !customerAccepted || asset?.asset?.id !== readiness.preview?.companySigningAssetId} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Đang xác nhận..." : "Xác nhận bàn giao"}</button>
     </div>
   </dialog>;
 }

@@ -2,6 +2,7 @@ using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using SangRental.Domain.CatalogFleet;
+using SangRental.Application.CatalogFleet;
 
 namespace SangRental.Infrastructure.Persistence;
 
@@ -60,6 +61,8 @@ public sealed class BookingInventoryService(SangRentalDbContext db, TimeProvider
         var vehicleIds = await db.Set<PhysicalVehicle>().AsNoTracking()
             .Where(v => v.VehicleModelId == modelId && v.RecordLifecycle == "Active" && v.OperationalStatus == "Ready")
             .OrderBy(v => v.Id).Select(v => v.Id).ToListAsync(ct);
+        if (vehicleIds.Count == 0 && !await db.Set<PhysicalVehicle>().AsNoTracking().AnyAsync(v => v.VehicleModelId == modelId, ct))
+            throw new CatalogFleetRuleException("booking.no_physical_vehicles");
         foreach (var vehicleId in vehicleIds)
         {
             await SqlApplicationLock.AcquireAsync(db, $"SangRental:Maintenance:Vehicle:{vehicleId}", ct);

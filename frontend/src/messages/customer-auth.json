@@ -28,6 +28,7 @@
     "profileFullName": "Họ và tên",
     "profileAddress": "Địa chỉ",
     "profilePhone": "Điện thoại",
+    "identityInvalid": "Số CCCD phải gồm đúng 12 chữ số.",
     "phoneInvalid": "Vui lòng nhập số điện thoại hợp lệ.",
     "phoneDuplicate": "Số điện thoại này đã được dùng cho tài khoản khác.",
     "profileIdentityNumber": "Số CCCD",

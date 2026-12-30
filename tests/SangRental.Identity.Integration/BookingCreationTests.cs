@@ -24,7 +24,7 @@ using SangRental.Infrastructure.Security;
 internal static partial class IdentityIntegrationRunner
 {
     private static readonly Microsoft.AspNetCore.DataProtection.IDataProtectionProvider bookingProtection = new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider();
-    private static async Task VerifyBookingCreationAsync(bool returnOnly = false, bool documentOnly = false, bool reminderOnly = false, bool cancelOnly = false, bool cancelReturnRace = false, bool cancelPaymentRace = false, bool availabilityOnly = false, bool handoverOnly = false, string? handoverRace = null, bool vehicleEngineOnly = false, bool maintenanceHistoryOnly = false)
+    private static async Task VerifyBookingCreationAsync(bool returnOnly = false, bool documentOnly = false, bool reminderOnly = false, bool cancelOnly = false, bool cancelReturnRace = false, bool cancelPaymentRace = false, bool availabilityOnly = false, bool handoverOnly = false, string? handoverRace = null, bool vehicleEngineOnly = false, bool maintenanceHistoryOnly = false, bool primaryMediaOnly = false)
     {
         step = "load test configuration";
         var config = new ConfigurationBuilder().AddUserSecrets("SangRental-Api-development").AddEnvironmentVariables().Build();
@@ -82,7 +82,7 @@ internal static partial class IdentityIntegrationRunner
             }
             var start = new DateTimeOffset(DateTime.UtcNow.Date.AddDays(7).AddHours(3), TimeSpan.Zero);
             var request = new BookingCreationRequest(requestId, code, "Test Customer", "0900000000", "booking@example.test", "Test pickup", "Test return",
-                start, start.AddHours(2), BookingPaymentChoice.Advance, [], customerId, new DateOnly(1995, 6, 15), "Synthetic customer note", "012345678901");
+                start, start.AddHours(2), BookingPaymentChoice.Advance, [], customerId, new DateOnly(1995, 6, 15), "Synthetic customer note", "012345678901", new BookingVatDetails("Test Company", "0123456789", "invoice@example.test", "Test address"));
             async Task<Booking?> Create(BookingCreationRequest input)
             {
                 await using var db = new SangRentalDbContext(options);
@@ -101,6 +101,15 @@ internal static partial class IdentityIntegrationRunner
             }
             var results = await Task.WhenAll(Create(request), Create(request));
             Check(results.All(x => x?.Id == requestId), "Concurrent repeat returns same booking");
+            if (primaryMediaOnly)
+            {
+                await VerifyPrimaryVehiclePhotoAsync(options, vehicleId);
+                return;
+            }
+            await ExpectAsync<CatalogFleetRuleException>(() => Create(request with { Vat = request.Vat! with { TaxCode = "9876543210" } }));
+            await ExpectAsync<CatalogFleetRuleException>(() => Create(request with { Vat = null }));
+            await ExpectAsync<System.ComponentModel.DataAnnotations.ValidationException>(() => Create(request with { Vat = request.Vat! with { CompanyName = "   " } }));
+            await ExpectAsync<System.ComponentModel.DataAnnotations.ValidationException>(() => Create(request with { Vat = request.Vat! with { Email = "invalid" } }));
             step = "returning voucher fixture";
             await using (var eligibilityDb = new SangRentalDbContext(options))
             await using (var eligibilityTransaction = await eligibilityDb.Database.BeginTransactionAsync())
@@ -240,6 +249,8 @@ internal static partial class IdentityIntegrationRunner
             await using var verify = new SangRentalDbContext(options);
             Check(await verify.Set<Booking>().CountAsync(x => x.Id == requestId) == 1, "One booking is persisted");
             Check(await verify.Set<Booking>().Where(x => x.Id == requestId).Select(x => x.CustomerNote).SingleAsync() == "Synthetic customer note", "Customer note is persisted");
+            var vat = await verify.Set<Booking>().Where(x => x.Id == requestId).Select(x => new { x.VatCompanyName, x.VatTaxCode, x.VatEmail, x.VatAddress }).SingleAsync();
+            Check(vat.VatCompanyName == "Test Company" && vat.VatTaxCode == "0123456789" && vat.VatEmail == "invoice@example.test" && vat.VatAddress == "Test address", "VAT details are persisted with booking");
             var protectedIdentity = await verify.Set<Booking>().Where(x => x.Id == requestId).Select(x => x.ProtectedIdentityNumber).SingleAsync();
             Check(protectedIdentity is not null && !protectedIdentity.SequenceEqual(System.Text.Encoding.UTF8.GetBytes(request.IdentityNumber!)) && System.Text.Encoding.UTF8.GetString(bookingProtection.CreateProtector("SangRental.BookingIdentityNumber.v1").Unprotect(protectedIdentity)) == request.IdentityNumber, "Identity number is encrypted and recoverable");
             Check(await verify.Set<BookingHold>().CountAsync(x => x.Id == results[0]!.HoldId && x.VehicleModelId == modelId) == 1, "One hold is persisted");
@@ -450,10 +461,18 @@ internal static partial class IdentityIntegrationRunner
             }
             if (returnOnly)
             {
+                await db.Set<VehicleInspection>().Where(x => x.PhysicalVehicleId == vehicleId && x.InspectionTypeCode == "ReturnInspection").ExecuteDeleteAsync();
+                await db.Set<CatalogFleetAuditEvent>().Where(x => x.EntityType == "PhysicalVehicle" && x.EntityId == vehicleId && x.ActionCode == "ReturnInspectionCompleted").ExecuteDeleteAsync();
+                await db.Set<VehicleOperationalStatusHistory>().Where(x => x.PhysicalVehicleId == vehicleId && x.Reason == "Return inspection passed").ExecuteDeleteAsync();
                 await db.Set<BookingDocument>().Where(x => x.BookingId == requestId).ExecuteDeleteAsync();
                 await db.Set<CatalogFleetAuditEvent>().Where(x => x.EntityType == "Booking" && x.EntityId == requestId && (x.ActionCode == "PrivateDocumentViewed" || x.ActionCode == "PrivateDocumentListViewed")).ExecuteDeleteAsync();
                 await db.Set<CatalogFleetAuditEvent>().Where(x => x.EntityType == "Booking" && x.EntityId == requestId && x.ActionCode == "VehicleReturned").ExecuteDeleteAsync();
                 await db.Set<VehicleOperationalStatusHistory>().Where(x => x.PhysicalVehicleId == vehicleId && x.SourceCode == "Admin" && x.Reason == "Vehicle returned").ExecuteDeleteAsync();
+            }
+            if (primaryMediaOnly)
+            {
+                await db.Set<CatalogFleetAuditEvent>().Where(x => x.EntityType == "PhysicalVehicle" && x.EntityId == vehicleId && x.ActorReference == "booking-test").ExecuteDeleteAsync();
+                await db.Set<PhysicalVehicleMedia>().Where(x => x.PhysicalVehicleId == vehicleId && x.CreatedByReference == "booking-test").ExecuteDeleteAsync();
             }
             await db.Set<SePayTransaction>().Where(x => x.BookingId == httpId || x.BookingId != null && voucherBookingIds.Contains(x.BookingId.Value)).ExecuteDeleteAsync();
             await db.Set<VoucherUsage>().Where(x => x.VoucherId == voucherId).ExecuteDeleteAsync();

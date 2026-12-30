@@ -120,7 +120,7 @@ public static class VehicleIntakeEndpoints
         }).WithMetadata(new RequestSizeLimitAttribute(11534336)).AddEndpointFilter<SecureMutationFilter>();
         group.MapDelete("/vehicles/{id:guid}/media/{mediaId:guid}", async (Guid id, Guid mediaId, HttpContext context, CatalogFleetCommandService service, CancellationToken ct) =>
         {
-            await service.RetireVehiclePhotoAsync(id, mediaId, ReadVersion(context), ct);
+            await service.RetireVehicleMediaAsync(id, mediaId, ReadVersion(context), ct);
             return Results.NoContent();
         }).AddEndpointFilter<SecureMutationFilter>();
         group.MapGet("/vehicles/{id:guid}/media", async (Guid id, HttpContext context, SangRentalDbContext db, CancellationToken ct) =>

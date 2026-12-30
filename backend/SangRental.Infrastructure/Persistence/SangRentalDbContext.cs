@@ -158,6 +158,10 @@ public sealed class SangRentalDbContext(DbContextOptions<SangRentalDbContext> op
             e.Property(x => x.Phone).HasMaxLength(30).IsRequired();
             e.Property(x => x.Email).HasMaxLength(254);
             e.Property(x => x.CustomerNote).HasMaxLength(1000);
+            e.Property(x => x.VatCompanyName).HasMaxLength(200);
+            e.Property(x => x.VatTaxCode).HasMaxLength(50);
+            e.Property(x => x.VatEmail).HasMaxLength(254);
+            e.Property(x => x.VatAddress).HasMaxLength(500);
             e.Property(x => x.ProtectedIdentityNumber).HasColumnType("varbinary(max)");
             e.Property(x => x.PickupLocation).HasMaxLength(500).IsRequired();
             e.Property(x => x.ReturnLocation).HasMaxLength(500).IsRequired();

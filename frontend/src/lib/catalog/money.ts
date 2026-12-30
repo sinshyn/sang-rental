@@ -4,3 +4,7 @@ export function formatVnd(value: string): string {
   const [whole, fraction] = value.split(".");
   return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ".")}${fraction === "00" ? "" : `,${fraction}`} VND`;
 }
+
+export function formatVndAmount(value: string): string {
+  return formatVnd(value).replace(/ VND$/, "");
+}

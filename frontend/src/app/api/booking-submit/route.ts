@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createHash } from "node:crypto";
 
 const noStore = { "Cache-Control": "no-store" };
-const bookingErrors = new Set(["booking.unavailable", "booking.delivery_unavailable", "booking.delivery_policy_changed", "booking.model_unavailable", "booking.request_conflict", "request.invalid"]);
+const bookingErrors = new Set(["booking.unavailable", "booking.no_physical_vehicles", "booking.delivery_unavailable", "booking.delivery_policy_changed", "booking.model_unavailable", "booking.request_conflict", "booking.invalid_payment_amount", "pricing.voucher_not_eligible", "pricing.duplicate_voucher", "pricing.invalid_quote", "resource.duplicate", "resource.constraint_violation", "concurrency.retry_request", "auth.forbidden", "request.invalid"]);
 export async function POST(request: Request) {
   if (process.env.BOOKING_UI_ENABLED !== "true") return new NextResponse(null, { status: 503, headers: noStore });
   try {
@@ -28,6 +28,8 @@ export async function POST(request: Request) {
     catch { return new NextResponse(null, { status: 400, headers: noStore }); }
     if (typeof submitted === "object" && submitted !== null && "identityNumber" in submitted && typeof submitted.identityNumber === "string" && submitted.identityNumber.trim() && (new URL(request.url).protocol !== "https:" || new URL(base).protocol !== "https:"))
       return new NextResponse(null, { status: 400, headers: noStore });
+    if (typeof submitted === "object" && submitted !== null && "vat" in submitted && submitted.vat != null && (new URL(request.url).protocol !== "https:" || new URL(base).protocol !== "https:"))
+      return new NextResponse(null, { status: 400, headers: noStore });
     const headers = new Headers({ "Content-Type": "application/json" });
     if (process.env.CUSTOMER_IDENTITY_UI_ENABLED === "true") {
       const cookies = request.headers.get("cookie")?.split(";").map(value => value.trim()).filter(value =>
@@ -36,9 +38,15 @@ export async function POST(request: Request) {
         if (new URL(request.url).protocol !== "https:" || new URL(base).protocol !== "https:")
           return new NextResponse(null, { status: 400, headers: noStore });
         const csrf = request.headers.get("x-csrf-token");
-        if (!csrf) return new NextResponse(null, { status: 400, headers: noStore });
-        headers.set("cookie", cookies.join("; "));
-        headers.set("x-csrf-token", csrf);
+        if (!csrf) {
+          // A stale customer cookie must not prevent an otherwise anonymous booking.
+          // Only a confirmed 401 permits dropping it; all other failures remain closed.
+          const session = await fetch(`${base}/api/customer/auth/session`, { headers: { cookie: cookies.join("; ") }, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15000) });
+          if (session.status !== 401) return new NextResponse(null, { status: session.ok ? 400 : 503, headers: noStore });
+        } else {
+          headers.set("cookie", cookies.join("; "));
+          headers.set("x-csrf-token", csrf);
+        }
       }
     }
     const response = await fetch(`${base}/api/bookings`, { method: "POST", body, headers,

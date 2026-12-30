@@ -13,9 +13,10 @@ using SangRental.Domain.Pricing;
 
 namespace SangRental.Infrastructure.Persistence;
 
+public sealed record BookingVatDetails(string CompanyName, string TaxCode, string Email, string Address);
 public sealed record BookingCreationRequest(Guid RequestId, string ModelCode, string CustomerName, string Phone, string Email,
     string PickupLocation, string ReturnLocation, DateTimeOffset Pickup, DateTimeOffset Return,
-    BookingPaymentChoice PaymentChoice, IReadOnlyList<string> VoucherCodes, Guid? CustomerId = null, DateOnly? DateOfBirth = null, string? CustomerNote = null, string? IdentityNumber = null);
+    BookingPaymentChoice PaymentChoice, IReadOnlyList<string> VoucherCodes, Guid? CustomerId = null, DateOnly? DateOfBirth = null, string? CustomerNote = null, string? IdentityNumber = null, BookingVatDetails? Vat = null);
 
 /// <summary>Delivery pricing must come from a server-controlled policy and distance provider.</summary>
 public sealed record BookingDeliveryQuote(decimal Fee, string PolicySnapshotJson,
@@ -45,12 +46,18 @@ public sealed class BookingCreationService(SangRentalDbContext db, PublicPricing
         var email = Clean(request.Email, 254);
         var identityNumber = request.IdentityNumber?.Trim();
         if (identityNumber?.Length == 0) identityNumber = null;
-        if (identityNumber is not null && (identityNumber.Length > 50 || identityNumber.Any(char.IsControl))) throw new ValidationException();
+        if (identityNumber is not null && (identityNumber.Length != 12 || identityNumber.Any(c => c < '0' || c > '9'))) throw new ValidationException();
         var protector = protection.CreateProtector("SangRental.BookingIdentityNumber.v1");
         var customerNote = request.CustomerNote?.Trim();
         if (customerNote?.Length == 0) customerNote = null;
         if (customerNote is not null && (customerNote.Length > 1000 || customerNote.Any(c => char.IsControl(c) && c is not ('\n' or '\r' or '\t')))) throw new ValidationException();
         if (!new EmailAddressAttribute().IsValid(email)) throw new ValidationException();
+        BookingVatDetails? vat = null;
+        if (request.Vat is not null)
+        {
+            vat = new(Clean(request.Vat.CompanyName, 200), Clean(request.Vat.TaxCode, 50), Clean(request.Vat.Email, 254), Clean(request.Vat.Address, 500));
+            if (!new EmailAddressAttribute().IsValid(vat.Email)) throw new ValidationException();
+        }
         if (request.DateOfBirth is { } birth && birth > DateOnly.FromDateTime(clock.GetUtcNow().ToOffset(TimeSpan.FromHours(7)).DateTime)) throw new ValidationException();
         var pickupLocation = Clean(request.PickupLocation, 500);
         var returnLocation = Clean(request.ReturnLocation, 500);
@@ -68,6 +75,7 @@ public sealed class BookingCreationService(SangRentalDbContext db, PublicPricing
         // Preserve fingerprints of existing anonymous requests while binding authenticated requests to their owner.
         if (request.DateOfBirth is not null) fingerprintData = JsonSerializer.SerializeToUtf8Bytes(new { data = Convert.ToBase64String(fingerprintData), request.DateOfBirth });
         if (customerNote is not null) fingerprintData = JsonSerializer.SerializeToUtf8Bytes(new { data = Convert.ToBase64String(fingerprintData), customerNote });
+        if (vat is not null) fingerprintData = JsonSerializer.SerializeToUtf8Bytes(new { data = Convert.ToBase64String(fingerprintData), vat });
         var fingerprint = request.CustomerId is null ? SHA256.HashData(fingerprintData)
             : SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { data = Convert.ToBase64String(fingerprintData), request.CustomerId }));
         async Task<Booking?> ExistingAsync()
@@ -161,6 +169,7 @@ public sealed class BookingCreationService(SangRentalDbContext db, PublicPricing
             CustomerId = request.CustomerId, ProtectedIdentityNumber = identityNumber is null ? null : protector.Protect(Encoding.UTF8.GetBytes(identityNumber)),
             HoldId = hold.Id, PaymentReference = paymentReference,
             CustomerName = name, Phone = phone, Email = email, DateOfBirth = request.DateOfBirth, CustomerNote = customerNote, PickupLocation = pickupLocation,
+            VatCompanyName = vat?.CompanyName, VatTaxCode = vat?.TaxCode, VatEmail = vat?.Email, VatAddress = vat?.Address,
             ReturnLocation = returnLocation, DailyRate = Money(quote.DailyRate), ChargeableDays = quote.ChargeableDays,
             RentalAmount = Money(quote.RentalAmount), DiscountAmount = Money(quote.DiscountAmount), DeliveryFee = deliveryQuote.Fee,
             TotalAmount = amounts.Total, DueNow = amounts.DueNow, DueAtPickup = amounts.DueAtPickup,

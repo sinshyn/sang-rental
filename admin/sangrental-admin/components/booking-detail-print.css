@@ -316,3 +316,10 @@
   .print-footer { margin-top: auto; padding-top: 2mm; border-top: .5mm solid #165764; color: #475569; text-align: center; font-size: 8pt; overflow-wrap: anywhere; }
   }
 }
+
+.handover-document-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.handover-document-action { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 28px; padding: 4px 8px; border: 1px solid #087ea4; border-radius: 6px; color: #075b73; background: #fff; font-size: 11px; font-weight: 600; cursor: pointer; }
+.handover-document-action:focus-within { outline: 2px solid #087ea4; outline-offset: 2px; }
+.handover-document-action:has(input:disabled) { opacity: .55; cursor: wait; }
+.handover-document-action input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+@media print { .handover-document-controls { display: none; } }

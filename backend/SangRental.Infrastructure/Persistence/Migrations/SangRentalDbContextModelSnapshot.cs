@@ -298,6 +298,11 @@ namespace SangRental.Infrastructure.Persistence.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<string>("VatCompanyName").HasMaxLength(200).HasColumnType("nvarchar(200)");
+                    b.Property<string>("VatTaxCode").HasMaxLength(50).HasColumnType("nvarchar(50)");
+                    b.Property<string>("VatEmail").HasMaxLength(254).HasColumnType("nvarchar(254)");
+                    b.Property<string>("VatAddress").HasMaxLength(500).HasColumnType("nvarchar(500)");
+
                     b.Property<decimal>("DailyRate")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
