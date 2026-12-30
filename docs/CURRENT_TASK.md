@@ -4620,3 +4620,16 @@
 - Kiểm tra: đối chiếu script, Caddyfile, `global.json`, package và đường dẫn tài liệu; `git diff --check` không báo lỗi whitespace; kiểm tra mẫu quy tắc ignore. Không khởi động ứng dụng hay kiểm thử end-to-end trong tác vụ tài liệu.
 - Blocker: không. Bước tiếp theo: cập nhật README khi cấu hình hoặc trạng thái chức năng thay đổi.
 
+## Hướng dẫn database từ backup — 30/12/2026
+
+- Trạng thái: IN_PROGRESS. Đã bổ sung README hướng dẫn Docker SQL Server, kiểm tra tên logic, khôi phục `sangtest` không ghi đè và cấu hình User Secrets.
+- File: `README.md`, `docs/CURRENT_TASK.md`; không đổi package, database hoặc `.gitignore`.
+- Đã kiểm tra: `database/sangtest.bak` tồn tại local nhưng bị quy tắc `*.bak` bỏ qua; container hiện có `sqlcmd` tools18. Chưa restore hoặc kiểm tra nội dung, tính tương thích và dữ liệu nhạy cảm của backup.
+- Blocker: người clone chưa nhận được backup qua Git; cần bản được phép chia sẻ và phương thức cung cấp phù hợp. Bước tiếp theo: xác minh backup được phép chia sẻ và thử khôi phục trong môi trường biệt lập được duyệt.
+
+## Rà soát README chạy trên máy mới — 30/12/2026
+
+- Trạng thái: IN_PROGRESS. Đã cập nhật hướng dẫn Windows, công cụ, mật khẩu SQL, restore, User Secrets, chứng chỉ, frontend, proxy, media và giới hạn dịch vụ ngoài. Backup hiện được Git theo dõi theo `git ls-files`.
+- Phát hiện hai script SQL dùng tên khóa chuỗi kết nối khác nhau; README bổ sung bước chuyển khóa. Đã kiểm tra chuyển khóa bằng dữ liệu giả và `git diff --check` cho README; không thay đổi script hoặc database.
+- Chưa xác minh toàn bộ quy trình trên máy mới, restore backup, tính tương thích schema, tài khoản và media; bước tiếp theo là thử trong môi trường biệt lập được phép.
+
